@@ -117,7 +117,18 @@ def clean_answers(dims_doc, qs_doc, ans):
 
     def empty(v):
         return v is None or v == '' or v == []
-    for _ in range(8):
+    for d in dims:  # 조건을 따지기 전에 자료형부터 — 한 개 고르기의 한 칸 목록은 값으로, 그 밖의 목록 · 사전은 뺌(R06 코덱스 2)
+        did, v = d['id'], cur.get(d['id'])
+        if d.get('type') == 'text' or empty(v):
+            continue
+        if isinstance(v, dict) or (isinstance(v, list) and any(isinstance(x, (list, dict)) for x in v)):
+            del cur[did]
+        elif d.get('type') == 'single' and isinstance(v, list):
+            if len(v) == 1:
+                cur[did] = v[0]
+            else:
+                del cur[did]
+    for _ in range(len(dims) + 2):  # 조건 사슬이 길어도 끝까지 — 바뀌는 것이 없으면 멈춤(R18 코덱스 3)
         nxt = copy.deepcopy(cur)
         ch = False
         for d in dims:
@@ -147,8 +158,51 @@ def clean_answers(dims_doc, qs_doc, ans):
             break
     asp_by = {a['id']: a for a in (qs_doc or {}).get('aspects', [])}
     pq_by = {q['id']: q for q in (qs_doc or {}).get('project_questions', [])}
-    asp = {k: v for k, v in (ans.get('aspects') or {}).items() if k not in asp_by or asp_shown(asp_by[k], cur)}
+    cat_of = {}  # 취향 질문 → 그 묶음(category) — 묶음이 숨으면 그 안의 답도 뺀다(교차 검토 R03 코덱스 17)
+    for c in (qs_doc or {}).get('categories', []):
+        for sid in (c.get('subs') or {}):
+            cat_of[sid] = c
+    asp = {k: v for k, v in (ans.get('aspects') or {}).items()
+           if k not in asp_by or (asp_shown(asp_by[k], cur) and (asp_by[k].get('sub') not in cat_of or when_ok(cat_of[asp_by[k]['sub']], cur)))}
     pj = {k: v for k, v in (ans.get('project') or {}).items() if k not in pq_by or when_ok(pq_by[k], cur)}
+
+    def keep_vis(defn, v):  # 여러 개 답에서도 지금 보이는 선택지만 남긴다 — 조건 · 퇴역 모두, 옛 문자열 답은 목록으로(GUI keepVis 와 같음, 1.9.0)
+        opts = defn.get('options') or []
+        if not opts or v in (None, ''):
+            return v
+        ok = {o['id'] for o in vis(opts, cur)}
+        return [x for x in (v if isinstance(v, list) else [v]) if not isinstance(x, (list, dict)) and x in ok]  # 사전 · 목록 원소는 버림(R07 코덱스 4)
+    def single_ok(defn, v):  # 한 개 고르기 답도 지금 보이는 선택지여야 한다(R04 코덱스 13) — 여러 개였던 질문의 목록 답은 아니다(R05 코덱스 6)
+        opts = defn.get('options') or []
+        if isinstance(v, (list, dict)):
+            return False
+        return not opts or v in (None, '') or v in {o['id'] for o in vis(opts, cur)}
+
+    def one(v):  # 여러 개 → 한 개로 바뀐 질문의 옛 목록 답 — 하나뿐이면 그 값(앱 cleanAnswers 와 같음)
+        return v[0] if isinstance(v, list) and len(v) == 1 else v
+    for k, v in list(asp.items()):
+        a = asp_by.get(k)
+        if a and a.get('type') == 'multi' and isinstance(v, dict) and v.get('value') not in (None, ''):
+            asp[k] = dict(v, value=keep_vis(a, v['value']))
+        elif a and a.get('type') == 'single' and isinstance(v, dict) and v.get('choice') != 'skip':
+            if single_ok(a, one(v.get('value'))):
+                if isinstance(v.get('value'), list):
+                    asp[k] = dict(v, value=one(v['value']))
+            elif v.get('note'):  # 숨은 선택지 답은 빼도 같은 칸의 의견은 남긴다(앱 cleanAnswers 와 같음, R17 코덱스 3)
+                asp[k] = {'note': v['note']}
+            else:
+                del asp[k]
+    for k, v in list(pj.items()):
+        q = pq_by.get(k)
+        if q and q.get('type') == 'multi':
+            pj[k] = keep_vis(q, v)
+        elif q and q.get('type') == 'single':
+            if single_ok(q, one(v)):
+                pj[k] = one(v)
+            else:
+                del pj[k]
+    if cur.get('format_was') and isinstance(cur.get('file_format'), list) and cur['file_format']:  # 파일 형식을 다시 골랐으면 옛 형식 표시는 지움(앱 cleanAnswers 와 같음, R28 클로드 1)
+        del cur['format_was']
     return cur, asp, pj
 
 

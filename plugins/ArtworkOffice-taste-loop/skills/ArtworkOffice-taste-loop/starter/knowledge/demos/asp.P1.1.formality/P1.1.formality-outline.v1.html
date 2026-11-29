@@ -1,0 +1,33 @@
+<style>
+.fo-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.fo-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.fo-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.fo-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.fo-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.fo-li{display:flex;gap:.35em}
+.fo-m{flex:none;font-weight:700;color:var(--acc)}
+.fo-t{flex:1;min-width:0;transition:box-shadow .4s}
+.fo-l1{margin-left:1.1em}.fo-l2{margin-left:2.2em}.fo-l3{margin-left:3.3em}
+.fo-p{margin:0}
+.fo-who{flex:none;font-weight:700;color:var(--acc)}
+.fo-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.fo-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.fo-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.fo-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.fo-k1 .fo-i{opacity:1;transform:none}
+.fo-i:nth-child(2){transition-delay:.25s}.fo-i:nth-child(3){transition-delay:.5s}.fo-i:nth-child(4){transition-delay:.75s}.fo-i:nth-child(5){transition-delay:1s}.fo-i:nth-child(6){transition-delay:1.25s}
+.fo-chips{opacity:0;transition:opacity .4s}
+.fo-k2 .fo-chips{opacity:1}
+.fo-k2 .fo-g .fo-t{box-shadow:inset 2px 0 0 var(--acc)}
+.fo-out .fo-body,.fo-out .fo-big,.fo-out .fo-chips{opacity:0}
+.fo-body,.fo-big{transition:opacity .45s}
+.fo-rs *{transition:none!important}
+</style>
+<div class="fo-root"><div class="fo-tag">말투 · 개조식</div><p class="fo-h">구리관 속 자석 낙하</p><div class="fo-body"><div class="fo-li fo-i fo-g"><span class="fo-m">-</span><span class="fo-t">같은 높이에서 같은 자석을 놓았을 때 구리관(자석에 붙지 않는 금속) 안에서는 관 밖보다 늦게 바닥에 닿음</span></div><div class="fo-li fo-i"><span class="fo-m">-</span><span class="fo-t">자석이 움직이면 관 벽에 맴돌이 전류 발생</span></div><div class="fo-li fo-i"><span class="fo-m">-</span><span class="fo-t">맴돌이 전류의 자기장이 자석의 운동을 방해함</span></div></div><div class="fo-chips"><span class="fo-chip">끝 마침표 없음</span><span class="fo-chip">기호 다음 한 칸</span><span class="fo-chip">둘째 줄은 글 첫머리에 맞춤</span></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('fo-',2,[400, 2600, 4200]);
+</script>

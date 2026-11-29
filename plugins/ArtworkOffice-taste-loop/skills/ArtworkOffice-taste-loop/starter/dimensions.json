@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "updated": "2026-11-07",
   "note": "A층 — 프로젝트를 설명하는 차원(큰 구분)과 하위 카테고리(값). 인터뷰 1부에서 큰 구분부터 고른다. 사용자가 고른 값이 취향 항목(preferences.json)의 적용 범위(scope) 키가 된다. 값 목록은 「등등」 규칙으로 채웠고 추론으로 넣은 값은 source가 '추론'이다. 새 값은 끝에 추가한다(기존 id는 바꾸지 않는다). (starter 기본값 — 설치하면 init_store.py가 데이터 폴더로 복사하고, 그 뒤에는 데이터 폴더 쪽을 고친다.)",
   "extra_scope_keys": [
@@ -514,7 +514,8 @@
       "values": [
         {
           "id": "none",
-          "label": "없음"
+          "label": "없음",
+          "solo": true
         },
         {
           "id": "foreign",
@@ -533,7 +534,8 @@
           "label": "기타 (직접 입력)",
           "free": true
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "venue",
@@ -605,8 +607,8 @@
     {
       "id": "length",
       "name": "전체 길이·분량",
-      "desc": "자료 종류에 맞는 단위의 값을 하나 고른다. 챕터별 시간 배분은 인터뷰 뒤에 계산해 제안한다.",
-      "type": "single",
+      "desc": "자료 종류(영상·음성 / 발표·수업 / 문서)마다 하나씩 고른다 — 같은 묶음에서는 하나만. 챕터별 시간 배분은 인터뷰 뒤에 계산해 제안한다.",
+      "type": "multi",
       "source": "사용자 2026-11-07(전체 길이만 스킬 범주), 구간은 추론",
       "values": [
         {
@@ -957,7 +959,30 @@
           "label": "기타 (직접 입력, 예: 시리즈 4회 × 50분)",
           "free": true
         }
-      ]
+      ],
+      "one_of": [
+        [
+          "v_1",
+          "v_3",
+          "v_10",
+          "v_30",
+          "v_30p"
+        ],
+        [
+          "t_15",
+          "t_50",
+          "t_120",
+          "t_day"
+        ],
+        [
+          "doc_1",
+          "doc_5",
+          "doc_20",
+          "doc_50",
+          "doc_50p"
+        ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "field",
@@ -1067,7 +1092,9 @@
           },
           "source": "추론"
         }
-      ]
+      ],
+      "one_unless_many": "file_format",
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "format",
@@ -1178,7 +1205,7 @@
         },
         {
           "id": "mobile",
-          "label": "휴대폰 폭 우선 (세로로 내려 읽기)",
+          "label": "휴대폰 폭 우선 반응형 (세로로 내려 읽기)",
           "when": {
             "orientation": [
               "portrait",
@@ -1206,7 +1233,9 @@
           "mp4",
           "other"
         ]
-      }
+      },
+      "one_unless_many": "file_format",
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "sources",
@@ -1253,9 +1282,24 @@
         },
         {
           "id": "none",
-          "label": "원자료 없음 (순수 개념)"
+          "label": "원자료 없음 (순수 개념)",
+          "excludes": [
+            "user_docs",
+            "user_photos",
+            "user_cad",
+            "user_video",
+            "user_data"
+          ]
         }
-      ]
+      ],
+      "one_of": [
+        [
+          "gen_full",
+          "gen_staging",
+          "gen_none"
+        ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "deadline",
@@ -1420,9 +1464,11 @@
         },
         {
           "id": "none",
-          "label": "Claude Code만"
+          "label": "Claude Code만",
+          "solo": true
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "view_mode",
@@ -1486,7 +1532,8 @@
         {
           "id": "none",
           "label": "틀 없음 (본문만)",
-          "source": "추론"
+          "source": "추론",
+          "solo": true
         },
         {
           "id": "top",
@@ -1514,7 +1561,8 @@
           "label": "기타 (직접 입력)",
           "free": true
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "nav",
@@ -1659,7 +1707,8 @@
         {
           "id": "none",
           "label": "더 넣지 않음",
-          "group": "저장·공유"
+          "group": "저장·공유",
+          "solo": true
         },
         {
           "id": "other",
@@ -1667,7 +1716,8 @@
           "free": true,
           "group": "저장·공유"
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     }
   ]
 }

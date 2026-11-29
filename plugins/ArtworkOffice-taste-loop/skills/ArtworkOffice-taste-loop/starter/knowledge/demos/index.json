@@ -1327,6 +1327,295 @@
           "file": "dim.view_mode/view_mode-snap.v1.html"
         }
       ]
+    },
+    "asp.P1.1.formality|polite_written": {
+      "title": "존댓말 문어체 (~합니다)",
+      "file": "asp.P1.1.formality/P1.1.formality-polite_written.v1.html",
+      "version": 1,
+      "now": "누른 순간 정중하고 단정한 설명 글로 읽힙니다 — 안내문 · 발표 대본에 맞습니다.",
+      "later": "나중에 같은 끝맺음(~합니다)이 이어지면 단조로울 수 있어 문장 길이를 섞어야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.1.formality/P1.1.formality-polite_written.v1.html"
+        }
+      ]
+    },
+    "asp.P1.1.formality|polite_spoken": {
+      "title": "존댓말 구어체 (말하듯 ~해요)",
+      "file": "asp.P1.1.formality/P1.1.formality-polite_spoken.v1.html",
+      "version": 1,
+      "now": "누른 순간 옆에서 말해 주듯 가깝게 읽힙니다 — 영상 나레이션 · 따라하기에 맞습니다.",
+      "later": "나중에 보고서 · 제출 문서에서는 가볍게 보일 수 있습니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.1.formality/P1.1.formality-polite_spoken.v1.html"
+        }
+      ]
+    },
+    "asp.P1.1.formality|slogan": {
+      "title": "구호체 (느낌표 · 대구 · 반전 — 홍보 헤드카피)",
+      "file": "asp.P1.1.formality/P1.1.formality-slogan.v1.html",
+      "version": 1,
+      "now": "누른 순간 지나가는 사람도 한눈에 읽는 헤드카피가 됩니다 — 전시 · 홍보 영상에 맞습니다.",
+      "later": "나중에 설명 · 보고 글에는 근거가 빠져 보여 본문은 다른 말투로 써야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.1.formality/P1.1.formality-slogan.v1.html"
+        }
+      ]
+    },
+    "asp.P1.1.formality|plain": {
+      "title": "평어 (~한다)",
+      "file": "asp.P1.1.formality/P1.1.formality-plain.v1.html",
+      "version": 1,
+      "now": "누른 순간 교과서처럼 담백한 설명 글이 됩니다 — 교재 · 워크북에 맞습니다.",
+      "later": "나중에 듣는 사람에게 직접 말하는 자료(나레이션)에는 딱딱할 수 있습니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.1.formality/P1.1.formality-plain.v1.html"
+        }
+      ]
+    },
+    "asp.P1.1.formality|mixed": {
+      "title": "혼합 (제목은 구호체, 본문은 존댓말)",
+      "file": "asp.P1.1.formality/P1.1.formality-mixed.v1.html",
+      "version": 1,
+      "now": "누른 순간 제목은 눈을 끌고 본문은 차분히 설명합니다.",
+      "later": "나중에 제목과 본문의 경계가 흐려지면 섞인 말투로 보여 층마다 꼴을 지켜야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.1.formality/P1.1.formality-mixed.v1.html"
+        }
+      ]
+    },
+    "asp.P1.1.formality|outline": {
+      "title": "개조식 (~ 발생 · ~ 설치 · ~함 · ~됨, 끝 마침표 없음)",
+      "file": "asp.P1.1.formality/P1.1.formality-outline.v1.html",
+      "version": 1,
+      "now": "누른 순간 보고서 · 계획서처럼 한 줄에 한 사실이 짧게 정리됩니다 — 끝맺음은 기능에 맞춰 동작 명사(~ 발생)와 명사형(~함)을 가려 씁니다.",
+      "later": "나중에 「~원리임 · ~갖게 됨」 같은 기계적 끝맺음이나 쌍점 이름표(「원인:」)가 끼면 어색해져, 같은 종류의 실제 보고서 문체와 견줘야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.1.formality/P1.1.formality-outline.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.form|outline": {
+      "title": "개조식",
+      "file": "asp.P1.2.form/P1.2.form-outline.v1.html",
+      "version": 1,
+      "now": "누른 순간 큰 덩이(○) 아래 한 줄에 한 사실(-)이 층으로 정리됩니다 — 보고서 · 제출 발표자료에 맞습니다.",
+      "later": "나중에 이유 · 이야기가 필요한 설명 자료에서는 사슬이 끊겨 보일 수 있습니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.form/P1.2.form-outline.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.form|sentence": {
+      "title": "문장형 (짧은 문장)",
+      "file": "asp.P1.2.form/P1.2.form-sentence.v1.html",
+      "version": 1,
+      "now": "누른 순간 한 문장에 한 내용이 이어져 자막 · 장면 설명으로 읽기 쉽습니다.",
+      "later": "나중에 문장이 모두 짧으면 원인과 결과의 이음이 약해질 수 있습니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.form/P1.2.form-sentence.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.form|narrative": {
+      "title": "서술형 (문단)",
+      "file": "asp.P1.2.form/P1.2.form-narrative.v1.html",
+      "version": 1,
+      "now": "누른 순간 원인에서 결과까지 한 문단으로 이어져 이유가 끊기지 않습니다 — 교재 본문에 맞습니다.",
+      "later": "나중에 화면 · 발표자료에서는 글이 많아 보여 핵심을 따로 뽑아야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.form/P1.2.form-narrative.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.form|story": {
+      "title": "이야기형",
+      "file": "asp.P1.2.form/P1.2.form-story.v1.html",
+      "version": 1,
+      "now": "누른 순간 한 사람의 경험으로 시작해 궁금증을 만듭니다 — 도입 장면에 맞습니다.",
+      "later": "나중에 원리 설명까지 이야기로 끌면 길어져, 원리는 다른 양식으로 넘겨야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.form/P1.2.form-story.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.form|dialogue": {
+      "title": "대화형",
+      "file": "asp.P1.2.form/P1.2.form-dialogue.v1.html",
+      "version": 1,
+      "now": "누른 순간 묻고 답하며 오해를 하나씩 풀어 갑니다 — 영상 · 퀴즈 도입에 맞습니다.",
+      "later": "나중에 말이 많아져 같은 내용이 길어질 수 있습니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.form/P1.2.form-dialogue.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.form|mixed": {
+      "title": "혼합 (자료마다 다른 꼴 — 한 자료 안에서는 하나)",
+      "file": "asp.P1.2.form/P1.2.form-mixed.v1.html",
+      "version": 1,
+      "now": "누른 순간 같은 프로젝트의 자료마다 성격에 맞는 꼴을 고릅니다 — 예: 결과 보고서는 개조식, 학생 안내문은 문장형.",
+      "later": "나중에 한 자료 안에서는 꼴을 섞지 않으므로 자료마다 어느 꼴인지 계획 문서에 적어 두어야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.form/P1.2.form-mixed.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.outline_marks|ox_dash": {
+      "title": "o / - 두 층 (IITP 사업계획서 발표자료)",
+      "file": "asp.P1.2.outline_marks/P1.2.outline_marks-ox_dash.v1.html",
+      "version": 1,
+      "now": "누른 순간 두 층만으로 장마다 간결하게 정리됩니다 — 사업 보고 · 심사 발표자료에 맞습니다.",
+      "later": "나중에 내용이 깊어지면 두 층으로 모자라 표 · 다음 장으로 나눠야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.outline_marks/P1.2.outline_marks-ox_dash.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.outline_marks|report4": {
+      "title": "제목 → ○ → - → ⦁ (결과 보고서 네 층)",
+      "file": "asp.P1.2.outline_marks/P1.2.outline_marks-report4.v1.html",
+      "version": 1,
+      "now": "누른 순간 절 제목 아래 덩이(○) · 사실(-) · 조건(⦁)이 깊이대로 나뉩니다 — 결과 보고서 · 연구 보고서에 맞습니다.",
+      "later": "나중에 ⦁ 층까지 쓰면 줄이 늘어 쪽 수와 자간 맞추기를 다시 봐야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.outline_marks/P1.2.outline_marks-report4.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.outline_marks|gov": {
+      "title": "□ → ○ → - → · (공문서 · 사업계획서)",
+      "file": "asp.P1.2.outline_marks/P1.2.outline_marks-gov.v1.html",
+      "version": 1,
+      "now": "누른 순간 공공기관 보고서에서 익숙한 네모 · 동그라미 층으로 정리됩니다.",
+      "later": "나중에 받은 양식이 다른 기호를 쓰면 그 양식을 따라야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.outline_marks/P1.2.outline_marks-gov.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.outline_marks|numbered": {
+      "title": "1. → 가. → 1) → 가) (번호 체계)",
+      "file": "asp.P1.2.outline_marks/P1.2.outline_marks-numbered.v1.html",
+      "version": 1,
+      "now": "누른 순간 항목마다 번호가 붙어 본문 · 회의에서 「2. 나. 1)」처럼 짚어 말하기 쉽습니다.",
+      "later": "나중에 항목을 넣고 빼면 번호를 다시 매겨야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.outline_marks/P1.2.outline_marks-numbered.v1.html"
+        }
+      ]
+    },
+    "asp.P1.2.outline_marks|template": {
+      "title": "받은 양식의 기호 그대로",
+      "file": "asp.P1.2.outline_marks/P1.2.outline_marks-template.v1.html",
+      "version": 1,
+      "now": "누른 순간 기관 · 학교가 준 양식의 기호 층을 그대로 이어 씁니다 — 제출 양식이 있을 때 맞습니다.",
+      "later": "나중에 양식에 없는 깊이가 필요하면 그 양식의 다음 기호를 사용자에게 확인해야 합니다.",
+      "source": "엔진 기본 예시",
+      "history": [
+        {
+          "v": 1,
+          "date": "2026-11-21",
+          "from": "엔진 기본 예시 — 개조식 문서 작업에서 정리",
+          "what": "처음 만든 예시 — 같은 내용을 이 꼴로만 바꿔 씀",
+          "file": "asp.P1.2.outline_marks/P1.2.outline_marks-template.v1.html"
+        }
+      ]
     }
   }
 }

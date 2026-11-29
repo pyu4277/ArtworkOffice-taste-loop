@@ -5,8 +5,7 @@
 「빠르게 · 간단하게 · 마감 임박」 이어도 건너뛰지 않는다 — 시간이 모자라면 준비를 줄이지 말고 결과물의 범위를 줄일지 묻는다
 (scope_cut 에 사용자 답을 적는다). 빠른 초안 → 고치기 순서는 수정 · 토큰 · 시간을 더 쓴다.
 
-점검표 version 2 (1.8.0 — init 이 만든다. 사용자 원문 2026-11-18 「자유 인터뷰 진행하고 제공하는 모든 자료에대해 하나하나씩 다 열어서
-처음부터 끝까지 제대로 완벽히 분석하고 정리하도록 지침과 셋팅 수정보완해줘.」)
+점검표 version 2 (1.8.0 — init 이 만든다. 받은 자료를 하나하나 다 열어 처음부터 끝까지 분석 · 정리한다)
   {"version": 2,
    "notes_dir": "materials/<YYMMDD>_받은자료분석",       자료마다 분석 노트를 두는 폴더
    "index": "materials/<YYMMDD>_받은자료분석/00_받은자료_목록.md",   모든 자료 → 노트 목록(add · index 가 만든다)
@@ -74,6 +73,7 @@ import io
 import json
 import os
 import pathlib
+import urllib.parse
 import posixpath
 import re
 import shutil
@@ -143,6 +143,11 @@ UNIT_KIND = {'slides': {'장', '슬라이드', '쪽', 'slide', 'slides', 'page',
              'lines': {'줄', 'line', 'lines'}, 'pages': {'쪽', '페이지', 'page', 'pages', 'p'},
              'seconds': {'초', 'sec', 'secs', 'second', 'seconds', 's'}, 'minutes': {'분', 'min', 'mins', 'minute', 'minutes'}}
 
+
+
+def tcell(v):
+    """표 칸에 넣는 글 — 세로줄은 ¦, 줄바꿈은 빈칸으로(표가 깨지지 않게, R20 코덱스 3)."""
+    return ' '.join(str(v).replace('|', '¦').split())
 
 def filled(v):
     """빈 칸이 아닌 글인가. 양식의 「<…>」 꼴을 그대로 둔 것도 빈 칸이다."""
@@ -360,6 +365,15 @@ def given_materials(lecture_dir, answers):
             found = [w for r in refs for w in find_paths(r.get('note'), bases)]
             paths += found
             loose.update(found)
+        tp = D(ans.get('templates'))  # 1.9.0 기존 템플릿 활용 — 이번에 쓸 템플릿(주소 · 올린 파일 · 저장소 항목)도 받은 자료다(교차 검토 R03 코덱스 15)
+        tuse = [u for u in Ls(tp.get('use')) if isinstance(u, dict)]
+        if tuse:
+            why.append(f'인터뷰 「사용할 템플릿」 {len(tuse)}건')
+            for u in tuse:
+                for w in [str(u.get('url') or '').strip()] + [str(f.get('saved') or f.get('name') or '').strip() for f in Ls(u.get('files')) if isinstance(f, dict)] + ([f'template:{u["ref"]}'] if u.get('ref') else []):
+                    if w:
+                        paths.append(w)
+                        explicit.add(w)
         texts = [s.get(k) for s in D(ans.get('aspects')).values() if isinstance(s, dict) for k in ('note', 'value', 'reason') if isinstance(s.get(k), str)]
         texts += [v for v in D(ans.get('opinions')).values()]
         texts += [ans.get('overall'), ans.get('notes')] + [s.get('note') for s in D(ans.get('items')).values() if isinstance(s, dict)]
@@ -385,7 +399,7 @@ def given_materials(lecture_dir, answers):
                 found = [w for k in ('text', 'label', 'note') for w in find_paths(r.get(k), bases)]
                 paths += found
                 loose.update(found)
-        ref_given = ref_given or bool(refs or ref_choice or drawer or bp)  # 메모의 경로는 원자료일 수 있어 대조표까지는 요구하지 않는다(자료 목록에는 있어야 함)
+        ref_given = ref_given or bool(refs or ref_choice or drawer or bp or tuse)  # 메모의 경로는 원자료일 수 있어 대조표까지는 요구하지 않는다(자료 목록에는 있어야 함)
         att_items += [x for x in Ls(D(ans.get('recommend')).get('items')) if isinstance(x, dict) and x.get('basis') == 'attached']
     if att_items:
         why.append(f'첨부자료에서 채운 추천 {len(att_items)}칸')
@@ -868,7 +882,7 @@ def validate_v2(doc, lec, bases):
 
 def material_plan_lines(lec, paths):
     """듣기를 닫은 뒤(recommend.py listen --done) — 받은 자료를 하나하나 열어 분석하라는 안내 줄"""
-    L = ['', '받은 자료 — 다른 일보다 먼저, 리더가 직접 하나하나 다 열어 처음부터 끝까지 분석 · 정리합니다(AGENTS.md 0절 8 · 스킬 3.0의 0):']
+    L = ['', '받은 자료 — 다른 일보다 먼저, 리더가 직접 하나하나 다 열어 처음부터 끝까지 분석 · 정리합니다(스킬 3.0의 0):']
     for p in dict.fromkeys(paths):
         q = local_of(p, lec)
         if q is not None and q.is_dir():
@@ -897,6 +911,17 @@ def legacy_v1(doc):
 
 
 def gate(lecture_dir, ans=None, ready=None):
+    """(통과, 알림 목록, 점검표 또는 None). 준비 완료 점검표 관문 + 작업 분할 관문(1.10.0 — 빠진 요청 · 안 나눈 큰 작업).
+    작업 분할 장부(materials/00_작업분할.json)가 없는 작업 폴더는 앞 관문만 본다."""
+    ok, notes, doc = _ready_gate(lecture_dir, ans, ready)
+    import workpacks as WP
+    wp = WP.gate_lines(pathlib.Path(lecture_dir))
+    if wp:
+        return False, notes + ['작업 분할이 통과하지 못했습니다 — 받은 요청을 하나도 빼지 않고 작업 묶음에 배치하고, 큰 작업은 나눈 뒤 시작합니다:'] + ['  - ' + x for x in wp], doc
+    return ok, notes, doc
+
+
+def _ready_gate(lecture_dir, ans=None, ready=None):
     """(통과, 알림 목록, 점검표 또는 None). 받은 자료가 없고 점검표도 없으면 통과. ans 는 인터뷰 답 하나 또는 목록."""
     lecture_dir = pathlib.Path(lecture_dir)
     rp = pathlib.Path(ready) if ready else lecture_dir.joinpath(*READY_REL)
@@ -953,11 +978,11 @@ def summary_lines(doc, rp):
     if doc.get('version') == 2:
         L.insert(2, f'- 하나하나 · 처음부터 끝까지(1.8.0): 받은 폴더 · 압축 {len(doc.get("folders") or [])}개는 안의 파일마다 한 줄 · 자료마다 분석 노트 — 목록 `{doc.get("index")}`')
         L += ['', '| 자료 | 종류 | 분량(다 봄) | 전문 도구 | 분석 노트 |', '|---|---|---|---|---|']
-        L += [f'| {str(m.get("path")).replace("|", "¦")} | {m.get("kind")} | {m.get("covered")}/{m.get("total")} {str(m.get("unit")).replace("|", "¦")} | {str(m.get("tool")).replace("|", "¦")} | {str(m.get("note")).replace("|", "¦")} |' for m in mats]
+        L += [f'| {tcell(m.get("path"))} | {tcell(m.get("kind"))} | {m.get("covered")}/{m.get("total")} {tcell(m.get("unit"))} | {tcell(m.get("tool"))} | {tcell(m.get("note"))} |' for m in mats]
         L.append('')
         return L
     L += ['', '| 자료 | 종류 | 읽은 범위 | 전문 도구 |', '|---|---|---|---|']
-    L += [f'| {str(m.get("path")).replace("|", "¦")} | {m.get("kind")} | {str(m.get("range")).replace("|", "¦")} | {str(m.get("tool")).replace("|", "¦")} |' for m in mats]
+    L += [f'| {tcell(m.get("path"))} | {tcell(m.get("kind"))} | {tcell(m.get("range"))} | {tcell(m.get("tool"))} |' for m in mats]
     L.append('')
     return L
 
@@ -1130,9 +1155,15 @@ def write_index(lec, doc):
     L += ['', '| 번호 | 자료 | 종류 | 분량(다 봄) | 분석 노트 |', '|---|---|---|---|---|']
     for i, m in enumerate(doc.get('materials') or [], 1):
         if isinstance(m, dict):
-            nt = str(m.get('note') or '')
-            L.append(f'| {i} | `{str(m.get("path")).replace("|", "¦")}` | {m.get("kind")} | {m.get("covered")}/{m.get("total")} {str(m.get("unit")).replace("|", "¦")} | '
-                     f'[{nt.replace(chr(92), "/").rsplit("/", 1)[-1]}]({nt.replace(chr(92), "/").rsplit("/", 1)[-1].replace(" ", "%20")}) |')
+            nt = str(m.get('note') or '').replace(chr(92), '/')
+            # 노트 링크는 목록 파일이 있는 폴더 기준 상대 경로(다른 폴더의 노트도 맞게), 주소는 인코딩 — 표 칸은 tcell(R21 코덱스 3 · 4)
+            np_ = local_of(nt, lec) if nt else None  # 절대 · 상대 경로 모두 실제 자리로 푼 뒤 목록 파일 폴더 기준(R22 코덱스 4 · 클로드 4)
+            try:
+                rel = pathlib.Path(os.path.relpath(np_, ip.parent)).as_posix() if np_ is not None else ''
+            except ValueError:  # 다른 드라이브 — file: 주소로(R23 클로드 2)
+                rel = None
+            L.append(f'| {i} | `{tcell(m.get("path"))}` | {tcell(m.get("kind"))} | {tcell(m.get("covered"))}/{tcell(m.get("total"))} {tcell(m.get("unit"))} | '
+                     f'[{tcell(nt.rsplit("/", 1)[-1])}]({urllib.parse.quote(rel) if rel is not None else np_.resolve().as_uri()}) |')
     sk = skipped_of(doc)
     if sk:
         L += ['', f'뺀 파일 {len(sk)}개(사용자 답: {(doc.get("scope_cut") or {}).get("said")}):'] + [f'- `{x}`' for x in sk]
@@ -1554,6 +1585,14 @@ def cmd_selftest():
         txt = plan.read_text(encoding='utf-8') if plan.exists() else ''
         ok(code == 0 and '## 준비 완료 점검표' in txt and '좋아 이대로 시작해' in txt, f'answers_to_plan: 통과하면 계획 문서에 「준비 완료 점검표」 절(종료 {code}) {se[-200:]}')
         plan.unlink()
+        # R05: 답은 안 골랐어도 쓴 기타 의견(3부 · 템플릿 카드)은 계획에 오른다
+        keep_af = af.read_text(encoding='utf-8')
+        af.write_text(json.dumps(dict(ans_ref, dimensions={}, aspects={}, project={}, opinions={'pq:delivery': 'USB로 전달하는 의견', 'tplstore:t1': '카드 의견 글'}), ensure_ascii=False), encoding='utf-8')
+        code, se = ap()
+        txt = plan.read_text(encoding='utf-8') if plan.exists() else ''
+        ok(code == 0 and 'USB로 전달하는 의견' in txt and '(답 없음)' in txt and '카드 의견 글' in txt, f'answers_to_plan: 답 없이 쓴 기타 의견도 계획에(R05 코덱스 5 · 클로드 2, 종료 {code}) {se[-200:]}')
+        plan.unlink(missing_ok=True)
+        af.write_text(keep_af, encoding='utf-8')
         af.write_text(json.dumps(dict(ans_ref, stage='references'), ensure_ascii=False), encoding='utf-8')
         (lec / 'materials' / '인터뷰' / '01_제작인터뷰_답변_레퍼런스.json').write_text(json.dumps(dict(ans_ref, stage='references')), encoding='utf-8')
         af_final = tmp / 'final.json'
@@ -1608,6 +1647,29 @@ def cmd_selftest():
         ok(code == 2, f'check_ready 명령: 값 없는 인자 → 종료 2(종료 {code})')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    # 작업 분할 관문(1.10.0): 장부가 있으면 빠진 요청 · 안 나눈 큰 작업이 계획 · 제작을 막는다. 장부가 없으면 앞 관문 그대로
+    import workpacks as WP
+    wt = pathlib.Path(tempfile.mkdtemp(prefix='tl-ready-wp-'))
+    try:
+        wl = wt / 'work'
+        (wl / 'materials').mkdir(parents=True)
+        g, n, _ = gate(wl, {})
+        ok(g and not n, '작업 분할 장부가 없는 작업 폴더는 그대로 통과')
+        led = WP.new_ledger(wl)
+        led['requests'] = [{'id': 'R01', 'text': '발표자료를 만들어 줘', 'sha256': WP.sha('발표자료를 만들어 줘'), 'sources': []}]
+        WP.save(wl, led)
+        g, n, _ = gate(wl, {})
+        ok(not g and any('작업 분할' in x for x in n) and any('R01' in x and '배치되지 않았습니다' in x for x in n), '배치 안 된 요청이 있으면 막음(작업 분할 관문)')
+        led['packages'] = [{'id': 'W01', 'title': '3장', 'state': 'open', 'from': ['R01'], 'kind': 'slides', 'unit': 'chapter', 'size': {'pages': 6}}]
+        WP.save(wl, led)
+        g, n, _ = gate(wl, {})
+        ok(not g and any('[분할] W01' in x for x in n) and not any('[요청]' in x for x in n), '5쪽을 넘는 발표자료 한 장을 나누지 않으면 막음')
+        led['packages'][0]['size'] = {'pages': 5}
+        WP.save(wl, led)
+        g, n, _ = gate(wl, {})
+        ok(g, '요청을 모두 배치하고 큰 작업이 없으면 통과(정리본 · 지시문은 workpacks.py check 가 본다)')
+    finally:
+        shutil.rmtree(wt, ignore_errors=True)
     selftest_v2(ok)
     print('실패 ' + str(len(fails)) if fails else '자체 시험 통과')
     return 1 if fails else 0
@@ -1653,6 +1715,24 @@ def _good_note(m):
 
 def selftest_v2(ok):
     """version 2(1.8.0) — 하나하나 · 처음부터 끝까지 · 새로움 · 옛 양식"""
+    lecI = pathlib.Path(tempfile.mkdtemp(prefix='tl-ready-ix-'))
+    try:
+        ipI = write_index(lecI, {'index': 'materials/index.md', 'materials': [{'path': 'a.txt', 'kind': '<reference|other>', 'covered': 1, 'total': 1, 'unit': '쪽', 'note': 'materials/notes/01 a.md'}]})
+        txI = ipI.read_text(encoding='utf-8') if ipI else ''
+        rowI = [ln for ln in txI.split('\n') if ln.startswith('| 1 |')]
+        ipJ = write_index(lecI, {'index': 'materials/index.md', 'materials': [{'path': 'b.txt', 'kind': 'x', 'covered': 1, 'total': 1, 'unit': '쪽', 'note': str(lecI / 'materials' / 'notes' / '02.md')}]})
+        txJ = ipJ.read_text(encoding='utf-8') if ipJ else ''
+        if os.name == 'nt':  # 다른 드라이브의 노트는 file: 주소(R23 코덱스 7 · 클로드 2)
+            other = 'Z:/notes/03.md' if not str(lecI).upper().startswith('Z:') else 'Y:/notes/03.md'
+            ipK = write_index(lecI, {'index': 'materials/index.md', 'materials': [{'path': 'c.txt', 'kind': 'x', 'covered': 1, 'total': 1, 'unit': '쪽', 'note': other}]})
+            txK = ipK.read_text(encoding='utf-8') if ipK else ''
+            ok('(file:///' + other[0] + ':/notes/03.md)' in txK, '자료 목록: 다른 드라이브의 노트는 file: 주소 ' + txK[-90:])
+        ok('(notes/02.md)' in txJ, '자료 목록: 절대 경로 노트도 목록 기준 상대 링크(R22 코덱스 4) ' + txJ[-120:])
+        ok(len(rowI) == 1 and rowI[0].count('|') == 6 and '(notes/01%20a.md)' in rowI[0], '자료 목록: 표 칸 처리 · 다른 폴더의 노트 링크는 목록 기준 상대 경로(R21 코덱스 3 · 4) ' + (rowI[0] if rowI else txI[:80]))
+    finally:
+        shutil.rmtree(lecI, ignore_errors=True)
+    sl = summary_lines({'materials': [{'path': 'a.pdf', 'kind': 'pdf', 'range': '전체', 'tool': 'PDF 보기\nOCR | 도구'}]}, 'x.json')
+    ok(all(ln.count('|') == 5 for ln in sl if ln.startswith('| a.pdf')) and any('OCR ¦ 도구' in ln for ln in sl) and not any(chr(10) in ln for ln in sl), '계획 표: 전문 도구 칸의 줄바꿈 · 세로줄이 표를 깨지 않음(R20 코덱스 3)')
     global HASH_BUDGET
     import contextlib
     tmp = pathlib.Path(tempfile.mkdtemp(prefix='tl-ready2-'))

@@ -1,0 +1,33 @@
+<style>
+.mo-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.mo-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.mo-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.mo-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.mo-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.mo-li{display:flex;gap:.35em}
+.mo-m{flex:none;font-weight:700;color:var(--acc)}
+.mo-t{flex:1;min-width:0;transition:box-shadow .4s}
+.mo-l1{margin-left:1.1em}.mo-l2{margin-left:2.2em}.mo-l3{margin-left:3.3em}
+.mo-p{margin:0}
+.mo-who{flex:none;font-weight:700;color:var(--acc)}
+.mo-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.mo-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.mo-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.mo-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.mo-k1 .mo-i{opacity:1;transform:none}
+.mo-i:nth-child(2){transition-delay:.25s}.mo-i:nth-child(3){transition-delay:.5s}.mo-i:nth-child(4){transition-delay:.75s}.mo-i:nth-child(5){transition-delay:1s}.mo-i:nth-child(6){transition-delay:1.25s}
+.mo-chips{opacity:0;transition:opacity .4s}
+.mo-k2 .mo-chips{opacity:1}
+.mo-k2 .mo-g .mo-t{box-shadow:inset 2px 0 0 var(--acc)}
+.mo-out .mo-body,.mo-out .mo-big,.mo-out .mo-chips{opacity:0}
+.mo-body,.mo-big{transition:opacity .45s}
+.mo-rs *{transition:none!important}
+</style>
+<div class="mo-root"><div class="mo-tag">기호 층 · o / -</div><p class="mo-h">실험 결과</p><div class="mo-body"><div class="mo-li mo-i"><span class="mo-m">o</span><span class="mo-t">구리관 속 자석의 낙하 지연</span></div><div class="mo-li mo-i mo-l1 mo-g"><span class="mo-m">-</span><span class="mo-t">같은 높이에서 같은 자석을 놓았을 때 구리관 안에서는 관 밖보다 늦게 바닥에 닿음</span></div><div class="mo-li mo-i"><span class="mo-m">o</span><span class="mo-t">맴돌이 전류에 의한 운동 방해</span></div><div class="mo-li mo-i mo-l1"><span class="mo-m">-</span><span class="mo-t">관 벽 전류의 자기장이 자석 운동을 방해</span></div></div><div class="mo-chips"><span class="mo-chip">끝 마침표 없음</span><span class="mo-chip">기호 다음 한 칸</span><span class="mo-chip">둘째 줄은 글 첫머리에 맞춤</span></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('mo-',2,[400, 2600, 4200]);
+</script>

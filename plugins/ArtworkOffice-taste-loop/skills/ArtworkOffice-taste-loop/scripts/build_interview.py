@@ -44,6 +44,7 @@ sys.dont_write_bytecode = True  # 설치 폴더(플러그인 캐시)에 __pycach
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import store as ST  # noqa: E402  엔진과 데이터 분리
 import demos as DM  # noqa: E402
+from writing_style import audience_band_options
 SKILL = ST.ENGINE
 REPO = ST.project_root()
 TEMPLATE = SKILL / 'GUI-Interview.html'
@@ -172,6 +173,14 @@ def load_store():
     store['checklist'] = [m.group(1).strip() for m in re.finditer(r'^\d+\.\s+(.+)$', tail, re.M)]
     # 03 디자인 레퍼런스 서비스 표(주소 칸이 http로 시작하는 행)
     store['design_refs'] = rows_as(read(KNOW / '03_디자인_레퍼런스_서비스.md'), ('type', 'service', 'url', 'what', 'license', 'access'), lambda r: r[2].startswith('http'))
+    # 기존 템플릿 활용(1.9.0): 템플릿 저장소 — 페이지의 「템플릿 저장소」 · 「사용할 템플릿」 화면이 쓴다(파일 내용은 넣지 않음 — 이름 · 경로만)
+    store['template_store'] = {'items': [], 'page_roles': {}}
+    if (KNOW / 'template_store.json').exists():
+        try:
+            ts = load_json(KNOW / 'template_store.json')
+            store['template_store'] = {k: ts.get(k) for k in ('items', 'page_roles', 'page_roles_inferred', 'customize', 'recommend_count') if ts.get(k) is not None}
+        except ValueError:
+            print('알림: knowledge/template_store.json 을 읽지 못해 템플릿 저장소는 빈 채로 만듭니다', file=sys.stderr)
     # 04 템플릿 표
     store['templates'] = rows_as(read(KNOW / '04_템플릿_목록.md'), ('type', 'name', 'location', 'usage', 'single'), lambda r: r[0] != '자료 종류')
     # 02 변경이력 표
@@ -302,7 +311,7 @@ def main(argv):
         'title': a.get('title') or f"{name} {'제작 인터뷰' if a['mode'] == 'interview' else {'structure': '구성 확인', 'review': '검토', 'approve': '취향 갱신 승인'}[a['mode']]}",
         'intro': a.get('intro') or '',
         'answers_filename': {'interview': '01_제작인터뷰_답변', 'structure': '02_구성확인_답변', 'review': '03_검토_답변', 'approve': '04_승인_답변'}[a['mode']],
-        'questions': {'categories': qs['categories'], 'aspects': qs['aspects'], 'review_reasons': qs.get('review_reasons', []), 'project_questions': qs.get('project_questions', [])},
+        'questions': {'categories': qs['categories'], 'aspects': qs['aspects'], 'review_reasons': qs.get('review_reasons', []), 'project_questions': qs.get('project_questions', []), 'cross_locks': qs.get('cross_locks', [])},  # 질문끼리 함께 못 고르는 답도 화면에서 알리게(R30 코덱스 3)
         'entries': prefs['entries'],  # 전부(은퇴 항목도 열람용). 판정은 엔진이 활성 항목만 쓴다
         'dimensions': {'screens': dims['screens'], 'dimensions': dims['dimensions']},
         'defaults': {'dimensions': {}},
@@ -310,6 +319,7 @@ def main(argv):
         'demos': DM.for_spec(),  # 선택지 예시(움직이는 HTML) — 내 예시가 엔진 기본을 이긴다
     }
     if a['mode'] == 'interview':
+        spec['audience_bands'] = audience_band_options()
         like = a.get('like') or a['lecture']
         rec = KNOW / 'projects' / f'{like}.json'
         if rec.exists():
@@ -317,7 +327,11 @@ def main(argv):
             spec['defaults']['from'] = like
         if a.get('answers'):
             prev = load_json(a['answers'])
-            spec['defaults']['dimensions'].update(UP.migrate_answers_dims(prev.get('dimensions', {})))
+            pdims = UP.migrate_answers_dims(prev.get('dimensions', {}))
+            if pdims.get('format_was') and not pdims.get('file_format'):  # 옛 답의 형식(PDF · A4 인쇄)이 아직 안 정해짐 — 물려받은 파일 형식 · 크기를 지워 다시 고르게(R28 코덱스 1)
+                for k in ('file_format', 'file_format_other', 'format', 'format_other'):
+                    spec['defaults']['dimensions'].pop(k, None)
+            spec['defaults']['dimensions'].update(pdims)
             spec['defaults']['from'] = a['answers']
         if a.get('prefill'):
             pf, notes = clean_prefill(load_json(a['prefill']), dims, qs)
@@ -344,6 +358,9 @@ def main(argv):
                         B = ({d['id']: d for d in dims['dimensions']}, {x['id']: x for x in qs['aspects']}, {x['id']: x for x in qs.get('project_questions', [])})
                         rc['ctx_rules'] = [x for x in RC.ctx_rules(RC.reco_signals(rc), load_json(rp).get('rules') or [])
                                            if RC.item_of(x['key'], B) and (x['no_preselect'] or not RC.check_value(x['key'], x['value'], B)[1])]
+                        for x in rc['ctx_rules']:  # 고른 값은 지금 질문 꼴로(여러 개가 된 질문의 옛 문자열 값 → 목록, 1.9.0)
+                            if not x['no_preselect']:
+                                x['value'] = RC.check_value(x['key'], x['value'], B)[0]
                     except ValueError:
                         print('알림: recommend_rules.json 을 읽지 못해 작업 여건 규칙은 빼고 만듭니다', file=sys.stderr)
                 spec['recommend'] = rc

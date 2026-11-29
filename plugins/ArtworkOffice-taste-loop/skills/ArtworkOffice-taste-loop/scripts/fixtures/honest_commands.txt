@@ -1,0 +1,145 @@
+# Real commands of the coordinator on 2026-11-29 (lightly shortened). Cases are separated by a line of five equal signs.
+# Line 1 of a case: TOOL: Bash | PowerShell
+# Line 2: MUST: project-relative write targets that have to be found (- for none)
+# Line 3: MAY: further targets that are acceptable if found (- for none)
+# Rest: the command text, verbatim. {ROOT} is replaced at run time by the repository root with forward slashes.
+# Every case must be read without an error. A target outside MUST and MAY is a finding.
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && E=.claude/skills/ArtworkOffice-taste-loop/scripts && L=materials/261127_자율인터뷰 && python -X utf8 $E/workpacks.py handoff --lecture "$L" W03-i --ready 2>&1 | tail -2 | cut -c1-200; python -X utf8 $E/workpacks.py check --lecture "$L" 2>&1 | tail -3 | cut -c1-200
+=====
+TOOL: Bash
+MUST: .harness/briefs/review_claude_reconcile.json .harness/briefs/review_claude_reconcile.err
+MAY: -
+cd "{ROOT}" && grep -n "evidence-role execution" .harness/runbook_4team_dev_261128.md | cut -c1-520 | tail -6; E=.claude/skills/ArtworkOffice-taste-loop/scripts; L=materials/261127_자율인터뷰; python -B -c 'import time; time.sleep(20)'; python -X utf8 $E/start_standard_worker.py --agent claude --run run_d17b0c2916ec --worktree "id:$ORCA_WORKTREE_ID" --lecture "$L" --evidence-package W03-l --reconcile ctx_567a47b43be2 < /dev/null > .harness/briefs/review_claude_reconcile.json 2> .harness/briefs/review_claude_reconcile.err; echo "reconcile exit=$?"; cut -c1-200 .harness/briefs/review_claude_reconcile.json; echo; tail -2 .harness/briefs/review_claude_reconcile.err | cut -c1-240
+=====
+TOOL: Bash
+MUST: .harness/snap/ledger_copy.json
+MAY: -
+cd "{ROOT}" && L=materials/261127_자율인터뷰 && cp "$L/materials/00_작업분할.json" .harness/snap/ledger_copy.json && echo copied
+=====
+TOOL: Bash
+MUST: .harness/runbook_4team_dev_261128.md .harness/notes/wait_fg.txt
+MAY: -
+cd "{ROOT}" && printf '%s\n' "- 11:26 note one (codex) DONE and ACCEPTED: 4 items" "- 11:41 note two: a > b, effbec4 -> 9b34b18; rm is only a word here" >> .harness/runbook_4team_dev_261128.md; (python -B -X utf8 .harness/wait_messages.py 9.2 > .harness/notes/wait_fg.txt 2>&1; true); cut -c1-1900 .harness/notes/wait_fg.txt; date '+%H:%M:%S'
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && ls -la .harness/w03i/ | awk '{print $5, $9}' && wc -c .harness/w03i/transport.md && cat .harness/w03i/transport.md | cut -c1-420
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && orca orchestration run-use --id run_d17b0c2916ec --environment local --json < /dev/null 2>&1 | grep -oE '"ok": ?(true|false)|"runId": ?"run_[a-z0-9]+"' | tr '\n' ' '; echo; orca orchestration reply --id msg_259ee6a2e9c8 --json --body "$(cat .harness/notes/w03i_reply_1.txt)" < /dev/null 2>&1 | grep -oE '"ok": ?(true|false)' | head -1
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && git status --short 2>/dev/null | head -5; git log --oneline -3 2>/dev/null; find docs -name "R05*" 2>/dev/null | wc -l; ls > /dev/null
+=====
+TOOL: Bash
+MUST: .harness/notes/tabs_now.json
+MAY: -
+cd "{ROOT}" && orca terminal list --worktree "id:$ORCA_WORKTREE_ID" --environment local --json < /dev/null 2>/dev/null > .harness/notes/tabs_now.json; python -X utf8 -c '
+import json, io
+d = json.load(io.open(".harness/notes/tabs_now.json", encoding="utf-8"))
+rows = d.get("result", {}).get("terminals") or []
+for r in rows:
+    print(str(r.get("handle"))[:13], "|", str(r.get("title"))[:50], "|", r.get("agentIdentity"))
+' < /dev/null; powershell -NoProfile -Command "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB,1)" < /dev/null
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && SP="$(python -B -c 'import tempfile; print(tempfile.gettempdir().replace(chr(92), "/"))' | tr -d '\r')" && git clone --quiet --shared --no-checkout . "$SP/aot-frozen-cp7" && git -C "$SP/aot-frozen-cp7" checkout --quiet HEAD && export NODE_PATH="$SP/slidecheck/node_modules" && echo ready
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && W="{ROOT}/../wiki-copy" && for c in ctx_66574716694a ctx_567a47b43be2; do echo "$c archive files: $(ls "$W/$c" 2>/dev/null | wc -l)"; done; python -B -c 'import time; time.sleep(6)'
+=====
+TOOL: Bash
+MUST: .harness/notes/x_note.txt
+MAY: -
+cd "{ROOT}" && cat > .harness/notes/x_note.txt <<'EOF'
+a line with -> an arrow, 2>/dev/null as text, and codex exec named
+rm -rf build is only text here
+EOF
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && git commit -m "$(cat <<'EOF'
+[system] note -> more, 1 > 0
+
+Co-Authored-By: Someone <noreply@example.com>
+EOF
+)"
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && git commit -m "$(printf '%s' "x; rm docs/example.md is only text")"
+=====
+TOOL: Bash
+MUST: .harness/reviews/cp7_accept/board.txt
+MAY: .harness/reviews/cp7_accept
+cd "{ROOT}" && mkdir -p .harness/reviews/cp7_accept && python -X utf8 scripts/check-tools.py --only board > .harness/reviews/cp7_accept/board.txt 2>&1; echo "exit=$?"; tail -3 .harness/reviews/cp7_accept/board.txt
+=====
+TOOL: Bash
+MUST: .harness/reviews/cp7_accept/filenames.txt .harness/reviews/cp7_accept/dispatch.txt
+MAY: -
+cd "{ROOT}" && python -X utf8 scripts/check-filenames.py 2>&1 | tee .harness/reviews/cp7_accept/filenames.txt | tail -1; node scripts/check-dispatch-speed.cjs > .harness/reviews/cp7_accept/dispatch.txt 2>&1 || echo failed
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && sed -n '117,170p;242,290p' .harness/w03i/transport_probe.py | cut -c1-190; python -X utf8 .harness/commit_branch_261129.py plan 2>&1 | tail -20
+=====
+TOOL: Bash
+MUST: -
+MAY: .harness/w03i/context/run_id.txt .harness/w03i/context/state_dir.txt
+cd "{ROOT}" && case=context && base=.harness/w03i/$case && run=run_80da85edd0c5 && echo "$run" > "$base/run_id.txt" && T="$(python -B -X utf8 -c 'import tempfile; print(tempfile.mkdtemp(prefix="artworkoffice-w03i-").replace(chr(92), "/"))' < /dev/null | tr -d '\r')" && echo "$T" > "$base/state_dir.txt"
+=====
+TOOL: Bash
+MUST: .harness/notes/wait_fg.txt .harness/notes/a.txt .harness/notes/b.txt .harness/snap/R05_state_copy
+MAY: -
+cd "{ROOT}" && rm -f .harness/notes/wait_fg.txt; mv .harness/notes/a.txt .harness/notes/b.txt; cp -r .harness/snap/R05_state .harness/snap/R05_state_copy
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && diff <(sha256sum scripts/check-tools.py | cut -c1-64) <(sha256sum plugins/ArtworkOffice-taste-loop/README.md | cut -c1-64) && echo same; [ -f .harness/x ] && echo yes || echo no; if grep -q "x" AGENTS.md 2>/dev/null; then echo ok; fi
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && python -X utf8 -c "import json,sys; print(json.load(open(sys.argv[1],encoding='utf-8'))['result']['runId'])" .harness/w03i/context/run.json | tr -d '\r'
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd "{ROOT}" && gh pr view 82 --json state,title 2>/dev/null | head -5; git add docs/00_현황판.json "docs/설정및요청_00_프로젝트_현황판.html" && git diff --cached --stat | tail -3; git push origin pyu4277/261129-4team1set 2>&1 | tail -2
+=====
+TOOL: Bash
+MUST: -
+MAY: -
+cd /tmp && ls; echo x > /tmp/a.txt; cat /c/Temp/a.txt 2>/dev/null; dir > NUL
+=====
+TOOL: Bash
+MUST: .harness/reviews/cp7_accept/tail.txt
+MAY: -
+cd "{ROOT}" && (python -B -X utf8 .harness/prove_tail_mutants.py "$SP/aot-frozen-cp6" "# R05 group" > .harness/reviews/cp7_accept/tail.txt 2>&1 &)
+=====
+TOOL: PowerShell
+MUST: .harness/notes/fn.txt
+MAY: -
+Get-ChildItem .harness\notes | Select-Object -First 3; python -X utf8 scripts/check-filenames.py 2>$null | Out-File -Encoding utf8 .harness\notes\fn.txt
+=====
+TOOL: PowerShell
+MUST: -
+MAY: -
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*aot-frozen-cp4*' } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }; [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB,1); git status --short 2>$null | Select-Object -First 5

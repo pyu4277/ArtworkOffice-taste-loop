@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "basis": "Coordinator's provisional interpretation of the observed Orca window name. Actual model-family charging has not been measured.",
+  "families": {
+    "claude": {"fableWeekly": "fable"},
+    "codex": {}
+  }
+}

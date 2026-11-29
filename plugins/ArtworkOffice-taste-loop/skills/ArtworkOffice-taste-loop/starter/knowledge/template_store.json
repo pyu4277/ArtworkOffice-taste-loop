@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "updated": "2026-11-21",
+  "note": "기존 템플릿 활용(엔진 1.9.0) — 모든 프로젝트가 함께 쓰는 템플릿 저장소. 항목 kind: site · program · service · file · mine(내가 만든 양식). 파일은 knowledge/template_files/ 에(GitHub 한 파일 한도 100 MB 미만), 그보다 크면 local-tool-locations.json 의 template-big-files 자리에 두고 경로만. page_roles = 추천 양식에 꼭 들어갈 쪽(자료 종류마다), customize = 쪽마다 바꿀 수 있어야 할 것. 고치는 도구: scripts/templates.py",
+  "source": "Starter template catalog",
+  "page_roles": {
+    "slides": [
+      "색상 조합을 다양하게 선택하고 바꿔볼 수 있는 기능",
+      "총괄 표지",
+      "목차",
+      "대주제 표지",
+      "본문 상단 디자인(없을 수 있음) , 및 본문 상단 포함해야할 정보",
+      "본문 상단 목차 표현 디자인",
+      "본문에 표를 표현하는 디자인(표가 아닌데 표처럼 보이게 디자인 하는것도 표의 디자인 방법중 하나임)",
+      "사용하는 기호 목록(상위순위에 따른)",
+      "본문에 사용하는 본문구역 디자인",
+      "본문 하단 디자인(없을 수 있음)",
+      "본문 하단 페이지 표기 디자인(및 위치) , 및 본문 하단 포함해야할 정보",
+      "발표 끝 디자인(QnA를 넣을건지, 감사합니다를 넣을건지 그럼 그 디자인은 어떻게 할건지 등등)"
+    ],
+    "document": [
+      "표지",
+      "목차",
+      "장 표지(간지)",
+      "머리말(쪽 위) · 넣을 정보",
+      "본문 제목 층 표시",
+      "표 디자인",
+      "기호 층(기호 다음 한 칸 · 내어쓰기)",
+      "본문 구역",
+      "꼬리말(쪽 아래) · 넣을 정보",
+      "쪽 번호 디자인 · 위치",
+      "끝 쪽(참고문헌 · 붙임 · 끝)",
+      "색 조합 바꿔 보기(모든 쪽)"
+    ]
+  },
+  "page_roles_source": {
+    "slides": "The first item applies to every page. Confirm optional page roles against the new brief.",
+    "document": "추론 — 발표자료 12항목을 문서에 맞춰 옮김(사용자 확인 전)"
+  },
+  "customize": [
+    "색 조합(여러 벌 중 고르기 · 직접 고치기)",
+    "글꼴",
+    "머리 · 꼬리 켜고 끄기와 꼴",
+    "쪽 번호 위치 · 꼴",
+    "기호 층 바꾸기",
+    "표 꼴 바꾸기",
+    "끝 쪽(Q&A · 감사합니다 · 둘 다)",
+    "로고 · 기관명 · 날짜 자리"
+  ],
+  "items": [],
+  "page_roles_inferred": {
+    "slides": [
+      "그림 · 사진 쪽(그림 자리와 캡션 「< … >」)",
+      "그래프 · 수치 강조 쪽",
+      "추진 일정 · 연차표 쪽",
+      "비고(※) 자리"
+    ]
+  },
+  "recommend_count": 10,
+  "recommend_note": "Create distinct templates with meaningful tradeoffs and independently adjustable page options."
+}

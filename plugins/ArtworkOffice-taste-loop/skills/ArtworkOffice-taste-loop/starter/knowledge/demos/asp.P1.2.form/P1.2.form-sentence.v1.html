@@ -1,0 +1,33 @@
+<style>
+.gs-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.gs-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.gs-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.gs-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.gs-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.gs-li{display:flex;gap:.35em}
+.gs-m{flex:none;font-weight:700;color:var(--acc)}
+.gs-t{flex:1;min-width:0;transition:box-shadow .4s}
+.gs-l1{margin-left:1.1em}.gs-l2{margin-left:2.2em}.gs-l3{margin-left:3.3em}
+.gs-p{margin:0}
+.gs-who{flex:none;font-weight:700;color:var(--acc)}
+.gs-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.gs-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.gs-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.gs-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.gs-k1 .gs-i{opacity:1;transform:none}
+.gs-i:nth-child(2){transition-delay:.25s}.gs-i:nth-child(3){transition-delay:.5s}.gs-i:nth-child(4){transition-delay:.75s}.gs-i:nth-child(5){transition-delay:1s}.gs-i:nth-child(6){transition-delay:1.25s}
+.gs-chips{opacity:0;transition:opacity .4s}
+.gs-k2 .gs-chips{opacity:1}
+.gs-k2 .gs-g .gs-t{box-shadow:inset 2px 0 0 var(--acc)}
+.gs-out .gs-body,.gs-out .gs-big,.gs-out .gs-chips{opacity:0}
+.gs-body,.gs-big{transition:opacity .45s}
+.gs-rs *{transition:none!important}
+</style>
+<div class="gs-root"><div class="gs-tag">글 양식 · 문장형</div><p class="gs-h">구리관 속 자석</p><div class="gs-body"><p class="gs-p gs-i">자석을 구리관에 떨어뜨린다.</p><p class="gs-p gs-i">관 밖보다 천천히 떨어진다.</p><p class="gs-p gs-i">관 벽의 맴돌이 전류가 자석의 움직임을 방해한다.</p></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('gs-',1,[400, 5200]);
+</script>

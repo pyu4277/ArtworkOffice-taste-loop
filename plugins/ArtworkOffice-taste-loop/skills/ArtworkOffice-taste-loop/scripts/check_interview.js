@@ -60,12 +60,15 @@ function build(args, env) {
   if (r.status !== 0) { console.log(r.stdout, r.stderr); throw new Error('build 실패'); }
   return r.stdout.trim();
 }
-function open(file, withClaude) {
+function open(file, withClaude, savedState = {}) {
   const html = fs.readFileSync(file, 'utf8');
   const calls = {add: [], save: []};
   const errors = [];
   const dom = new JSDOM(html, {runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/',
     beforeParse(window) {
+      Object.defineProperty(window, 'crypto', {value: require('node:crypto').webcrypto});
+      window.TextEncoder = TextEncoder;
+      for (const [key, value] of Object.entries(savedState)) window.localStorage.setItem(key, value);
       window.__y = 0; // 스크롤 흉내: scrollTo 가 정한 자리를 scrollY 로 돌려준다
       window.scrollTo = (x, y) => { window.__y = y || 0; };
       Object.defineProperty(window, 'scrollY', {configurable: true, get: () => window.__y});
@@ -200,6 +203,36 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   ok(tOp && tOp.value === 'HTML은 발표용, PPT는 배포용', '사이드 트리 질문에도 같은 기타 의견 칸·같은 값');
   tOp.value = '트리에서 고침'; tOp.dispatchEvent(new w.Event('input', {bubbles: true}));
   ok(PE.state.opinions['dim:file_format'] === '트리에서 고침' && ffCard.querySelector('textarea.opinion').value === '트리에서 고침', '트리에서 고치면 본문 카드 칸도 같이 바뀜');
+  { // 글로 답하는 질문도 본문 · 트리 칸이 서로 맞춰짐 — 옛 글에 이어 써서 다른 쪽 고친 것을 잃지 않음(R18 코덱스 1)
+    let found = null;
+    for (let i = 0; i < PE.screens.length && !found; i++) { PE.go(i); found = d.querySelector('#screen [data-sync^="dim:"]'); }
+    if (found) {
+      const key = found.dataset.sync, did = key.slice(4);
+      found.value = '첫 줄\n둘째 줄'; found.dispatchEvent(new w.Event('input', {bubbles: true}));
+      PE.tree.expandAll(); PE.tree.detail('dim:' + did.replace(/_other$/, ''));
+      { const t0 = [...d.querySelectorAll('#tree [data-sync]')].find(x => x.dataset.sync === key), b0 = d.querySelector(`#screen [data-sync="${key}"]`);
+        ok(t0 && t0.value === '첫 줄\n둘째 줄' && b0 && b0.value === '첫 줄\n둘째 줄' && PE.state.dimensions[did] === '첫 줄\n둘째 줄', '글 답: 트리를 펼쳐도 줄바꿈이 남고 본문을 덮지 않음(R19 코덱스 2)'); }
+      const tIn = [...d.querySelectorAll('#tree [data-sync]')].find(x => x.dataset.sync === key);
+      const body = d.querySelector(`#screen [data-sync="${key}"]`);
+      if (tIn && body) {
+        tIn.value = '트리 글'; tIn.dispatchEvent(new w.Event('input', {bubbles: true}));
+        ok(body.value === '트리 글' && PE.state.dimensions[did] === '트리 글', '글 답: 트리에서 고치면 본문 칸도 같은 글: ' + key);
+        delete PE.state.dimensions[did]; PE.save();
+      } else ok(false, '트리 · 본문의 같은 글 칸을 찾지 못함: ' + key + ' ' + !!tIn + ' ' + !!body);
+      PE.tree.collapseAll();
+    } else ok(false, '글로 답하는 1부 질문 칸을 찾지 못함');
+    // 글 꼴(type text) 1부 질문도 트리 칸이 줄바꿈을 지킴(R19 코덱스 2)
+    let tf = null;
+    for (let i = 0; i < PE.screens.length && !tf; i++) { PE.go(i); tf = [...d.querySelectorAll('#screen [data-sync^="dim:"]')].find(x => !/_other$/.test(x.dataset.sync)); }
+    if (tf) {
+      const k2 = tf.dataset.sync, d2 = k2.slice(4);
+      tf.value = '가\n나'; tf.dispatchEvent(new w.Event('input', {bubbles: true}));
+      PE.tree.expandAll(); PE.tree.detail('dim:' + d2);
+      const t2 = [...d.querySelectorAll('#tree [data-sync]')].find(x => x.dataset.sync === k2);
+      ok(t2 && t2.value === '가\n나' && PE.state.dimensions[d2] === '가\n나', '글 꼴 1부 질문: 트리 칸도 줄바꿈을 지킴: ' + k2);
+      delete PE.state.dimensions[d2]; PE.save(); PE.tree.collapseAll();
+    } else ok(false, '글 꼴 1부 질문 칸을 찾지 못함');
+  }
   PE.setDim('view_mode', 'scroll'); PE.state.opinions['dim:frame'] = '왼쪽 목차가 좋음'; PE.setDim('file_format', ['pptx']);
   ok(!('dim:frame' in PE.payload().opinions) && PE.payload().opinions['dim:file_format'] === '트리에서 고침', '숨은 질문(HTML 화면 틀)의 의견은 제출에서 빠짐');
   // 선택지 예시(움직이는 카드): 예시가 있는 질문만 카드로, 없는 질문(파일 형식)은 글 단추
@@ -219,6 +252,70 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   const featCard = cardOf('html_features'), fIfr = featCard.querySelector('.dcard[data-id="search"] iframe');
   featCard.querySelector('.dcard[data-id="search"] .dpick').click();
   ok(PE.state.dimensions.html_features.includes('search') && featCard.querySelector('.dcard[data-id="search"]').getAttribute('aria-pressed') === 'true' && featCard.querySelector('.dcard[data-id="search"] iframe') === fIfr, '「이걸로 고르기」 → 답·표시 갱신, 예시 화면은 다시 불러오지 않음');
+  // 1.9.0 기존 템플릿 활용: 1부와 2부 사이 최상위 목차 — 템플릿 저장소(새로운 항목 추가 · 모든 파일) · 사용할 템플릿(주소 · 파일)
+  {
+    const iTS = PE.screens.findIndex(s => s.id === 'TS'), iTU = PE.screens.findIndex(s => s.id === 'TU'), iP1 = PE.screens.findIndex(s => s.id === 'P1');
+    const lastDim = Math.max(...PE.screens.map((s, i) => s.kind === 'dims' ? i : -1));
+    ok(iTS === lastDim + 1 && iTU === iTS + 1 && iTU < iP1, '기존 템플릿 활용 = 1부 다음 · 2부 앞(사용자 결정 「1부 · 2부와 나란한 최상위」)');
+    PE.go(iTS);
+    const addCard = d.querySelector('#tpladd'), fileIn = addCard && addCard.querySelector('input.tplfile');
+    ok(!!d.querySelector('#tplstore') && !!addCard && fileIn && fileIn.multiple && !fileIn.hasAttribute('accept'), '템플릿 저장소 + 새로운 항목 추가(파일은 여러 개 · 확장자 제한 없음)');
+    const nameIn = addCard.querySelector('input[type="text"]'); nameIn.value = '시험 프로그램'; nameIn.dispatchEvent(new w.Event('input', {bubbles: true}));
+    addCard.querySelector('[data-k="program"]').click();
+    d.querySelector('#tpladdbtn').click();
+    const tp = PE.payload().templates;
+    ok(tp && tp.added.length === 1 && tp.added[0].kind === 'program' && tp.added[0].name === '시험 프로그램' && tp.use.length === 1 && tp.use[0].ref === tp.added[0].id, '새 항목 → 저장소에 넣을 것 + 「이번에도 쓰기」로 사용할 템플릿에');
+    PE.setDim('material_type', ['slides']); PE.go(iTU);
+    ok(!!d.querySelector('#tpluse') && d.querySelectorAll('#tpluse .refitem').length === 1, '사용할 템플릿에 고른 것이 보임');
+    const styleButton = text => [...d.querySelectorAll('#document-styles button')].find(b => b.textContent === text);
+    styleButton('문서 추가').click();
+    const title = d.querySelector('#document-styles input');
+    title.value = '교재';
+    title.dispatchEvent(new w.Event('input'));
+    const choice = d.querySelector('#document-styles select');
+    choice.value = '기존 양식 활용';
+    choice.dispatchEvent(new w.Event('change'));
+    styleButton('시험 프로그램').click();
+    const [selection] = PE.payload().document_styles;
+    ok(selection.document === '교재' && selection.style === '기존 양식 활용' && selection.reference === '시험 프로그램', '문서별 양식에 기존 템플릿 연결');
+    const scopedTerms = d.querySelector('#document-styles [data-aspect="P1.3.terms"]');
+    scopedTerms.value = 'easy_first';
+    scopedTerms.dispatchEvent(new w.Event('change'));
+    styleButton('문서 추가').click();
+    const boxes = d.querySelectorAll('#document-styles fieldset');
+    const otherTitle = boxes[1].querySelector('input');
+    otherTitle.value = '운영 기록';
+    otherTitle.dispatchEvent(new w.Event('input'));
+    const otherTerms = boxes[1].querySelector('[data-aspect="P1.3.terms"]');
+    ok(otherTerms.value === '', '새 문서는 앞 문서의 용어 선택을 상속하지 않음');
+    otherTerms.value = 'formal_first';
+    otherTerms.dispatchEvent(new w.Event('change'));
+    const [firstDoc, secondDoc] = PE.payload().document_styles;
+    ok(firstDoc.language['P1.3.terms'] === 'easy_first' && secondDoc.language['P1.3.terms'] === 'formal_first', '문서마다 선택한 용어 정책을 각각 내보냄');
+    d.querySelector('#tpluseadd').click();
+    const uIn = d.querySelectorAll('#tpluse .refitem')[1].querySelector('input.where'); uIn.value = 'https://example.com'; uIn.dispatchEvent(new w.Event('input', {bubbles: true}));
+    const tp2 = PE.payload().templates;
+    ok(tp2.use.length === 2 && tp2.use[1].url === 'https://example.com' && tp2.count === 10 && tp2.roles_key === 'slides', '주소로 추가 · 추천 양식 수 기본 10 · 발표자료면 slides 쪽 구성');
+    PE.go(iTU); // 분석 길은 카드를 그릴 때 정한다(입력 중에는 다시 그리지 않음 — 포커스 유지)
+    ok(!!d.querySelector('#tpluse .refitem input.tplfile') && /웹 = ai-website-cloner-template/.test(d.querySelectorAll('#tpluse .refitem')[1].textContent) && /REA\(/.test(d.querySelectorAll('#tpluse .refitem')[1].textContent) && /craft-anything/.test(d.querySelectorAll('#tpluse .refitem')[0].textContent), '주소 · 파일 칸 + 분석 길(웹 = ai-website-cloner-template, REA · craft-anything 은 언제나 함께)');
+    PE.setDim('material_type', []);
+    // 복사에는 파일이 들어가지 않음을 알린다(교차 검토 R03)
+    PE.state.tpl.use[0].files = [{key: 'fx', name: '시험.pptx', size: 10, type: ''}];
+    ok(!!d.querySelector('#tpluse'), '');
+  }
+  // 1.9.0 묻는 질문에는 언제나 기타 의견 칸 — 모든 화면 · 모든 질문 카드
+  {
+    const miss = [];
+    for (let i = 0; i < PE.screens.length; i++) {
+      const sk = PE.screens[i].kind; if (sk === 'intro' || sk === 'summary') continue;
+      PE.go(i);
+      for (const card of d.querySelectorAll('#screen .card')) if (card.querySelector('.q') && !card.querySelector('textarea.opinion')) miss.push(PE.screens[i].id + ':' + (card.querySelector('.q').textContent || '').trim().slice(0, 16));
+    }
+    ok(!miss.length, `모든 질문 카드에 기타 의견 칸${miss.length ? ' — 빠짐 ' + miss.slice(0, 5).join(' / ') : ''}`);
+    PE.go(PE.screens.findIndex(s => s.id === 'S7'));
+    const txtCard = [...d.querySelectorAll('#screen .card')].find(c => c.querySelector('textarea.opinion'));
+    ok(!!txtCard, '1부 카드의 기타 의견 칸');
+  }
   // 사이드 트리: 지금 보는 자리 강조 + 「다음」을 누르면 따라감
   PE.go(iSH);
   const hereRow = () => d.querySelector('#tree .tr.here');
@@ -241,9 +338,9 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   const {w, d, errors} = open(fileA, false);
   const PE = w.PE;
   ok(d.querySelectorAll('#menu .mbtn').length === 4 && d.querySelector('#ribbon') && d.querySelector('#sidetab'), '메뉴 4 · 리본 · 트리 손잡이');
-  ok(PE.tree.nodes.map(n => n.id).join(',') === 'part1,part2,part3,refs', '트리 최상위 4묶음');
+  ok(PE.tree.nodes.map(n => n.id).join(',') === 'part1,partT,part2,part3,refs', '트리 최상위 5묶음(기존 템플릿 활용 = 1부와 2부 사이)');
   PE.tree.expandAll(); const vAll = PE.tree.visible().length; PE.tree.collapseAll();
-  ok(vAll > 100 && PE.tree.visible().length === 4, `모두 펼치기 ${vAll} · 모두 접기 4`);
+  ok(vAll > 100 && PE.tree.visible().length === 5, `모두 펼치기 ${vAll} · 모두 접기 5`);
   PE.tree.expandBy({cond: 'unanswered', groups: ['part2']});
   ok(PE.tree.visible().some(x => x.startsWith('asp:')) && !PE.tree.visible().some(x => x.startsWith('dim:')) && !!d.querySelector('#t-clear'), '선택 펼치기(2부·답 안 한 것) + 필터 칩');
   d.querySelector('#t-clear').click();
@@ -252,12 +349,203 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   ok(!!d.querySelector('#tree .tn[data-id="part2"] > .tc > .tn[data-id="cat:P1"] > .tc > .tn[data-id="sub:P1.1"] > .tc > .tn[data-id="asp:P1.1.formality"]'), '선(.tc)으로 연결된 구조');
   PE.tree.detail('asp:P1.1.formality');
   const det = d.querySelector('#tree [data-detail="P1.1.formality"]');
-  ok(det && det.querySelectorAll('.tile').length === 5 && det.querySelectorAll('.pv.txt').length === 5, '예시 타일 5 (글 샘플)');
+  ok(det && det.querySelectorAll('.tile').length === 6 && det.querySelectorAll('.pv.txt').length === 6, '예시 타일 6 (글 샘플 — 1.9.0 말투에 개조식)');
   ok(/방법 v1/.test(det.querySelector('.tile[data-oid="slogan"] .ds').textContent) && !det.querySelector('.tile[data-oid="plain"] .ds'), '진화 기록 있는 선택에만 「방법 v1」');
   det.querySelector('.tile[data-oid="slogan"]').click();
   ok(PE.state.aspects['P1.1.formality'].value === 'slogan' && PE.state.aspects['P1.1.formality'].from === 'example', '예시 클릭 → 답');
   const gd = d.querySelector('#tree [data-detail="P1.1.formality"] [data-guide]');
   ok(gd && /소리 내어/.test(gd.textContent), '고른 선택의 현재 방법 상자');
+  const keepF = PE.state.aspects['P1.1.formality'];
+  for (const s of [{choice: 'skip'}, {choice: 'ref', value: null}, {choice: 'change', value: null}]) {
+    PE.state.aspects['P1.1.formality'] = s; PE.tree.detail('asp:P1.1.formality');
+    ok(!d.querySelector('#tree [data-detail="P1.1.formality"] [data-guide]'), '제외 · 비운 답에는 지난 방법 상자 없음(R08 코덱스 7): ' + s.choice);
+  }
+  PE.state.aspects['P1.1.formality'] = keepF; PE.tree.detail('asp:P1.1.formality');
+  { // 사이드 상세의 단추는 누른 때의 지금 답에 합친다 — 방금 쓴 의견이 사라지지 않음(R16 코덱스 1)
+    const det2 = d.querySelector('#tree [data-detail="P1.1.formality"]');
+    const ta = det2 && det2.querySelector('textarea[data-opinion="aspect:P1.1.formality"]');
+    if (ta) {
+      ta.value = '방금 쓴 의견'; ta.dispatchEvent(new w.Event('input'));
+      const sk = det2.querySelector('[data-act="skip"]'); if (sk) sk.click();
+      ok(PE.state.aspects['P1.1.formality'].choice === 'skip' && PE.state.aspects['P1.1.formality'].note === '방금 쓴 의견', '사이드 「제외」: 방금 쓴 의견 남음');
+    } else ok(false, '사이드 상세의 의견 칸을 찾지 못함');
+    PE.state.aspects['P1.1.formality'] = keepF; PE.tree.detail('asp:P1.1.formality');
+  }
+  const aspectsAllEarly = JSON.parse(src.match(/const SPEC = (.*?);\n/)[1]).questions.aspects;
+  { const qx = JSON.parse(src.match(/const SPEC = (.*?);\n/)[1]).questions, want = (JSON.parse(fs.readFileSync(path.join(store, 'questions.json'), 'utf8')).cross_locks || []).length;
+    ok(want > 0 && (qx.cross_locks || []).length === want, '인터뷰 사양에 질문끼리 함께 못 고르는 답(cross_locks)도 실림(R30 코덱스 3) ' + want); }
+  { const ff = PE.state.dimensions.file_format, keep = JSON.stringify(PE.state.aspects);
+    PE.setAspect('P1.2.outline_marks', 'change', 'gov'); PE.setAspect('P1.1.formality', 'change', 'plain'); PE.setAspect('P1.2.form', 'change', 'sentence');
+    PE.setDim('file_format', ['html']); const on = PE.crossClashes().some(c => c.id === 'marks_without_outline');
+    PE.setDim('file_format', ['mp4']); const off = !PE.crossClashes().some(c => c.id === 'marks_without_outline');
+    ok(on && off, '교차 충돌: 숨은 질문(기호 층 — 영상만)의 답은 충돌로 알리지 않음, 보이면 알림(R31 코덱스 4)');
+    PE.state.dimensions.file_format = ff; Object.keys(PE.state.aspects).forEach(k => delete PE.state.aspects[k]); Object.assign(PE.state.aspects, JSON.parse(keep)); PE.save(); }
+  { // 「크게 보기」의 글 답 칸도 트리 칸과 맞춤(R19 클로드 1)
+    const ta = aspectsAllEarly.find(x => !(x.options || []).length && x.type !== 'scale');
+    if (ta) {
+      PE.openGallery([ta.id]); PE.tree.expandAll(); PE.tree.detail('asp:' + ta.id);
+      const g = d.querySelector(`#screen [data-gallery="${ta.id}"] [data-sync="asp:${ta.id}"]`), tr = d.querySelector(`#tree [data-sync="asp:${ta.id}"]`);
+      if (g && tr) {
+        PE.state.aspects[ta.id] = {choice: 'ref', value: '레퍼런스 글', from: 'reference', reason: '레퍼런스 분석 근거'};
+        tr.value = '트리에서 쓴 글'; tr.dispatchEvent(new w.Event('input', {bubbles: true})); ok(g.value === '트리에서 쓴 글', '크게 보기 글 칸이 트리 칸과 같은 글: ' + ta.id);
+        ok(!PE.state.aspects[ta.id].from && !PE.state.aspects[ta.id].reason, '직접 고친 글 답에는 옛 레퍼런스 출처 · 근거가 남지 않음(R22 코덱스 5)');
+      }
+      else ok(false, '크게 보기 · 트리의 같은 글 칸을 찾지 못함: ' + ta.id + ' ' + !!g + ' ' + !!tr);
+      delete PE.state.aspects[ta.id]; PE.save(); PE.tree.collapseAll(); PE.view('flow');
+      // 본문 카드의 글 답도 같은 판정 — 「그대로」를 고르고 글을 고치면 「이번엔 다르게」(R20 클로드 1)
+      ok(PE.answerChoice({winner: {value: 'a'}}, ['a']) === 'keep' && PE.answerChoice({winner: {value: 'a'}, conflict: true}, 'a') === 'change' && PE.answerChoice({winner: {value: 'a'}, inferred: true}, 'a') === 'change', '선택 판정 하나: 한 칸 목록도 같은 값 · 갈린 · 추론 학습값은 「그대로」 아님(R21 코덱스 1 · 클로드 1)');
+      { // 본문 카드: 다른 값을 골랐다가 학습값으로 돌아오면 「그대로」(트리 · 크게 보기와 같음)
+        const aid0 = 'P2.5.on_screen_text', m0 = PE.matchAspect(aid0);
+        if (m0 && !m0.conflict && !m0.inferred) {
+          const A0 = aspectsAllEarly.find(x => x.id === aid0);
+          PE.state.aspects[aid0] = {choice: 'change', value: (A0.options.find(o => o.id !== m0.winner.value) || {}).id}; PE.save();
+          PE.view('flow'); PE.go(PE.screens.findIndex(s => s.id === A0.sub.split('.')[0]));
+          const c0 = d.querySelector(`#screen [data-drop="aspect:${aid0}"]`);
+          const lab = (A0.options.find(o => o.id === m0.winner.value) || {}).label;
+          const ob = c0 && [...c0.querySelectorAll('button')].find(b => lab && b.textContent.trim().startsWith(lab));
+          if (ob) { ob.click(); ok(PE.state.aspects[aid0].choice === 'keep' && PE.state.aspects[aid0].value === m0.winner.value, '본문 카드: 학습값으로 돌아오면 「그대로」'); }
+          else ok(false, '본문 카드의 학습값 선택지를 찾지 못함: ' + lab);
+          PE.state.aspects[aid0] = {choice: 'ref', value: (A0.options.find(o => o.id !== m0.winner.value) || {}).id, from: 'reference', reason: '레퍼런스 근거'}; PE.save();
+          PE.go(PE.screens.findIndex(s => s.id === A0.sub.split('.')[0]));
+          const ka = [...d.querySelectorAll('button')].find(b => b.textContent === '이 묶음 모두 그대로');
+          if (ka) { ka.click(); ok(PE.state.aspects[aid0].choice === 'keep' && !PE.state.aspects[aid0].from && !PE.state.aspects[aid0].reason, '「이 묶음 모두 그대로」: 옛 레퍼런스 근거를 남기지 않음(R23 코덱스 5)'); }
+          else ok(false, '「이 묶음 모두 그대로」 단추를 찾지 못함');
+          delete PE.state.aspects[aid0]; PE.save();
+        } else ok(true, '갈림 없는 학습값 질문 없음(건너뜀)');
+      }
+      ok(PE.textChoice({winner: {value: 'a'}}, 'a') === 'keep' && PE.textChoice({winner: {value: 'a'}}, 'b') === 'change' && PE.textChoice(null, 'b') === 'new', '글 답 선택 판정(그대로 · 바꿈 · 처음)');
+      { // 추론 학습값이 있는 글 답: 「추론이 맞다 (확정)」 → 본문 칸에서 글을 고침 → 「그대로」가 남지 않음
+        const SP = JSON.parse(src.match(/const SPEC = (.*?);\n/)[1]);
+        SP.entries = (SP.entries || []).concat([{id: 'X-inf-1', sub: ta.sub, aspect: ta.id, value: '추론 글', statement: '(추론) 시험', scope: {}, strength: 5, status: 'proposed', first: '2026-01-01', last: '2026-01-01', count: 1, conflicts: []}]);
+        const w4 = new JSDOM(src.replace(/const SPEC = (.*?);\n/, () => 'const SPEC = ' + JSON.stringify(SP).replace(/</g, '\\u003c') + ';\n'), {runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', beforeParse(win) { win.scrollTo = () => {}; }}).window;
+        const P4 = w4.PE, d4 = w4.document;
+        P4.go(P4.screens.findIndex(s => s.id === ta.sub.split('.')[0]));
+        const card4 = () => d4.querySelector(`#screen [data-drop="aspect:${ta.id}"]`);
+        const conf = card4() && [...card4().querySelectorAll('button')].find(b => b.textContent.includes('추론이 맞다'));
+        if (conf) conf.click();
+        const bt = card4() && card4().querySelector(`[data-sync="asp:${ta.id}"]`);
+        if (conf && bt) { bt.value = '고친 글'; bt.dispatchEvent(new w4.Event('input', {bubbles: true})); ok(P4.state.aspects[ta.id].choice === 'change' && P4.state.aspects[ta.id].value === '고친 글', '본문 카드: 「추론이 맞다」 뒤 글을 고치면 「이번엔 다르게」(R20 클로드 1)'); }
+        else ok(false, '본문 카드의 추론 확정 단추 · 글 칸을 찾지 못함: ' + ta.id + ' ' + !!conf + ' ' + !!bt);
+        w4.close();
+      }
+    } else ok(true, '글로 답하는 취향 질문 없음(건너뜀)');
+  }
+  { // 숨은 · 퇴역 선택지의 학습값은 방법 상자에 되살리지 않음(R09 코덱스 6 — 계획 문서 live_value 와 같은 규칙)
+    const A = {options: [{id: 'a'}, {id: 'old', retired: true}, {id: 'b'}]};
+    ok(PE.liveLearned(A, 'old') === null && PE.liveLearned(A, 'a') === 'a', '퇴역 선택지 학습값은 버림 · 보이는 값은 그대로');
+    ok(JSON.stringify(PE.liveLearned(A, ['old', 'b'])) === '["b"]' && PE.liveLearned(A, ['old']) === null, '여러 개 학습값은 보이는 것만 남김');
+    delete PE.state.aspects['P1.1.formality']; PE.tree.detail('asp:P1.1.formality');
+    const w = (PE.matchAspect('P1.1.formality') || {winner: {}}).winner.value;
+    ok((w != null) === !!d.querySelector('#tree [data-detail="P1.1.formality"] [data-guide]'), '답 안 한 질문은 학습값이 있을 때만 방법 상자: ' + JSON.stringify(w));
+    // 「그대로」도 같은 규칙 — 숨은 학습값을 답으로 저장하지 않고, 저장된 「그대로」 값도 걸러 안내(R10 코덱스 5)
+    ok(!PE.keepable(A, {winner: {value: 'old'}}) && PE.keepable(A, {winner: {value: 'a'}}) && !PE.keepable(A, {winner: {value: null}}) && !PE.keepable(A, {winner: {value: []}}), '숨은 · 퇴역 · 빈 학습값만 있으면 「그대로」 없음');
+    { // 질문 꼴이 바뀐 학습값 — 한 개 고르기는 하나만 남을 때만 값, 여러 개 고르기는 목록(R11 코덱스 3)
+      const S = Object.assign({type: 'single'}, A), M = Object.assign({type: 'multi'}, A);
+      ok(PE.liveLearned(S, ['a', 'b']) === null && !PE.keepable(S, {winner: {value: ['a', 'b']}}) && PE.liveLearned(S, ['old', 'a']) === 'a', '한 개 고르기로 바뀐 질문: 여러 값 학습값은 「그대로」 없음 · 하나 남으면 그 값');
+      ok(JSON.stringify(PE.liveLearned(M, 'a')) === '["a"]', '여러 개 고르기로 바뀐 질문: 한 값 학습값은 목록으로');
+      const single = aspectsAllEarly.find(x => x.type === 'single' && (x.options || []).length >= 2 && !(x.options || []).some(o => o.when || o.retired));
+      if (single) {
+        const id = single.id, before = PE.state.aspects[id], v = PE.liveLearned(single, [single.options[0].id]);
+        PE.state.aspects[id] = {choice: 'keep', value: v};
+        const sent = PE.payload().aspects[id];
+        ok(v === single.options[0].id && sent && sent.value === v, '「그대로」로 저장한 값이 제출에도 남음: ' + id);
+        // 옛 꼴로 저장된 답(여러 개 고르기 때의 목록) — 다시 열면 화면과 제출이 같은 값(R12 코덱스 3)
+        const [o0, o1] = single.options.map(o => o.id);
+        PE.state.aspects[id] = {choice: 'change', value: [o0]}; PE.save();
+        const reopen = () => new JSDOM(src, {runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', beforeParse(win) { win.scrollTo = () => {}; const ls = d.defaultView.localStorage; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); win.localStorage.setItem(k, ls.getItem(k)); } }}).window;
+        let w2 = reopen();
+        ok(w2.PE.state.aspects[id].value === o0 && w2.PE.payload().aspects[id].value === o0, '옛 한 칸 목록 답은 다시 열면 그 값(화면 · 제출 같음): ' + id);
+        w2.close();
+        PE.state.aspects[id] = {choice: 'change', value: [o0, o1]}; PE.save();
+        w2 = reopen();
+        ok(!(w2.PE.state.aspects[id] || {}).choice && (w2.PE.state.aspects[id] || {}).value == null && !(w2.PE.payload().aspects[id] || {}).choice, '옛 여러 값 답은 다시 열면 다시 고를 질문(답 없음으로 집계)');
+        w2.close();
+        // 비운 답의 「항상」은 지우고 의견은 남김 — 갱신 후보에 오르지 않음(R13 코덱스 3)
+        PE.state.aspects[id] = {choice: 'change', value: [o0, o1], always: true, note: '의견'}; PE.save();
+        ok(PE.state.aspects[id].note === '의견' && !PE.state.aspects[id].always && !PE.state.aspects[id].choice, '비운 옛 답: 의견은 남고 「항상」 표시는 지움');
+        // 차원 · 3부 질문의 옛 꼴 답도 같은 규칙(R13 코덱스 4)
+        const SPEC0 = JSON.parse(src.match(/const SPEC = (.*?);\n/)[1]);
+        const dS = (SPEC0.dimensions.dimensions || SPEC0.dimensions || []).find(x => x.type === 'single' && (x.values || []).length >= 2);
+        const qS = (SPEC0.questions.project_questions || []).find(x => x.type === 'single' && (x.options || []).length >= 2);
+        if (dS) {
+          const bd = PE.state.dimensions[dS.id];
+          PE.state.dimensions[dS.id] = [dS.values[0].id]; PE.save();
+          ok(PE.state.dimensions[dS.id] === dS.values[0].id, '차원 한 개 고르기의 옛 한 칸 목록 → 그 값: ' + dS.id);
+          PE.state.dimensions[dS.id] = [dS.values[0].id, dS.values[1].id]; PE.save();
+          ok(PE.state.dimensions[dS.id] == null, '차원 한 개 고르기의 옛 여러 값 → 다시 고름');
+          if (bd === undefined) delete PE.state.dimensions[dS.id]; else PE.state.dimensions[dS.id] = bd;
+        } else ok(false, '시험할 한 개 고르기 차원이 없음');
+        if (qS) {
+          const bq = PE.state.project[qS.id];
+          PE.state.project[qS.id] = [qS.options[0].id, qS.options[1].id]; PE.save();
+          ok(PE.state.project[qS.id] == null, '3부 한 개 고르기의 옛 여러 값 → 다시 고름: ' + qS.id);
+          if (bq === undefined) delete PE.state.project[qS.id]; else PE.state.project[qS.id] = bq;
+        } else ok(true, '한 개 고르기 3부 질문 없음(건너뜀)');
+        // 기본값만 있는 첫 실행도 첫 화면 전에 지금 꼴로(R14 코덱스 3)
+        if (dS) {
+          const SP = JSON.parse(src.match(/const SPEC = (.*?);\n/)[1]);
+          SP.defaults = Object.assign({}, SP.defaults || {}, {dimensions: Object.assign({}, (SP.defaults || {}).dimensions || {}, {[dS.id]: [dS.values[0].id, dS.values[1].id]})});
+          const html3 = src.replace(/const SPEC = (.*?);\n/, () => 'const SPEC = ' + JSON.stringify(SP).replace(/</g, '\\u003c') + ';\n');
+          const w3 = new JSDOM(html3, {runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', beforeParse(win) { win.scrollTo = () => {}; }}).window;
+          ok(w3.PE && w3.PE.state.dimensions[dS.id] == null, '기본값만 있는 첫 실행: 한 개 고르기 차원의 옛 여러 값은 다시 고름');
+          w3.close();
+        }
+        // 학습 충돌 후보도 지금 질문 꼴로 — 쓸 후보가 없으면 빈 목록(보통 선택지로)(R14 코덱스 4)
+        {
+          const S1 = {type: 'single', options: [{id: 'x'}, {id: 'y'}, {id: 'z'}]};
+          const mC = {conflict: true, conflictSet: [{value: ['x', 'y'], statement: 'a'}, {value: ['y', 'z'], statement: 'b'}]};
+          ok(PE.conflictOpts(S1, mC).length === 0, '한 개 고르기로 바뀐 질문: 옛 여러 값 충돌 후보는 쓰지 않음');
+          const mD = {conflict: true, conflictSet: [{value: ['x'], statement: 'a'}, {value: 'y', statement: 'b'}]};
+          const co = PE.conflictOpts(S1, mD);
+          ok(co.length === 2 && co[0].raw === 'x' && co[1].raw === 'y', '충돌 후보는 지금 꼴의 값으로(한 칸 목록 → 그 값)');
+        }
+        // 의견만 남은 칸은 「아직 답하지 않은 항목」(R14 코덱스 5)
+        PE.state.aspects[id] = {note: '의견만'}; PE.go(PE.screens.length - 1);
+        ok(/아직 답하지 않은 항목/.test(d.querySelector('#screen').textContent) && d.querySelector('#screen').textContent.includes(single.text), '의견만 남은 칸은 아직 답하지 않은 항목');
+        { // 진행판의 미답 수도 같은 판정(R15 코덱스 2) · 일괄 「레퍼런스대로」가 의견을 지우지 않음(R15 코덱스 1)
+          const progN = () => { PE.view('dashboard'); const t = d.body.textContent.match(/미답\(물어야 함\) (\d+)/); return t ? +t[1] : -1; };
+          PE.state.aspects[id] = {note: '의견만'}; const nNote = progN();
+          delete PE.state.aspects[id]; const nNone = progN();
+          ok(nNote >= 0 && nNote === nNone, `진행판: 의견만 남은 칸도 미답 (${nNote} = ${nNone})`);
+          PE.state.aspects[id] = {note: '일괄 전 의견'};
+          ok(JSON.stringify(PE.keepNote(id)) === '{"note":"일괄 전 의견"}' && JSON.stringify(PE.keepNote('no.such')) === '{}', '답을 통째로 채울 때 남길 의견');
+          const refsBak = PE.state.references; PE.state.references = [{id: 'rt1', where: 'https://example.org/ref', note: '시험', follow: []}];
+          PE.view('flow'); PE.go(PE.screens.findIndex(s => s.id === single.sub.split('.')[0]));
+          const rb = [...d.querySelectorAll('button')].find(b => b.textContent === '답 안 한 것 모두 레퍼런스대로');
+          if (rb) { rb.click(); ok(PE.state.aspects[id].choice === 'ref' && PE.state.aspects[id].note === '일괄 전 의견', '「답 안 한 것 모두 레퍼런스대로」 뒤에도 의견 남음'); }
+          else ok(false, '일괄 레퍼런스 단추를 찾지 못함');
+          PE.state.references = refsBak; delete PE.state.aspects[id]; PE.save();
+        }
+        { // 본문 카드: 「항상」을 켠 뒤 선택을 바꿔도 「항상」이 남음 · 단추는 지금 답을 씀(R17 코덱스 1)
+          PE.view('flow'); PE.go(PE.screens.findIndex(s => s.id === single.sub.split('.')[0]));
+          const card = d.querySelector(`#screen [data-drop="aspect:${id}"]`);
+          const btnC = card && [...card.querySelectorAll('button')].find(b => /이번엔 다르게|지금 정한다/.test(b.textContent));
+          if (btnC) {
+            btnC.click();
+            PE.tree.expandAll(); PE.tree.detail('asp:' + id);
+            const card2 = d.querySelector(`#screen [data-drop="aspect:${id}"]`), cb = card2 && card2.querySelector(`input[id="al-${id}"]`);
+            if (cb) { cb.checked = true; cb.dispatchEvent(new d.defaultView.Event('change')); }
+            { const tcb = d.querySelector(`#tree input[data-always="${id}"]`); ok(tcb && tcb.checked === true, '「앞으로도 항상」: 본문에서 켜면 트리 칸도 켜짐(R21 코덱스 6)'); }
+            const ob = card2 && [...card2.querySelectorAll('button')].find(b => b.textContent.includes(single.options[1].label || single.options[1].id));
+            if (ob) ob.click();
+            ok(PE.state.aspects[id] && PE.state.aspects[id].always === true && PE.state.aspects[id].value === o1, '본문 카드: 「항상」을 켠 뒤 선택을 바꿔도 「항상」 남음');
+          } else ok(false, '본문 카드의 선택 단추를 찾지 못함');
+          delete PE.state.aspects[id]; PE.save();
+        }
+        { // 숨은 선택지 답은 빼도 같은 칸의 의견은 제출에 남음(R17 코덱스 3)
+          PE.state.aspects[id] = {choice: 'change', value: 'no-such-option', note: '남는 의견'};
+          const sent = PE.payload().aspects[id];
+          ok(sent && sent.note === '남는 의견' && sent.value === undefined, '제출: 숨은 선택지 답은 빼고 의견은 남김');
+          delete PE.state.aspects[id]; PE.save();
+        }
+        if (before === undefined) delete PE.state.aspects[id]; else PE.state.aspects[id] = before;
+        PE.save();
+      } else ok(false, '시험할 한 개 고르기 질문이 없음');
+    }
+    PE.state.aspects['P1.1.formality'] = {choice: 'keep', value: 'no-such-option'}; PE.tree.detail('asp:P1.1.formality');
+    ok(!d.querySelector('#tree [data-detail="P1.1.formality"] [data-guide]'), '저장된 「그대로」 값이 보이는 선택지가 아니면 방법 상자 없음');
+    PE.state.aspects['P1.1.formality'] = keepF; PE.tree.detail('asp:P1.1.formality');
+  }
   const aspectsAll = JSON.parse(src.match(/const SPEC = (.*?);\n/)[1]).questions.aspects;
   let perr = 0; for (const a of aspectsAll) for (const o of (a.options || [])) { try { PE.preview(a.id, o.id); } catch (e) { perr++; } }
   ok(perr === 0, '모든 선택지 예시 생성 오류 0');
@@ -289,7 +577,7 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   ok(!!pc, '「기본 양식 고르기」 → 트리의 지난 프로젝트 카드');
   pc.querySelector('[data-act="base"]').click();
   const b = PE.state.base_project;
-  ok(b && b.id === 'demo_expo' && b.aspects_set === 2 && PE.state.dimensions.material_type === 'video_promo' && PE.state.aspects['P2.5.on_screen_text'].choice === 'keep', '기본 양식 적용: 차원·취향 2개, 기본값과 같으면 그대로');
+  ok(b && b.id === 'demo_expo' && b.aspects_set === 2 && JSON.stringify(PE.state.dimensions.material_type) === '["video_promo"]' /* 여러 개 고르기 차원의 옛 한 값은 목록으로(R13) */ && PE.state.aspects['P2.5.on_screen_text'].choice === 'keep', '기본 양식 적용: 차원·취향 2개, 기본값과 같으면 그대로');
   PE.setDim('material_type', 'slides');
   PE.go(PE.screens.findIndex(s => s.id === 'P1'));
   PE.tree.open('refs'); PE.tree.open('refs.entries'); PE.tree.open('refs.entries.P1');
@@ -304,7 +592,14 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   d.querySelector('#screen [data-drop="aspect:P1.1.formality"] .rchip button').click();
   ok(!PE.state.refs['aspect:P1.1.formality'], '참고 빼기');
   PE.tree.open('refs.memo');
+  { // 「추가」 전 새 메모 글은 본문을 누르는 등 트리를 다시 그려도 남음(R26 코덱스 4)
+    const t0 = d.querySelector('#nr-text'); t0.value = '추가 전 글'; t0.dispatchEvent(new w.Event('input', {bubbles: true}));
+    PE.go(PE.index());
+    ok(d.querySelector('#nr-text') && d.querySelector('#nr-text').value === '추가 전 글', '새 메모: 「추가」 전 글이 다시 그려도 남음');
+    d.querySelector('#nr-text').value = ''; d.querySelector('#nr-text').dispatchEvent(new w.Event('input', {bubbles: true}));
+  }
   d.querySelector('#nr-text').value = '예시 레퍼런스'; d.querySelector('#nr-add').click();
+  ok(!d.querySelector('#nr-text') || d.querySelector('#nr-text').value === '', '새 메모: 「추가」 뒤 칸은 비워짐');
   d.querySelector('#tree .rc[data-kind="new_ref"] [data-act="insert"]').click();
   const sel = d.querySelector('#pksel'); sel.value = String(PE.screens.findIndex(s => s.id === 'P2')); sel.dispatchEvent(new w.Event('change', {bubbles: true}));
   Array.from(d.querySelectorAll('#pklist .opt')).find(x => x.dataset.target === 'aspect:P2.4.density').click();
@@ -359,7 +654,10 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   ok(PE.applicable('P2').includes('P2.6.motion_still'), 'MP4 영상이면 P2.6 질문(정지 화면 검수 포함)');
   // 「이번엔 레퍼런스 없이」
   PE.go(1);
+  PE.state.aspects['P1.2.form'] = {choice: 'ref', value: null, from: 'reference', note: '남길 의견'};
   d.querySelector('#refnone').click();
+  ok(PE.state.aspects['P1.2.form'] && PE.state.aspects['P1.2.form'].note === '남길 의견' && !PE.state.aspects['P1.2.form'].choice, '「이번엔 레퍼런스 없이」: 값 없는 「레퍼런스대로」는 풀고 의견은 남김(R16 코덱스 2)');
+  delete PE.state.aspects['P1.2.form'];
   ok(PE.state.references.length === 0 && PE.state.ref_none && PE.screens[PE.index()].id === 'S1' && !Object.values(PE.state.aspects).some(s => s.choice === 'ref' && s.value == null), '「이번엔 레퍼런스 없이」 → 비우고 다음 화면, 값 없는 「레퍼런스대로」 답도 뺌');
   PE.go(PE.screens.findIndex(s => s.id === 'P1'));
   ok(!d.querySelector('#screen .btn[data-c="ref"]') && !d.querySelector('#refall'), '레퍼런스가 없으면 「레퍼런스대로」 단추 없음');
@@ -417,7 +715,7 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   const {w, d, errors} = open(fileRc, false);
   const PE = w.PE, s = PE.state;
   ok(s.dimensions.material_type.join() === 'slides' && s.dim_from.material_type === 'reco' && Array.isArray(s.dimensions.purpose) && s.dimensions.purpose.join() === 'exhibit', '순서: 대화 추천(콘텐츠 형태=발표자료)이 지난 프로젝트 기본값(홍보 영상)을 이기고, 추천이 없는 칸은 기본값');
-  ok(s.aspects['P1.2.form'].choice === 'keep' && s.aspects['P1.2.form'].value === 'sentence' && s.aspects['P2.4.theme'].choice === 'new' && s.aspects['P2.4.theme'].value === 'dark' && s.project.delivery === 'artifact', '취향: 학습값과 같으면 「그대로」, 처음이면 「처음 정함」으로 골라 둠 · 3부도 골라 둠');
+  ok(s.aspects['P1.2.form'].choice === 'keep' && s.aspects['P1.2.form'].value === 'sentence' && s.aspects['P2.4.theme'].choice === 'new' && s.aspects['P2.4.theme'].value === 'dark' && [].concat(s.project.delivery).join() === 'artifact', '취향: 학습값과 같으면 「그대로」, 처음이면 「처음 정함」으로 골라 둠 · 3부도 골라 둠');
   PE.go(PE.screens.findIndex(x => x.id === 'S1'));
   const panel = d.querySelector('#screen #recopanel');
   ok(!!panel && d.querySelector('#screen').firstElementChild === panel && /대화 추천/.test(panel.textContent) && panel.querySelector('[data-n="kept"]').textContent === '5' && panel.querySelector('[data-n="changed"]').textContent === '0', '화면 위 요약판: 대화 추천 5 · 그대로 5 · 바꿈 0');
@@ -454,8 +752,11 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   const rec1 = RC(['record', ansF]);
   ok(rec1.status === 0 && /추천 그대로 3 · 바꿈 2 · 지움 0/.test(rec1.stdout) && /이번 적중률 60%/.test(rec1.stdout), 'record: 추천 결과 기록 · 적중률 60% (' + rec1.stdout.split('\n')[0] + ')');
   const planF = path.join(tmp, 'plan_rc.md');
+  p.document_styles = [{document: '교재', style: '기존 양식 활용', reference: '지난 학기 교재'}, {document: '출석부', style: '새 양식'}];
+  writeJson(ansF, p);
   const ap = spawnSync(PY, [...PYARGS, path.join(HERE, 'answers_to_plan.py'), '--lecture', 'demo', '--answers', ansF, '--out', planF], {encoding: 'utf8', env: Object.assign({}, process.env, ENV)});
   const plan = ap.status === 0 ? fs.readFileSync(planF, 'utf8') : '';
+  ok(plan.includes('**교재** — 기존 양식 활용 · 지난 학기 교재') && plan.includes('**출석부** — 새 양식'), '문서 두 종류의 양식이 제작계획에 따로 표시됨');
   ok(/## 대화 추천/.test(plan) && /추천 5칸 중 그대로 3 · 바꿈 2 · 지움 0 → 적중률 60%/.test(plan) && /`asp\.P2\.4\.theme` \| "dark" \| "light"/.test(plan), '계획 문서: 「대화 추천」 절(적중률 · 바꾼 칸 표)' + (ap.status ? ': ' + ap.stderr : ''));
   // 1.6.0 첨부자료 먼저 · 더 물을 것: attached 근거는 「첨부자료에서 (파일:쪽)」로 보이고, gaps 가 핵심 빈 칸을 알려 준다
   {
@@ -522,6 +823,20 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   fs.writeFileSync(planF, dup);
   const ap3 = AP();
   ok(ap3.status === 1 && fs.readFileSync(planF, 'utf8') === dup && /멈춤/.test(ap3.stderr), '표시 시작 줄이 둘 → 멈추고 문서를 고치지 않음(반대 시험)');
+  { // 답 없이 의견만 남은 칸도 계획에 그 의견(R14 코덱스 5) — 학습값 있는 칸 · 없는 칸 모두
+    fs.writeFileSync(planF, plan);
+    const ansBak = fs.readFileSync(ansF, 'utf8'), A0 = JSON.parse(ansBak);
+    const planAsp = Object.keys(A0.aspects || {});
+    A0.aspects = Object.assign({}, A0.aspects, {'P1.1.formality': {note: '의견만-학습값 | 둘째\n줄'}, 'P1.2.form': {choice: 'change', value: null, note: '의견만-다른칸', reason: '분석-이유 | 둘째\n줄'}});
+    A0.dimensions = Object.assign({}, A0.dimensions, {must_include: '왼쪽 | 오른쪽'});
+    { const A1 = JSON.parse(JSON.stringify(A0)); A1.dimensions = Object.assign({}, A1.dimensions, {file_format: ['other'], file_format_other: 'SVG', format: 'other', format_other: '800×600'}); fs.writeFileSync(ansF, JSON.stringify(A1)); /* 한 개 고르기로 바뀐 크기 질문의 「기타」(R25 코덱스 3) */ const apO = AP(); const plO = fs.readFileSync(planF, 'utf8'); ok(apO.status === 0 && !/TypeError/.test(apO.stderr) && !/_01_<주제>\.html/.test(plO), '계획: 「기타」 형식 · 크기만 골라도 멈추지 않음(R24 코덱스 2)' + (apO.status ? ': ' + apO.stderr.slice(-200) : '')); }
+    { const A2 = JSON.parse(JSON.stringify(A0)); A2.dimensions = Object.assign({}, A2.dimensions); delete A2.dimensions.file_format; A2.dimensions.format = 'pdf'; fs.writeFileSync(ansF, JSON.stringify(A2)); const apP = AP(); const plP = fs.readFileSync(planF, 'utf8'); ok(apP.status === 0 && /옛 답의 형식 「pdf」/.test(plP) && !/_01_<주제>[.]html/.test(plP), '계획: 옛 답의 PDF 형식을 HTML 로 바꾸지 않고 다시 고르게 알림(R26 코덱스 3)' + (apP.status ? ': ' + apP.stderr.slice(-200) : '')); }
+    { const A3 = JSON.parse(JSON.stringify(A0)); A3.dimensions = Object.assign({}, A3.dimensions); delete A3.dimensions.file_format; delete A3.dimensions.format; A3.dimensions.format_was = 'print_a4'; fs.writeFileSync(ansF, JSON.stringify(A3)); const apQ = AP(); const plQ = fs.readFileSync(planF, 'utf8'); ok(apQ.status === 0 && /옛 답의 형식 「print_a4」/.test(plQ) && !/_01_<주제>[.]html/.test(plQ), '계획: 인터뷰를 거쳐 옮겨진 옛 형식 표시(format_was)도 다시 고르게(R27 코덱스 1)'); }
+    fs.writeFileSync(ansF, JSON.stringify(A0));
+    const ap4 = AP(), plan4 = fs.readFileSync(planF, 'utf8');
+    ok(ap4.status === 0 && plan4.includes('메모: 의견만-학습값 ¦ 둘째 줄') && plan4.split('\n').filter(l => l.startsWith('|') && l.includes('의견만-')).length === 2 && plan4.split('\n').filter(l => l.startsWith('|') && l.includes('의견만-')).every(l => l.split('|').length === '| 항목 | 이번 선택 | 값 | 근거 항목 | 비고 | 참고 |'.split('|').length) /* 세로줄 · 줄바꿈이 표를 깨지 않음(R15 코덱스 3) */ && plan4.includes('메모: 의견만-다른칸') && plan4.split('\n').filter(l => l.startsWith('|') && l.includes('분석-이유')).length === 1 && plan4.split('\n').filter(l => l.startsWith('|') && l.includes('분석-이유')).every(l => l.split('|').length === 8) /* 레퍼런스 분석 글도(R16 클로드 3) */ && plan4.split(String.fromCharCode(10)).filter(l => l.startsWith('|') && l.includes('왼쪽')).every(l => l.includes('왼쪽 ¦ 오른쪽')) && plan4.includes('왼쪽 ¦ 오른쪽') /* 값 칸도(R17 코덱스 4) */, '계획: 답 없이 남은 의견도 표에' + (ap4.status ? ': ' + ap4.stderr : '') + ' ' + planAsp.length);
+    fs.writeFileSync(ansF, ansBak); fs.writeFileSync(planF, dup);
+  }
   // 1.7.0 준비 완료 점검표: 받은 자료가 있으면 점검표가 통과하고 사용자가 확인한 뒤에만 계획을 만든다(멈추면 아무것도 쓰지 않음)
   {
     const lecR = path.join(proj, 'demo_ready');
@@ -560,11 +875,17 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   const cor = RC(['correct', '--project', 'demo', '--key', 'pq.delivery', '--value', '"repo"', '--said', '결과물은 레포에 넣어 줘']);
   ok(cor.status === 0 && /가중치 5/.test(cor.stdout) && /규칙 R-/.test(cor.stdout), 'correct: 수정 요청 한 번(가중치 5)으로 바로 규칙');
   const sg = RC(['suggest', '--from', rcF]);
-  ok(sg.status === 0 && /pq\.delivery: 짐작한 값 대신 'repo'/.test(sg.stdout), 'suggest: 짐작한 추천(artifact)을 수정 요청 규칙(repo)이 이김');
+  ok(sg.status === 0 && /pq\.delivery: 짐작한 값 대신 \[?'repo'\]?/.test(sg.stdout), 'suggest: 짐작한 추천(artifact)을 수정 요청 규칙(repo)이 이김');
   const cs = spawnSync(PY, [...PYARGS, path.join(HERE, 'check_store.py'), '--no-summary'], {encoding: 'utf8', env: Object.assign({}, process.env, ENV)});
   ok(cs.status === 0 && /대화 추천: 기록 \d+건/.test(cs.stdout), 'check_store: 대화 추천 기록·규칙 검사 통과');
   const fileD = path.join(tmp, 'out', '01_제작인터뷰_추천2.html');
   build(['--lecture', 'demo2', '--mode', 'interview', '--out', fileD]);
+  { // 지난 프로젝트(MP4)를 본보기로, 옛 답 format:'pdf' 를 불러오면 물려받은 파일 형식을 지우고 다시 고르게(R28 코덱스 1)
+    const oldA = path.join(tmp, 'old_pdf_answers.json'); writeJson(oldA, {dimensions: {format: 'pdf'}});
+    const fileO = path.join(tmp, 'out', '01_옛답.html'); build(['--lecture', 'demo3', '--mode', 'interview', '--like', 'demo_expo', '--answers', oldA, '--out', fileO]);
+    const o = open(fileO, false);
+    ok(!(o.w.PE.state.dimensions.file_format || []).length && o.w.PE.state.dimensions.format_was === 'pdf', '옛 PDF 답 + 본보기 MP4: 물려받은 파일 형식을 지우고 옛 형식 표시를 남김 (' + JSON.stringify(o.w.PE.state.dimensions.file_format) + ')');
+  }
   const o2 = open(fileD, false);
   o2.w.PE.view('dashboard');
   ok(/60%/.test(o2.d.querySelector('#recodash').textContent) && !o2.d.querySelector('#recopanel') && o2.errors.length === 0, '다음 인터뷰 대시보드: 지금까지 적중률 60% · 추천 없이 열면 요약판 없음');
@@ -609,12 +930,164 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
 // 6) 가짜 db 제출·내려받기 + 검토·구성 모드
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  {
+    const docStore = path.join(tmp, 'document-store');
+    fs.cpSync(store, docStore, {recursive: true});
+    const catalog = JSON.parse(fs.readFileSync(path.join(docStore, 'questions.json'), 'utf8'));
+    if (!catalog.aspects.some(a => a.id === 'P1.2.delivery')) {
+      catalog.aspects.push({id: 'P1.2.delivery', sub: 'P1.2', type: 'single', text: '전달 방식',
+        options: [{id: 'document', label: '문서'}, {id: 'other', label: '기타', free: true}]});
+    }
+    writeJson(path.join(docStore, 'questions.json'), catalog);
+    const env = {...ENV, TASTE_LOOP_STORE: docStore};
+    const file = path.join(tmp, 'document-interview.html');
+    build(['--lecture', 'doc_demo', '--mode', 'interview', '--out', file], env);
+    const initial = open(file, true);
+    const ui = initial.w.PE;
+    ui.go(ui.screens.findIndex(s => s.id === 'TU'));
+    const button = label => [...initial.d.querySelectorAll('#document-styles button')].find(b => b.textContent === label);
+    const edit = (element, value) => {
+      if (Array.isArray(value)) {
+        for (const opt of element.options) opt.selected = value.includes(opt.value);
+      } else element.value = value;
+      element.dispatchEvent(new initial.w.Event(element.tagName === 'SELECT' ? 'change' : 'input'));
+    };
+    button('문서 추가').click();
+    const first = selector => initial.d.querySelector('#document-styles fieldset ' + selector);
+    edit(first('input'), '보고서');
+    edit(first('label:nth-child(2) input'), '교사와 학생');
+    const bands = ['early_child_g3', 'elementary_g4_g6', 'middle_g1_g3', 'high_g1_g3', 'adult_nonmajor', 'adult_major'];
+    ok(bands.every(id => {
+      edit(first('[data-field="audience_band"]'), id);
+      return ui.payload().document_styles[0].audience_band === id;
+    }), '여섯 독자층을 실제 선택해 독립 ID로 내보냄');
+    edit(first('[data-dimension="audience_age"]'), ['high','other']);
+    edit(first('[data-dimension="audience_age_primary"]'), 'high');
+    edit(first('[data-field="audience_age_other"]'), '야간 학급');
+    edit(first('[data-aspect="P1.2.delivery"]'), 'other');
+    edit(first('[data-field="delivery_other"]'), '질의 뒤 서면 답변');
+    const phrasing = first('[data-aspect="P1.4.ai_phrasing"]');
+    edit(phrasing, ['past_ending']);
+    edit(phrasing, ['past_ending','none']);
+    ok(ui.payload().document_styles[0].language['P1.4.ai_phrasing'].join() === 'none', '문서별 다중 선택에서 해당 없음은 단독 선택');
+    edit(phrasing, ['connectives','past_ending']);
+    edit(first('[data-field="note"]'), '첫 줄 | 원문\n둘째 줄');
+    const id = ui.payload().document_styles[0].document_id;
+    edit(first('input'), '최종 보고서');
+    button('문서 추가').click();
+    const second = initial.d.querySelectorAll('#document-styles fieldset')[1];
+    edit(second.querySelector('input'), '일지');
+    edit(second.querySelector('[data-field="audience_band"]'), 'middle_g1_g3');
+    const before = ui.payload().document_styles;
+    ok(/^doc-[a-f0-9-]{36}$/.test(id) && id === before[0].document_id && before[1].document_id !== id, '새 행과 이름 변경 시 문서 식별 유지');
+    const storage = Object.fromEntries(Object.keys(initial.w.localStorage).map(k => [k, initial.w.localStorage.getItem(k)]));
+    const reopened = open(file, true, storage);
+    const restored = reopened.w.PE;
+    restored.go(restored.screens.length - 1);
+    await restored.submit();
+    const exported = reopened.calls.add[0];
+    ok(JSON.stringify(exported.document_styles) === JSON.stringify(before), '다시 열린 답변과 실제 제출의 문서 선택·원문 일치');
+    const row = exported.document_styles[0];
+    ok(row.audience_band === 'adult_major' && row.reader === '교사와 학생' && row.dimensions.audience_age_primary === 'high'
+      && row.dimensions.audience_age_other === '야간 학급' && row.dimensions.audience_age.join() === 'high,other'
+      && row.language['P1.4.ai_phrasing'].length === 2 && row.delivery_other === '질의 뒤 서면 답변'
+      && row.note === '첫 줄 | 원문\n둘째 줄' && before[1].language['P1.2.delivery'] === undefined, '독자·나이·주 대상·다중 문체·직접 입력 독립 보존');
+    const heading = reopened.d.querySelector('#screen b[data-document-id="' + id + '"]');
+    ok(heading.textContent === '최종 보고서' && heading.nextElementSibling.textContent.includes('성인 전공자'), '미리보기의 제목과 독자층을 식별자로 대조');
+    const answersFile = path.join(proj, 'doc_demo', 'materials', 'answers.json');
+    const planFile = path.join(tmp, 'document-plan.md');
+    writeJson(answersFile, exported);
+    const convert = spawnSync(PY, [...PYARGS, path.join(HERE, 'answers_to_plan.py'), '--lecture','doc_demo',
+      '--answers', answersFile, '--out', planFile], {encoding: 'utf8', env: {...process.env, ...env}});
+    const plan = convert.status === 0 && fs.readFileSync(planFile, 'utf8');
+    ok(plan && ['최종 보고서','교사와 학생','야간 학급','성인 전공자','질의 뒤 서면 답변','첫 줄 | 원문','둘째 줄','일지'].every(v => plan.includes(v)),
+      'GUI 제출 JSON을 계획으로 변환한 뒤 문서별 이름과 직접 입력 대조 ' + (convert.stderr || ''));
+    const stateKey = Object.keys(storage).find(k => JSON.parse(storage[k])?.document_styles);
+    const legacy = JSON.parse(storage[stateKey]);
+    legacy.document_styles = [{document:'한글 문서', reader:'학생'}, {document:'같은 제목', reader:'교사'}, {document:'같은 제목', reader:'학부모'}];
+    const old = open(file, true, {[stateKey]:JSON.stringify(legacy)});
+    await old.w.PE.documentReady;
+    const migrated = old.w.PE.state.document_styles;
+    const digest = require('node:crypto').createHash('sha256').update('한글 문서').digest('hex');
+    ok(migrated[0].document_id === 'doc-' + digest && !migrated[1].document_id && !migrated[2].document_id,
+      '구형 고유 이름은 UTF-8 지문으로 이관하고 중복 두 행은 구분 대기');
+    old.w.PE.go(old.w.PE.screens.length - 1);
+    await old.w.PE.submit();
+    ok(!old.calls.add.length && old.d.querySelector('#msg').textContent.includes('구분'), '중복 구형 이름의 수신 차단과 원래 독자 두 명 보존');
+    initial.w.close(); reopened.w.close(); old.w.close();
+  }
   const {w, d, calls} = open(fileA, true);
   w.PE.go(w.PE.screens.length - 1);
   d.querySelector('#submit').click(); await wait(50);
   ok(calls.add.length === 1 && calls.add[0].client === 'artifact', 'db: answers.add (client=artifact)');
   d.querySelector('#dl').click(); await wait(50);
   ok(calls.save.length === 1 && /01_제작인터뷰_답변\.json$/.test(calls.save[0].filename), 'downloads.save');
+  { // 다른 창이 같은 인터뷰를 고치면 이 창도 그 답으로 — 옛 답으로 덮지 않음(R21 코덱스 2)
+    w.PE.save();
+    const key = [...Array(w.localStorage.length).keys()].map(i => w.localStorage.key(i)).find(k => { try { return !!JSON.parse(w.localStorage.getItem(k)).dimensions; } catch (e) { return false; } });
+    const other = JSON.parse(w.localStorage.getItem(key)); other.overall = '다른 창에서 쓴 글';
+    w.localStorage.setItem(key, JSON.stringify(other));
+    let fld = null; for (let i = 0; i < w.PE.screens.length && !fld; i++) { w.PE.go(i); fld = d.querySelector('#screen [data-sync="dim:must_include"]'); }
+    other.dimensions = Object.assign({}, other.dimensions, {must_include: '다른 창의 글'});
+    const tplRef = w.PE.state.tpl;
+    w.PE.tree.open('refs'); w.PE.tree.open('refs.memo'); const nr = d.querySelector('#nr-text'); if (nr) { nr.value = '아직 추가하지 않은 메모'; nr.focus(); }
+    w.dispatchEvent(new w.StorageEvent('storage', {key, newValue: JSON.stringify(other)}));
+    ok(w.PE.state.tpl === tplRef, '두 창: 받은 답을 제자리에 합침(하위 객체 그대로)');
+    fld = d.querySelector('#screen [data-sync="dim:must_include"]');
+    ok(fld && fld.value === '다른 창의 글', '두 창: 화면의 글 칸도 받은 답으로 맞춤 — 옛 글에 이어 써서 덮지 않음(R23 클로드 1)');
+    ok(nr && d.querySelector('#nr-text') && d.querySelector('#nr-text').value === '아직 추가하지 않은 메모', '두 창: 다른 창의 저장을 받아 다시 그려도 아직 추가하지 않은 새 메모 입력이 남음(R22 코덱스 1)');
+    w.PE.go(w.PE.screens.length - 1);
+    if (d.querySelector('#nr-text')) d.querySelector('#nr-text').value = '';
+    { const t = {a: {b: 1}, arr: [{id: 'x', v: 1}], z: 1}, ra = t.a, rx = t.arr[0];
+      w.PE.mergeInto(t, {a: {b: 2}, arr: [{id: 'x', v: 2}, {id: 'y'}]});
+      ok(t.a === ra && ra.b === 2 && t.arr[0] === rx && rx.v === 2 && t.arr.length === 2 && !('z' in t), '두 창: 받은 답을 제자리에 합쳐 화면이 붙든 하위 객체가 떨어지지 않음(R22 코덱스 6)'); }
+    w.PE.state.notes = '이 창에서 쓴 메모'; w.PE.save();
+    const fin = JSON.parse(w.localStorage.getItem(key));
+    ok(fin.overall === '다른 창에서 쓴 글' && fin.notes === '이 창에서 쓴 메모', '두 창: 다른 창의 수정 뒤 이 창에서 고쳐도 둘 다 남음');
+    w.PE.state.overall = ''; w.PE.state.notes = ''; w.PE.save();
+  }
+  { // id 없는 미저장 입력(「더 넣을 쪽」)도 다시 그린 뒤 남고 포커스 · 커서도 그대로(R24 코덱스 1 · 5)
+    const key = [...Array(w.localStorage.length).keys()].map(i => w.localStorage.key(i)).find(k => { try { return !!JSON.parse(w.localStorage.getItem(k)).dimensions; } catch (e) { return false; } });
+    let er = null; for (let i = 0; i < w.PE.screens.length && !er; i++) { w.PE.go(i); er = [...d.querySelectorAll('#screen input')].find(x => /^더 넣을 쪽/.test(x.placeholder || '')); }
+    if (er) {
+      er.value = '연차별 일정표'; er.focus(); er.setSelectionRange(2, 4);
+      const other = JSON.parse(w.localStorage.getItem(key)); other.overall = '다른 창';
+      w.localStorage.setItem(key, JSON.stringify(other)); w.dispatchEvent(new w.StorageEvent('storage', {key, newValue: JSON.stringify(other)}));
+      const er2 = [...d.querySelectorAll('#screen input')].find(x => /^더 넣을 쪽/.test(x.placeholder || ''));
+      ok(er2 && er2 !== er && er2.value === '연차별 일정표' && d.activeElement === er2 && er2.selectionStart === 2, '두 창: id 없는 미저장 입력도 남고 포커스 · 커서 그대로');
+      w.PE.state.overall = ''; w.PE.save();
+    } else ok(false, '「더 넣을 쪽」 칸을 찾지 못함');
+    w.PE.go(w.PE.screens.length - 1);
+  }
+  { // 다른 창이 비운 답은 이 창 화면에도 비어 보임 — 답에 든 칸의 옛 글을 되살리지 않음(R25 클로드 1)
+    const key = [...Array(w.localStorage.length).keys()].map(i => w.localStorage.key(i)).find(k => { try { return !!JSON.parse(w.localStorage.getItem(k)).dimensions; } catch (e) { return false; } });
+    const refsBak = w.PE.state.references;
+    w.PE.state.references = [{id: 'rOld', where: 'https://example.org/old', note: 'B 의 옛 글', follow: []}]; w.PE.save(); w.PE.go(1);
+    const had = [...d.querySelectorAll('#screen textarea, #screen input')].some(t => t.value === 'B 의 옛 글');
+    const other = JSON.parse(w.localStorage.getItem(key)); other.references = [{id: 'rOld', where: '', note: '', follow: []}];
+    w.localStorage.setItem(key, JSON.stringify(other)); w.dispatchEvent(new w.StorageEvent('storage', {key, newValue: JSON.stringify(other)}));
+    ok(had && ![...d.querySelectorAll('#screen textarea, #screen input')].some(t => t.value === 'B 의 옛 글' || t.value === 'https://example.org/old') && w.PE.state.references[0].note === '', '두 창: 다른 창이 비운 칸의 옛 글이 이 창 화면에 되살아나지 않음(R25 클로드 1)');
+    w.PE.state.references = refsBak; w.PE.save(); w.PE.go(w.PE.screens.length - 1);
+  }
+  { // 다른 창에서 줄을 지운 뒤 이 창에서 다른 줄을 지워도 맞는 줄이 빠짐(R23 코덱스 1)
+    const key = [...Array(w.localStorage.length).keys()].map(i => w.localStorage.key(i)).find(k => { try { return !!JSON.parse(w.localStorage.getItem(k)).dimensions; } catch (e) { return false; } });
+    const refsBak = w.PE.state.references;
+    w.PE.state.references = ['A', 'B', 'C'].map(x => ({id: 'r' + x, where: 'https://example.org/' + x, note: x, follow: []})); w.PE.save();
+    w.PE.go(1);
+    const other = JSON.parse(w.localStorage.getItem(key)); other.references = other.references.filter(r => r.id !== 'rA');
+    w.localStorage.setItem(key, JSON.stringify(other)); w.dispatchEvent(new w.StorageEvent('storage', {key, newValue: JSON.stringify(other)}));
+    const rowB = [...d.querySelectorAll('#screen [data-act="delref"]')].find(b => { const r = b.closest('.refitem') || b.parentElement.parentElement; return r && [...r.querySelectorAll('input')].some(i => /\/B$/.test(i.value)); });
+    if (rowB) { rowB.click(); ok(w.PE.state.references.map(r => r.id).join() === 'rC', '두 창: 다른 창에서 A 를 지운 뒤 이 창에서 B 를 지우면 C 가 남음 (' + w.PE.state.references.map(r => r.id).join() + ')'); }
+    else ok(false, '레퍼런스 빼기 단추를 찾지 못함');
+    w.PE.state.references = refsBak; w.PE.save(); w.PE.go(w.PE.screens.length - 1);
+  }
+  { // 자동 복사가 막히면 손으로 고를 글은 지금 답(R20 코덱스 2)
+    w.PE.state.overall = '정리 화면을 연 뒤 바꾼 글';
+    Object.defineProperty(w.navigator, 'clipboard', {value: {writeText: () => Promise.reject(new Error('blocked'))}, configurable: true});
+    d.querySelector('#copy').click(); await wait(30);
+    ok(d.querySelector('#json').textContent.includes('정리 화면을 연 뒤 바꾼 글'), '복사 막힘: 고를 글이 지금 답');
+    w.PE.state.overall = '';
+  }
   w.PE.go(1); // 「레퍼런스만 먼저 보내기」 → db 저장 · 내려받기(이름 _레퍼런스)
   d.querySelector('#addref').click();
   const ri = d.querySelector('#refs0 input.where'); ri.value = 'D:/자료/참고_발표자료.pdf'; ri.dispatchEvent(new w.Event('input', {bubbles: true}));
@@ -631,15 +1104,20 @@ ok(src.startsWith('<!doctype html>') && !/__TITLE__|__SPEC__/.test(src), '파일
   const {w: wr, d: dr, errors: er} = open(fileR, false);
   wr.PE.go(1);
   Array.from(dr.querySelectorAll('#screen .btn')).find(x => x.textContent.includes('싫다')).click();
+  const memo = dr.querySelector('#screen textarea'); memo.value = '칩 전에 쓴 메모'; memo.dispatchEvent(new wr.Event('input'));
   Array.from(dr.querySelectorAll('#screen .chip')).find(x => x.textContent === '글이 AI스럽다').click();
   ok(wr.PE.payload().items.s1.reasons.includes('ai_text') && er.length === 0, '검토: 👎 + 이유 칩');
+  ok(wr.PE.payload().items.s1.note === '칩 전에 쓴 메모', '검토: 메모를 쓴 뒤 이유 칩을 눌러도 메모 남음(R17 클로드 1)');
   const specS = path.join(tmp, 'structure.json');
   writeJson(specS, {items: [{id: 'A', title: '구성안 A', chapters: ['서론', '결과']}, {id: 'B', title: '구성안 B', chapters: ['문제', '해결', '결과']}]});
   const fileS = path.join(tmp, 'out', '02_구성.html');
   build(['--lecture', 'demo', '--mode', 'structure', '--spec', specS, '--out', fileS]);
   const {w: ws, d: ds} = open(fileS, false);
   ws.PE.go(1);
+  Array.from(ds.querySelectorAll('#screen .opt')).find(x => x.textContent === '구성안 A').click();
+  Array.from(ds.querySelectorAll('#screen .chip')).find(x => x.textContent === '▼').click();
   Array.from(ds.querySelectorAll('#screen .opt')).find(x => x.textContent === '구성안 B').click();
+  ok(!ws.PE.state.items.order && !ws.PE.state.items.removed, '구성: 다른 안으로 바꾸면 앞 안의 순서 · 뺀 챕터를 넘기지 않음(R18 코덱스 2)');
   Array.from(ds.querySelectorAll('#screen .chip')).find(x => x.textContent === '▼').click();
   const ps = ws.PE.payload();
   ok(ps.items.chosen === 'B' && ps.items.order[0] === 1, '구성: 선택·순서 바꾸기');

@@ -1,0 +1,33 @@
+<style>
+.go-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.go-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.go-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.go-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.go-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.go-li{display:flex;gap:.35em}
+.go-m{flex:none;font-weight:700;color:var(--acc)}
+.go-t{flex:1;min-width:0;transition:box-shadow .4s}
+.go-l1{margin-left:1.1em}.go-l2{margin-left:2.2em}.go-l3{margin-left:3.3em}
+.go-p{margin:0}
+.go-who{flex:none;font-weight:700;color:var(--acc)}
+.go-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.go-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.go-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.go-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.go-k1 .go-i{opacity:1;transform:none}
+.go-i:nth-child(2){transition-delay:.25s}.go-i:nth-child(3){transition-delay:.5s}.go-i:nth-child(4){transition-delay:.75s}.go-i:nth-child(5){transition-delay:1s}.go-i:nth-child(6){transition-delay:1.25s}
+.go-chips{opacity:0;transition:opacity .4s}
+.go-k2 .go-chips{opacity:1}
+.go-k2 .go-g .go-t{box-shadow:inset 2px 0 0 var(--acc)}
+.go-out .go-body,.go-out .go-big,.go-out .go-chips{opacity:0}
+.go-body,.go-big{transition:opacity .45s}
+.go-rs *{transition:none!important}
+</style>
+<div class="go-root"><div class="go-tag">글 양식 · 개조식</div><div class="go-body"><div class="go-li go-i"><span class="go-m">○</span><span class="go-t">구리관 속 자석의 낙하 지연</span></div><div class="go-li go-i go-l1 go-g"><span class="go-m">-</span><span class="go-t">같은 높이에서 같은 자석을 놓았을 때 구리관(자석에 붙지 않는 금속) 안에서는 관 밖보다 늦게 바닥에 닿음</span></div><div class="go-li go-i go-l1"><span class="go-m">-</span><span class="go-t">자석이 움직이면 관 벽에 맴돌이 전류 발생</span></div><div class="go-li go-i go-l1"><span class="go-m">-</span><span class="go-t">맴돌이 전류의 자기장이 자석의 운동을 방해함</span></div></div><div class="go-chips"><span class="go-chip">끝 마침표 없음</span><span class="go-chip">기호 다음 한 칸</span><span class="go-chip">둘째 줄은 글 첫머리에 맞춤</span></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('go-',2,[400, 2600, 4200]);
+</script>

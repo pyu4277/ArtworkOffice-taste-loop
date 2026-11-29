@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "updated": "2026-11-07",
   "note": "B층 질문 은행 — 취향 하위 항목(aspect)마다 질문·선택지·적용 조건. preferences.json의 entry.aspect / entry.value는 여기 id와 맞아야 한다(check_store.py가 대조). applies_when은 dimensions.json의 차원 id와 값 id로 쓴다. 선택지는 「등등」 규칙으로 채웠고 '기타'는 자유 입력이다. (starter 기본값 — 설치하면 init_store.py가 데이터 폴더로 복사하고, 그 뒤에는 데이터 폴더 쪽을 고친다.)",
   "categories": [
@@ -106,11 +106,16 @@
         },
         {
           "id": "slogan",
-          "label": "구호체·명사 끝맺음 (느낌표, 대구·반전)"
+          "label": "구호체 (느낌표 · 대구 · 반전 — 홍보 헤드카피)"
         },
         {
           "id": "plain",
           "label": "평어 (~한다)"
+        },
+        {
+          "id": "outline",
+          "label": "개조식 (~ 발생 · ~ 설치 · ~함 · ~됨, 끝 마침표 없음)",
+          "source": "Generic report-writing formality option"
         },
         {
           "id": "mixed",
@@ -186,7 +191,51 @@
         },
         {
           "id": "mixed",
-          "label": "혼합"
+          "label": "혼합 (자료마다 다른 꼴 — 한 자료 안에서는 하나)"
+        }
+      ]
+    },
+    {
+      "id": "P1.2.outline_marks",
+      "sub": "P1.2",
+      "type": "single",
+      "text": "개조식 기호 층은? (글 양식 · 말투가 개조식이 아니면 「해당 없음」)",
+      "source": "사용자 2026-11-21(개조식 진화) · 개조식 규칙 · 보고서 문체 기준표(공개 보고서 20편)",
+      "applies_when": {
+        "file_format": [
+          "docx",
+          "hwpx",
+          "pptx",
+          "html",
+          "other"
+        ]
+      },
+      "options": [
+        {
+          "id": "ox_dash",
+          "label": "o / - 두 층 (IITP 사업계획서 발표자료)"
+        },
+        {
+          "id": "report4",
+          "label": "제목 → ○ → - → ⦁ (결과 보고서 네 층)"
+        },
+        {
+          "id": "gov",
+          "label": "□ → ○ → - → · (공문서 · 사업계획서)",
+          "source": "추론 — 공공기관 보고서 관례"
+        },
+        {
+          "id": "numbered",
+          "label": "1. → 가. → 1) → 가) (번호 체계)",
+          "source": "추론"
+        },
+        {
+          "id": "template",
+          "label": "받은 양식의 기호 그대로"
+        },
+        {
+          "id": "none",
+          "label": "해당 없음 (개조식을 쓰지 않음)"
         }
       ]
     },
@@ -290,9 +339,11 @@
         },
         {
           "id": "none",
-          "label": "금지 목록 없음"
+          "label": "금지 목록 없음",
+          "solo": true
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "P1.5.source_position",
@@ -311,6 +362,11 @@
         {
           "id": "footnote",
           "label": "각주"
+        },
+        {
+          "id": "footnote_end",
+          "label": "각주 + 끝에 참고문헌 모음",
+          "source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
         },
         {
           "id": "none",
@@ -750,6 +806,11 @@
           "label": "키워드만"
         },
         {
+          "id": "keywords_caption",
+          "label": "키워드 + 하단 자막 한 줄",
+          "source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
+        },
+        {
           "id": "paragraph",
           "label": "설명 문단"
         }
@@ -1102,7 +1163,7 @@
       "id": "P4.1.method_doc",
       "sub": "P4.1",
       "text": "문서(교재·보고서) 제작 방법은?",
-      "type": "single",
+      "type": "multi",
       "applies_when": {
         "material_type": [
           "textbook",
@@ -1154,7 +1215,8 @@
             ]
           }
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "P4.1.single_file",
@@ -1216,9 +1278,11 @@
         },
         {
           "id": "none",
-          "label": "없음"
+          "label": "없음",
+          "solo": true
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "P4.4.edu_devices",
@@ -1258,9 +1322,11 @@
         },
         {
           "id": "none",
-          "label": "없음"
+          "label": "없음",
+          "solo": true
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "P4.5.credit_plan",
@@ -1581,8 +1647,8 @@
     },
     {
       "id": "delivery",
-      "text": "결과물 전달 방식",
-      "type": "single",
+      "text": "결과물 전달 방식 (여러 개)",
+      "type": "multi",
       "options": [
         {
           "id": "repo",
@@ -1598,9 +1664,11 @@
         },
         {
           "id": "all",
-          "label": "모두"
+          "label": "모두",
+          "solo": true
         }
-      ]
+      ],
+      "lock_source": "사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)"
     },
     {
       "id": "review_plan",
@@ -1629,6 +1697,71 @@
       "id": "notes",
       "text": "그 밖에 알려 줄 것",
       "type": "text"
+    }
+  ],
+  "cross_locks": [
+    {
+      "id": "outline_vs_form",
+      "a": {
+        "P1.1.formality": [
+          "outline"
+        ]
+      },
+      "b": {
+        "P1.2.form": [
+          "sentence",
+          "narrative",
+          "story",
+          "dialogue"
+        ]
+      },
+      "note": "말투를 개조식으로 고르면 글 양식도 개조식(또는 자료마다 다른 꼴)이어야 함 — 한 문서 한 꼴"
+    },
+    {
+      "id": "form_vs_formality",
+      "a": {
+        "P1.2.form": [
+          "outline"
+        ]
+      },
+      "b": {
+        "P1.1.formality": [
+          "polite_written",
+          "polite_spoken",
+          "slogan",
+          "plain",
+          "mixed"
+        ]
+      },
+      "note": "글 양식이 개조식이면 끝맺음도 개조식(~ 발생 · ~함 · ~됨) — 「~합니다 · ~한다」로 끝나는 개조식은 쓰지 않음"
+    },
+    {
+      "id": "marks_without_outline",
+      "a": {
+        "P1.2.outline_marks": [
+          "ox_dash",
+          "report4",
+          "gov",
+          "numbered",
+          "template"
+        ]
+      },
+      "b": {
+        "P1.1.formality": [
+          "polite_written",
+          "polite_spoken",
+          "slogan",
+          "plain",
+          "mixed"
+        ],
+        "P1.2.form": [
+          "sentence",
+          "narrative",
+          "story",
+          "dialogue"
+        ]
+      },
+      "note": "개조식 기호 층을 골랐는데 말투 · 글 양식이 모두 개조식이 아님 — 개조식을 쓰지 않으면 기호 층은 「해당 없음」"
     }
   ]
 }

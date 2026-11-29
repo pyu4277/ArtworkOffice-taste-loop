@@ -1,0 +1,33 @@
+<style>
+.fx-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.fx-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.fx-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.fx-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.fx-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.fx-li{display:flex;gap:.35em}
+.fx-m{flex:none;font-weight:700;color:var(--acc)}
+.fx-t{flex:1;min-width:0;transition:box-shadow .4s}
+.fx-l1{margin-left:1.1em}.fx-l2{margin-left:2.2em}.fx-l3{margin-left:3.3em}
+.fx-p{margin:0}
+.fx-who{flex:none;font-weight:700;color:var(--acc)}
+.fx-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.fx-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.fx-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.fx-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.fx-k1 .fx-i{opacity:1;transform:none}
+.fx-i:nth-child(2){transition-delay:.25s}.fx-i:nth-child(3){transition-delay:.5s}.fx-i:nth-child(4){transition-delay:.75s}.fx-i:nth-child(5){transition-delay:1s}.fx-i:nth-child(6){transition-delay:1.25s}
+.fx-chips{opacity:0;transition:opacity .4s}
+.fx-k2 .fx-chips{opacity:1}
+.fx-k2 .fx-g .fx-t{box-shadow:inset 2px 0 0 var(--acc)}
+.fx-out .fx-body,.fx-out .fx-big,.fx-out .fx-chips{opacity:0}
+.fx-body,.fx-big{transition:opacity .45s}
+.fx-rs *{transition:none!important}
+</style>
+<div class="fx-root"><div class="fx-tag">말투 · 혼합</div><p class="fx-big fx-i">닿지 않는 브레이크, 맴돌이 전류!</p><div class="fx-body"><p class="fx-p fx-i">구리관 속으로 자석을 떨어뜨리면 관 밖보다 천천히 내려옵니다.</p><p class="fx-p fx-i">관 벽에 생긴 맴돌이 전류가 자석의 움직임을 방해하기 때문입니다.</p></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('fx-',1,[400, 5200]);
+</script>

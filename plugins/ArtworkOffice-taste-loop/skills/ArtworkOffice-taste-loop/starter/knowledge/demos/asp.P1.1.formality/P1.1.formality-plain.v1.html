@@ -1,0 +1,33 @@
+<style>
+.fp-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.fp-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.fp-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.fp-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.fp-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.fp-li{display:flex;gap:.35em}
+.fp-m{flex:none;font-weight:700;color:var(--acc)}
+.fp-t{flex:1;min-width:0;transition:box-shadow .4s}
+.fp-l1{margin-left:1.1em}.fp-l2{margin-left:2.2em}.fp-l3{margin-left:3.3em}
+.fp-p{margin:0}
+.fp-who{flex:none;font-weight:700;color:var(--acc)}
+.fp-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.fp-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.fp-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.fp-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.fp-k1 .fp-i{opacity:1;transform:none}
+.fp-i:nth-child(2){transition-delay:.25s}.fp-i:nth-child(3){transition-delay:.5s}.fp-i:nth-child(4){transition-delay:.75s}.fp-i:nth-child(5){transition-delay:1s}.fp-i:nth-child(6){transition-delay:1.25s}
+.fp-chips{opacity:0;transition:opacity .4s}
+.fp-k2 .fp-chips{opacity:1}
+.fp-k2 .fp-g .fp-t{box-shadow:inset 2px 0 0 var(--acc)}
+.fp-out .fp-body,.fp-out .fp-big,.fp-out .fp-chips{opacity:0}
+.fp-body,.fp-big{transition:opacity .45s}
+.fp-rs *{transition:none!important}
+</style>
+<div class="fp-root"><div class="fp-tag">말투 · 평어</div><p class="fp-h">구리관 속 자석</p><div class="fp-body"><p class="fp-p fp-i">구리관 속으로 자석을 떨어뜨리면 관 밖보다 천천히 내려온다.</p><p class="fp-p fp-i">자석이 움직이면 관 벽에 맴돌이 전류가 생긴다.</p><p class="fp-p fp-i">이 전류가 만든 자기장이 자석의 움직임을 방해한다.</p></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('fp-',1,[400, 5200]);
+</script>

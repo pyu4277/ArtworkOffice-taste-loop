@@ -49,6 +49,7 @@
                                                                 화면에는 한 줄만: 「(듣는 중 — 「됐어」라고 하시면 정리해 드립니다)」. --done 은 듣기를 닫는다.
                                                                 듣는 동안 gaps · check · suggest 는 종료 3(gaps --json 은 {"listening": true, "gaps": []}), check_ready.py 는 제작을 막는다.
                                                                 --said - 는 표준 입력을 UTF-8 로 읽는다(Windows PowerShell 5.1 의 파이프는 한글을 ? 로 바꾼다 — 거기서는 --said-file).
+                                                                들은 말씀은 작업 분할 장부(materials/00_작업분할.json — workpacks.py)의 요청으로도 올라간다(1.10.0, 듣기는 닫지 않는다).
   python3 recommend.py check <00_추천.json>                     질문 은행과 맞는지 검사(없는 질문·선택지를 알린다)
   python3 recommend.py gaps <00_추천.json> [--all] [--json]     더 물을 것: 핵심 칸(CORE) 가운데 빈 칸 · 짐작만 한 칸(1.6.0, --all 은 보이는 모든 1부 · 3부 칸,
                                                                 --json 도 같은 범위 · 알림은 stderr)
@@ -116,9 +117,12 @@ def load_json(p):
 
 
 def norm(v):
-    """값 비교용 문자열. 목록은 순서 무시. 없음(None·빈 값)은 NONE."""
+    """값 비교용 문자열. 목록은 순서 무시. 없음(None·빈 값)은 NONE.
+    한 개짜리 목록은 그 값과 같게 본다(1.9.0 — 하나 고르기였다가 여러 개로 바뀐 질문(길이 등)의 옛 기록 "other" 와 새 기록 ["other"] 를 한 답으로)."""
     if v is None or v == '' or (isinstance(v, list) and not v):
         return NONE
+    if isinstance(v, list) and len(v) == 1:
+        return norm(v[0])
     if isinstance(v, list):
         return json.dumps(sorted(v, key=lambda x: json.dumps(x, ensure_ascii=False)), ensure_ascii=False)
     return json.dumps(v, ensure_ascii=False)
@@ -278,7 +282,7 @@ def reco_signals(reco):
     """추천 파일의 신호 + 추천한 1부 값(그 자체가 상황이다)."""
     sig = set(reco.get('signals') or [])
     for qid, s in (reco.get('dimensions') or {}).items():
-        if re.search(r'_(other|primary)$', qid):
+        if re.search(r'_(other|primary)$', qid) or qid == 'format_was':  # 옛 형식 표시는 고른 답이 아님(R28 클로드 1)
             continue
         v = s.get('value') if isinstance(s, dict) else s
         for x in (v if isinstance(v, list) else [v]):
@@ -382,7 +386,7 @@ def learn(events):
     for e in use:
         w = float(e.get('weight', ANSWER_WEIGHT))
         dw = w * DECAY ** (n - 1 - rank[e.get('project') or ''])
-        fv = e.get('final_n') or norm(e.get('final'))
+        fv = norm(e['final']) if 'final' in e else e.get('final_n')  # 지금 규칙으로 다시 견준다(옛 기록의 final_n 은 한 개짜리 목록을 따로 셌다)
         sig = frozenset(s for s in e.get('signals') or [] if not _same_key(s, e['key']))
         by_key[e['key']].append((sig, fv, w, dw, e.get('kind') == 'correction'))
         for cond in [()] + [(s,) for s in sorted(sig)]:
@@ -654,7 +658,7 @@ def events_from_answers(p, project, B):
     rec = p.get('recommend') or {}
     sig = set(rec.get('signals') or [])
     for qid, v in (p.get('dimensions') or {}).items():
-        if re.search(r'_(other|primary)$', qid):
+        if re.search(r'_(other|primary)$', qid) or qid == 'format_was':
             continue
         for x in (v if isinstance(v, list) else [v]):
             if x is not None and x != '' and not isinstance(x, (dict, list)):
@@ -1005,7 +1009,15 @@ def cmd_listen(argv):
             stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
             # 앞 기록은 바이트 그대로 두고 새 기록만 붙인다(원문의 줄바꿈 · 끝 빈 줄을 바꾸지 않게 — R02). 원문 끝에 줄바꿈이 없을 때만 하나 붙인다
             sep = b'' if old.endswith(b'\n') else b'\n'
-            add = ''.join(f'\n{LISTEN_HEAD}{first + k} · {stamp} (원문 그대로)\n\n{x}{"" if x.endswith(chr(10)) else chr(10)}' for k, x in enumerate(entries))
+            blocks = []
+            for number, raw in enumerate(entries, first):
+                normalized = raw.replace(chr(13) + chr(10), chr(10))
+                digest = hashlib.sha256(normalized.encode('utf-8')).hexdigest()
+                boundary = f'<!-- workpacks:{len(normalized)}:{digest} -->'
+                blocks.append(f'\n{LISTEN_HEAD}{number} · {stamp} (원문 그대로) {boundary}\n\n{raw}')
+                if not raw.endswith(chr(10)):
+                    blocks.append(chr(10))
+            add = ''.join(blocks)
             summ.write_bytes(old + sep + add.encode('utf-8'))
         except OSError as e:
             # 적지 못한 말씀(앞서 못 적은 것 포함)을 추천 파일에 남기고 센 수를 되돌린다 — 그 말씀 없이 --done 으로 닫히지 않게(R06 · R07)
@@ -1023,6 +1035,10 @@ def cmd_listen(argv):
                 path.write_bytes((json.dumps(reco, ensure_ascii=False, indent=1) + '\n').encode('utf-8'))
             except OSError as e:
                 print(f'듣기를 닫지 못했습니다(아직 듣는 중 — 제작은 막힘): {path} ({e})'); return 1
+    left, track_err = _track_requests(path) if (said is not None or done) else (None, [])
+    if done:  # 듣는 동안에는 화면에 한 줄만 낸다(터미널에는 표준 오류도 함께 보인다) — 장부 알림은 듣기를 닫을 때와 workpacks.py check 에서 낸다
+        for e in track_err:
+            print(f'알림(작업 분할 장부): {e}', file=sys.stderr)
     if done:
         print(f'듣기 끝 — 받은 말씀 {n}개({summ}). 다음(스킬 3.0): 0 받은 자료를 하나하나 다 열어 처음부터 끝까지 분석 · 정리 → 들은 말씀과 함께 한 번에 분석 → 1 · 1-1 gaps 의 빈 핵심 칸만 한 번에 묻기 '
               '→ 2~5 대화 요약 · 추천 · 인터뷰 페이지 → 6 답 기록 → 0-1 준비 완료 점검표 · 사용자 확인 → 3.1의 5 계획 → 제작')
@@ -1030,9 +1046,28 @@ def cmd_listen(argv):
         lec = path.parent.parent.parent if path.parts[-2:] == ('인터뷰', '00_추천.json') else path.parent
         for line in CR.material_plan_lines(lec, [str(a.get('path')) for a in reco.get('attachments') or [] if isinstance(a, dict) and str(a.get('path') or '').strip()]):
             print(line)
+        if left is not None and not track_err:
+            print(f'작업 분할(스킬 3.2-2): 들은 말씀은 모두 요청으로 장부에 올렸습니다 — 아직 작업 묶음에 배치하지 않은 요청 {left}개. '
+                  '계획 전에 workpacks.py status · add · place 로 하나도 빠짐없이 배치하고(묶음마다 정리본 · 지시문) workpacks.py check 를 통과시킵니다')
+        elif track_err:  # 다 올렸다고 말하지 않는다 — 장부에 문제가 있다
+            print(f'작업 분할(스킬 3.2-2): 들은 말씀을 장부에 다 올리지 못했습니다(문제 {len(track_err)}개 — 위 알림). '
+                  '계획 전에 workpacks.py sync · check --lecture <작업폴더> 로 고칩니다')
     else:
         print(LISTEN_ACK)
     return 0
+
+
+def _track_requests(path):
+    """들은 말씀을 작업 분할 장부의 요청으로 올린다(1.10.0) → (배치 안 된 요청 수 또는 None, 알림). 듣기를 닫지도, 말씀 기록을 실패로 만들지도 않는다.
+    추천 파일이 <작업폴더>/materials/인터뷰/00_추천.json 자리일 때만 한다(다른 자리는 작업 폴더를 알 수 없다)."""
+    path = pathlib.Path(path).resolve()  # 상대 경로(작업 폴더 안에서 「인터뷰/00_추천.json」)로 불러도 같은 자리로 본다
+    if path.parts[-3:] != ('materials', '인터뷰', '00_추천.json'):
+        return None, ['작업 폴더를 알 수 없는 자리라 말씀을 장부에 올리지 않았습니다(<작업폴더>/materials/인터뷰/00_추천.json 자리에서만 올립니다)']
+    try:
+        import workpacks as WP
+        return WP.heard_sync(path.parent.parent.parent)
+    except Exception as e:  # noqa: BLE001 — 장부 문제로 말씀 기록이 실패로 보이지 않게
+        return None, [f'말씀을 장부에 올리지 못했습니다({e}) — 고친 뒤 workpacks.py sync --lecture <작업폴더>']
 
 
 def cmd_check(argv):
@@ -1315,6 +1350,60 @@ def cmd_selftest():
         ok(c1 == 0 and c2 == 0 and said1 in sm and said2 in sm and sm.count(LISTEN_HEAD) == 2 and o1.getvalue().strip() == LISTEN_ACK,
            '듣기 모드: 말씀 둘을 글자 그대로 쌓고 화면에는 한 줄만')
         ok(load_json(rf).get('listening') is True and clean_reco(load_json(rf))[0].get('listening') is True, '듣기 모드: listening 열림(정리해도 남음)')
+        import workpacks as WP
+        led_l = WP.load(lt)
+        ok([r.get('text') for r in led_l['requests']] == [said1, said2] and len(WP.unplaced(led_l)) == 2 and load_json(rf).get('listening') is True,
+           '듣기 모드: 들은 말씀이 작업 분할 장부의 요청으로 올라감 — 듣기는 닫지 않음(1.10.0)')
+        note_file = rf.parent / '00_대화요약.md'
+        note_file.write_bytes(note_file.read_bytes() + b'\n## Notes\nAdditional analysis\n')
+        ok(WP.heard(lt)[-1][2] == said2, '장부 없이 뒤늦게 기록을 읽어도 덧붙인 정리 글은 원문에서 제외')
+        before_edit = note_file.read_bytes()
+        note_file.write_bytes(before_edit.replace(said2.encode(), (said2 + '!').encode()))
+        ok(WP.heard_problems(lt)[0], '기록된 말씀 끝에 줄바꿈 없이 붙인 글은 원문 변경으로 알림')
+        note_file.write_bytes(before_edit)
+        af = lt / '가' / '나' / '다른자리' / '00_추천.json'
+        with contextlib.redirect_stdout(io.StringIO()) as oa, contextlib.redirect_stderr(io.StringIO()) as ea:
+            cmd_listen([str(af), '--anywhere', '--said', said2])
+        ok(list(lt.rglob('00_작업분할.json')) == [WP.ledger_path(lt)] and oa.getvalue().strip() == LISTEN_ACK and ea.getvalue() == '',
+           '작업 폴더를 알 수 없는 자리(--anywhere)에는 장부를 만들지 않음 — 듣는 동안에는 표준 오류에도 아무것도 내지 않음(터미널에 한 줄만)')
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as ea2:
+            cmd_listen([str(af), '--anywhere', '--done'])
+        ok('작업 폴더를 알 수 없는 자리' in ea2.getvalue(), '올리지 않았다는 알림은 듣기를 닫을 때 표준 오류로 냄')
+        import os
+        here = os.getcwd()
+        try:
+            os.chdir(lt / 'materials')
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_listen(['인터뷰/00_추천.json', '--said', '상대 경로로 한 말씀'])
+        finally:
+            os.chdir(here)
+        ok(WP.load(lt)['requests'][-1]['text'] == '상대 경로로 한 말씀', '작업 폴더 안에서 상대 경로(인터뷰/00_추천.json)로 불러도 말씀이 장부에 올라감')
+        lt2 = pathlib.Path(tempfile.mkdtemp(prefix='tl-listen2-'))
+        try:
+            rf2 = lt2 / 'materials' / '인터뷰' / '00_추천.json'
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_listen([str(rf2), '--said', '한 말씀'])
+            (rf2.parent / '00_대화요약.md').write_text('# 대화 요약' + chr(10), encoding='utf-8')  # 말씀 기록이 사라짐 — 적힌 말씀 수보다 적게 읽힌다
+            with contextlib.redirect_stdout(io.StringIO()) as od, contextlib.redirect_stderr(io.StringIO()):
+                cmd_listen([str(rf2), '--done'])
+            ok('다 올리지 못했습니다' in od.getvalue() and '모두 요청으로 장부에 올렸습니다' not in od.getvalue(), '듣기를 닫을 때 장부에 문제가 있으면 「모두 올렸다」고 말하지 않음')
+        finally:
+            import shutil as _sh
+            _sh.rmtree(lt2, ignore_errors=True)
+        WP.ledger_path(lt).write_text('{', encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()) as ob, contextlib.redirect_stderr(io.StringIO()) as eb:
+            cb = cmd_listen([str(rf), '--said', '셋째 말씀'])
+        ok(cb == 0 and ob.getvalue().strip() == LISTEN_ACK and eb.getvalue() == '' and '셋째 말씀' in (rf.parent / '00_대화요약.md').read_text(encoding='utf-8')
+           and any('읽지 못했습니다' in x for x in WP.gate_lines(lt)),
+           '장부가 깨져 있어도 말씀은 적히고 터미널에는 한 줄만(표준 오류도 비움) — 깨진 장부는 시작 관문이 막음')
+        WP.ledger_path(lt).unlink()
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_listen([str(rf), '--said', '넷째 말씀'])
+        ok(len(WP.load(lt)['requests']) == 5, '다음 말씀 때 빠진 말씀까지 장부에 다시 올라감')
+        (rf.parent / '00_대화요약.md').write_text('# 대화 요약\n\n' + ''.join(f'{LISTEN_HEAD}{i} · 2026-01-01 10:00 (원문 그대로)\n\n{x}\n\n' for i, x in enumerate((said1, said2), 1)), encoding='utf-8')
+        d0 = load_json(rf); d0['heard'] = 2; rf.write_text(json.dumps(d0, ensure_ascii=False), encoding='utf-8')
+        WP.ledger_path(lt).unlink()
+        sm = (rf.parent / '00_대화요약.md').read_text(encoding='utf-8')
         with contextlib.redirect_stdout(io.StringIO()) as og, contextlib.redirect_stderr(io.StringIO()):
             cg = cmd_gaps([str(rf), '--json'])
         ok(cg == 3 and json.loads(og.getvalue() or 'null') == {'listening': True, 'gaps': []}, f'듣는 중에는 gaps 가 물을 것을 내지 않음(종료 {cg}, 「물을 것 없음」과 구별)')

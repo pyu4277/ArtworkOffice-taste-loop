@@ -1,0 +1,45 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/skills/ArtworkOffice-taste-loop/scripts/standard-tier-hook.cjs\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'UserPromptSubmit',additionalContext:'Interpret explicit and implicit examples by their purpose and intended scope. Preserve closed lists, exact specifications and limits on permission. Apply this to the current request before acting.'}}))\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/skills/ArtworkOffice-taste-loop/scripts/dispatch-speed-hook.cjs\" codex",
+            "timeout": 10
+          }
+        ],
+        "matcher": "Agent|Task|spawn_agent|resume_agent|followup_task|worker_start|switch_model|Bash|PowerShell|exec_command|shell_command"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/skills/ArtworkOffice-taste-loop/scripts/archive-worker-hook.cjs\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

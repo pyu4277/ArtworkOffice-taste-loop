@@ -201,7 +201,7 @@ print(json.dumps({'dims':d,'qs':q,'problems':p,'vis':vis,'qs2':q2,'p2':len(p2)},
 
   // 4) 기록 모음: add → 대기 편집이 인터뷰·편집기에 메모리로 보임 → preview → apply --yes
   const expF = path.join(tmp, 'out', '05_구조편집.json');
-  fs.writeFileSync(expF, JSON.stringify(P, null, 1));
+  fs.writeFileSync(expF, JSON.stringify(Object.assign({}, P, {note: '편집 메모 첫 줄' + String.fromCharCode(10) + '둘째 | 줄'}), null, 1)); // 여러 줄 메모도 변경이력 표를 깨지 않게(R20 코덱스 4)
   let s = py([path.join(HERE, 'structure_edits.py'), 'add', expF]);
   ok(s.status === 0 && /쌓음: SE-/.test(s.stdout), 'structure_edits.py add → 반영 대기' + (s.status ? ': ' + s.stdout + s.stderr : ''));
   const fileI1 = path.join(tmp, 'out', '01_제작인터뷰_대기.html');
@@ -239,7 +239,7 @@ print(json.dumps({'dims':d,'qs':q,'problems':p,'vis':vis,'qs2':q2,'p2':len(p2)},
     if (fs.existsSync(chp)) {
       const L = fs.readFileSync(chp, 'utf8').split('\n');
       const at = L.findIndex(l => /구조 편집 SE-/.test(l)), sec = L.findIndex(l => /^### 뒤 절/.test(l));
-      ok(at > 0 && sec > at && /^\|/.test(L[at - 1]) && /\| 사용자 확인 \|$/.test(L[at]) && L.filter(l => /구조 편집 SE-/.test(l)).length === 1,
+      ok(at > 0 && sec > at && /^\|/.test(L[at - 1]) && /\| 사용자 확인 \|$/.test(L[at]) && L.filter(l => /구조 편집 SE-/.test(l)).length === 1 && L[at].includes('편집 메모 첫 줄 둘째 ¦ 줄'),
         '변경이력: 새 줄은 변경이력 표의 마지막 줄 뒤 · 확인자 칸은 --by 값' + (at > 0 ? '' : ' — 줄 없음'));
       ok(L.join('\n').includes('```\n| example |\n```') && L.join('\n').includes('| 1 | 2 |'), '변경이력: 뒤쪽 표 · 코드 블록은 그대로');
     }

@@ -38,6 +38,13 @@ ID_RE = re.compile(r'^P\d\.\d+-\d{6}-\d{2}$')
 STRENGTH_LABEL = {1: '직접 말함', 2: '여러 안 중 고름', 3: '고치라고 함', 4: '말없이 수용', 5: 'Claude 추론'}
 
 
+
+def iso_date(v):
+    """YYYY-MM-DD 만 받는다 — fromisoformat 은 3.11 부터 20261122 같은 꼴도 받아 파이썬 판마다 결과가 달랐다(R29 클로드 2)."""
+    if not isinstance(v, str) or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', v):
+        raise ValueError(v)
+    return datetime.date.fromisoformat(v)
+
 def load_all():
     data, errors = {}, []
     for name, path in FILES.items():
@@ -61,6 +68,179 @@ def load_all():
 UPGRADE_NOTE = []
 
 
+def _ids(x):
+    """문자열 id 목록이면 그대로, 아니면 None (excludes · one_of 묶음의 자료형 확인)."""
+    return x if isinstance(x, list) and all(isinstance(i, str) and i for i in x) else None
+
+
+def _arr(v):
+    return list(v) if isinstance(v, list) else ([v] if v not in (None, '') else [])
+
+
+def lock_clashes(defn, values, dims=None):
+    """여러 개 고르기 인터록(GUI-Interview.html 의 lockClash 와 같은 규칙): values 안에서 함께 못 고르는 쌍.
+    dims: 그 프로젝트의 1부 답(차원 id → 값). 없으면(취향 값) one_unless_many 조건은 보지 않는다 — 그 조건은 차원에만 둘 수 있다."""
+    opts = {o.get('id'): o for o in defn.get('values') or defn.get('options') or [] if isinstance(o, dict)}
+    groups = [g for g in (defn.get('one_of') if isinstance(defn.get('one_of'), list) else []) if _ids(g)]
+    v = _arr(values)
+    out = []
+    for i, a in enumerate(v):
+        for b in v[i + 1:]:
+            if a == b:
+                continue
+            oa, ob = opts.get(a, {}), opts.get(b, {})
+            ea, eb = _ids(oa.get('excludes')) or [], _ids(ob.get('excludes')) or []
+            if oa.get('solo') is True or ob.get('solo') is True or b in ea or a in eb or any(a in g and b in g for g in groups):
+                out.append((a, b))
+    if isinstance(defn.get('one_unless_many'), str) and defn['one_unless_many'] and dims is not None and len(v) > 1 and lock_assign(defn, v, dims) is None:
+        out.append(tuple(v))  # 결과물마다 하나로 짝지을 수 없음 — 값 전체
+    return out
+
+
+def lock_assign(defn, values, dims):
+    """one_unless_many(결과물마다 하나): 고른 값마다 맞는 결과물을 겹치지 않게 짝지음 → {값: 결과물} 또는 None (앱 lockAssign 과 같음).
+    값이 맞는 결과물 = 선택지 when 의 그 차원 값 ∩ 고른 결과물(이 질문 when 에 든 것만). 조건이 없는 값은 고른 결과물 전부."""
+    k = defn.get('one_unless_many')
+    w = defn.get('when')
+    rel = w.get(k) if isinstance(w, dict) and isinstance(w.get(k), list) else None
+    chosen = [x for x in _arr((dims or {}).get(k)) if rel is None or x in rel]
+    opts = {o.get('id'): o for o in defn.get('values') or defn.get('options') or [] if isinstance(o, dict)}
+    fit = {}
+    for x in _arr(values):
+        ow = opts.get(x, {}).get('when')
+        fit[x] = [f for f in chosen if f in ow[k]] if isinstance(ow, dict) and isinstance(ow.get(k), list) else list(chosen)
+    who = {}
+
+    def take(x, seen):
+        for f in fit[x]:
+            if f in seen:
+                continue
+            seen.add(f)
+            if f not in who or take(who[f], seen):
+                who[f] = x
+                return True
+        return False
+    for x in _arr(values):
+        if not take(x, set()):
+            return None
+    return {x: f for f, x in who.items()}
+
+
+def answer_clashes(dims_def, qs, dims, aspects=None, project=None):
+    """한 프로젝트의 답(1부 dims · 취향 aspects · 3부 project) 안에서 함께 못 고르는 답 — [(질문 이름, (값, 값, …))].
+    answers_to_plan.py(계획 문서의 「확인 필요」)와 check_store.py(지난 프로젝트 기록 경고)가 쓴다."""
+    out = []
+    for d in dims_def.get('dimensions', []):
+        if d.get('type') == 'multi':
+            out += [(d.get('name') or d['id'], g) for g in lock_clashes(d, dims.get(d['id']), dims)]
+    for a in qs.get('aspects', []):
+        val = (aspects or {}).get(a['id'])
+        val = val.get('value') if isinstance(val, dict) else val
+        if a.get('type') == 'multi' and val:
+            out += [(a.get('text') or a['id'], g) for g in lock_clashes(a, val)]
+    for q in qs.get('project_questions', []):
+        if q.get('type') == 'multi' and (project or {}).get(q['id']):
+            out += [(q.get('text') or q['id'], g) for g in lock_clashes(q, project[q['id']])]
+    return out
+
+
+TEMPLATE_KINDS = ('site', 'program', 'service', 'file', 'mine')
+
+
+def template_store_errors(d, know):
+    """knowledge/template_store.json 의 꼴: 항목 id 겹침 없음 · kind · 이름이나 주소나 파일 · 레포 안 파일은 있어야 · page_roles 는 글 목록."""
+    errs = []
+    if not isinstance(d.get('items'), list):
+        return ['template_store: items 는 목록이어야 함']
+    seen = set()
+    for it in d['items']:
+        iid = it.get('id') if isinstance(it, dict) else None
+        if not iid or iid in seen:
+            errs.append(f'template_store: 항목 id 겹침 또는 없음 {iid!r}')
+        seen.add(iid)
+        if not isinstance(it, dict):
+            continue
+        if it.get('kind') not in TEMPLATE_KINDS:
+            errs.append(f'template_store[{iid}]: kind 는 {"/".join(TEMPLATE_KINDS)}')
+        if not (it.get('name') or it.get('url') or it.get('path') or it.get('files')):
+            errs.append(f'template_store[{iid}]: 이름 · 주소 · 파일 중 하나는 있어야 함')
+        files = it.get('files') or []
+        if not isinstance(files, list):
+            errs.append(f'template_store[{iid}]: files 는 목록')
+            files = []
+        for f in files:  # 레포 안 파일은 있어야 한다(큰 파일 자리는 PC 마다 달라 여기서는 보지 않음 — templates.py tools · prepare 가 봄)
+            p = f.get('path') if isinstance(f, dict) else None
+            if not p or pathlib.PurePath(p).is_absolute() or '..' in pathlib.PurePath(p).parts:
+                errs.append(f'template_store[{iid}]: 파일 경로는 저장소(또는 큰 파일 자리) 기준 상대 경로 {p!r}')
+            elif not f.get('big') and not pathlib.PurePosixPath(p).as_posix().startswith('knowledge/template_files/'):
+                errs.append(f'template_store[{iid}]: 레포 안 파일은 knowledge/template_files/ 아래만 {p!r}')
+            elif not f.get('big') and not (pathlib.Path(know).parent / p).is_file():
+                errs.append(f'template_store[{iid}]: 파일 없음 {p} (저장소 기준 경로)')
+            elif not f.get('big') and isinstance(f.get('size'), int) and (pathlib.Path(know).parent / p).stat().st_size != f['size']:
+                errs.append(f'template_store[{iid}]: 파일 크기가 기록과 다름 {p}')
+    for k, v in (d.get('page_roles') or {}).items():
+        if not (isinstance(v, list) and v and all(isinstance(x, str) and x.strip() for x in v)):
+            errs.append(f'template_store: page_roles[{k}] 는 비지 않은 글 목록')
+    return errs
+
+
+def cross_clashes(qs, aspects):
+    """질문끼리 어긋나는 답(questions.json cross_locks) — 걸린 규칙의 note 목록. 취향 답이 「제외」이면 보지 않는다."""
+    def val(aid):
+        s = (aspects or {}).get(aid)
+        if isinstance(s, dict):
+            return None if s.get('choice') == 'skip' else s.get('value')
+        return s
+
+    def hit(side):
+        return bool(side) and all(any(x in vs for x in _arr(val(aid))) for aid, vs in side.items())
+    return [c.get('note', c.get('id')) for c in qs.get('cross_locks') or [] if hit(c.get('a') or {}) and hit(c.get('b') or {})]
+
+
+def check_locks(defn, where, dim_types, errors, is_dim=False):
+    """인터록 규칙의 꼴: multi 질문에만, 자료형(문자열 id 목록), 선택지 id 는 있어야, one_of 묶음은 둘 이상,
+    one_unless_many 는 차원에만(취향 값은 프로젝트 문맥이 없어 검사할 수 없다) · 그 값은 multi 차원."""
+    opts = [o for o in defn.get('values') or defn.get('options') or [] if isinstance(o, dict)]
+    oids = {o.get('id') for o in opts}
+    if not (any('solo' in o or 'excludes' in o for o in opts) or 'one_of' in defn or 'one_unless_many' in defn):
+        return
+    if defn.get('type') != 'multi':
+        errors.append(f'{where}: 인터록(solo · excludes · one_of · one_unless_many)은 multi 질문에만')
+    for o in opts:
+        if 'solo' in o and o['solo'] is not True:
+            errors.append(f'{where}: 선택지 {o.get("id")!r} 의 solo 는 true 만')
+        if 'excludes' in o:
+            ex = _ids(o['excludes'])
+            if ex is None:
+                errors.append(f'{where}: 선택지 {o.get("id")!r} 의 excludes 는 선택지 id(문자열) 목록이어야 함')
+                continue
+            for x in ex:
+                if x not in oids or x == o.get('id'):
+                    errors.append(f'{where}: 선택지 {o.get("id")!r} 의 excludes 에 없는 선택지 {x!r}')
+    if 'one_of' in defn:
+        groups = defn['one_of']
+        if not isinstance(groups, list):
+            errors.append(f'{where}: one_of 는 묶음(선택지 id 목록)의 목록이어야 함')
+            groups = []
+        for g in groups:
+            if _ids(g) is None or len(set(g)) < 2:
+                errors.append(f'{where}: one_of 묶음은 선택지 id(문자열) 둘 이상의 목록')
+                continue
+            for x in g:
+                if x not in oids:
+                    errors.append(f'{where}: one_of 에 없는 선택지 {x!r}')
+    k = defn.get('one_unless_many')
+    if k is not None and not is_dim:
+        errors.append(f'{where}: one_unless_many 는 차원(1부 질문)에만 — 취향 값 · 프로젝트 질문에는 결과물 수를 알 문맥이 없음')
+    elif k is not None and not (isinstance(k, str) and k):
+        errors.append(f'{where}: one_unless_many 는 차원 id(문자열)')
+    elif k is not None and dim_types.get(k) != 'multi':
+        errors.append(f'{where}: one_unless_many {k!r} 는 multi 차원이어야 함')
+
+
+DIM_TYPES = {}  # 차원 id → type (check_dimensions 가 채우고 인터록 검사가 씀)
+
+
 def check_dimensions(dims, errors):
     ids = set()
     values = {}
@@ -77,6 +257,10 @@ def check_dimensions(dims, errors):
                 errors.append(f'dimensions[{did}]: 값 id 중복 {v.get("id")!r}')
             vids.add(v.get('id'))
         values[did] = vids
+    DIM_TYPES.clear()
+    DIM_TYPES.update({d.get('id'): d.get('type') for d in dims.get('dimensions', [])})
+    for d in dims.get('dimensions', []):
+        check_locks(d, f'dimensions[{d.get("id")}]', DIM_TYPES, errors, is_dim=True)
     # 보이는 조건(when·ask_when·applies_when)은 structure.check_conditions 가 검사한다(main)
     for s in dims.get('screens', []):
         for did in s.get('dimensions', []):
@@ -109,7 +293,19 @@ def check_questions(qs, dim_values, errors):
             oids.add(o.get('id'))
         if a.get('type') in ('single', 'multi') and not oids:
             errors.append(f'questions[{aid}]: single/multi인데 선택지가 없음')
+        check_locks(a, f'questions[{aid}]', DIM_TYPES, errors)
         aspects[aid] = a
+    for q in qs.get('project_questions', []):
+        check_locks(q, f'project_questions[{q.get("id")}]', DIM_TYPES, errors)
+    for c in qs.get('cross_locks', []) if isinstance(qs.get('cross_locks'), list) else []:  # 1.9.0: 질문끼리 어긋나는 답
+        for side in ('a', 'b'):
+            for aid, vs in (c.get(side) or {}).items() if isinstance(c.get(side), dict) else []:
+                if aid not in aspects:
+                    errors.append(f'cross_locks[{c.get("id")}]: {side} 의 질문 {aid!r} 없음')
+                elif _ids(vs) is None or not set(vs) <= {o.get('id') for o in aspects[aid].get('options', [])}:
+                    errors.append(f'cross_locks[{c.get("id")}]: {side} 의 {aid} 선택지 {vs!r} 가 없거나 목록이 아님')
+        if not c.get('note'):
+            errors.append(f'cross_locks[{c.get("id")}]: note(사용자에게 보일 말) 없음')
     for r in qs.get('review_reasons', []):
         if r.get('aspect') and r['aspect'] not in aspects:
             errors.append(f'review_reasons[{r.get("id")}]: aspect {r["aspect"]!r} 없음')
@@ -152,6 +348,8 @@ def check_preferences(prefs, dim_values, extra_keys, subs, aspects, errors, warn
                 errors.append(f'preferences[{eid}]: value {v!r} 는 {a["id"]} 선택지 {sorted(oids)} 중 하나여야 함')
             elif a['type'] == 'multi' and not (isinstance(v, list) and v and set(v) <= oids):
                 errors.append(f'preferences[{eid}]: value {v!r} 는 {a["id"]} 선택지의 부분집합(목록)이어야 함')
+            elif a['type'] == 'multi' and lock_clashes(a, v):
+                errors.append(f'preferences[{eid}]: value {v!r} 에 함께 못 고르는 선택지 {lock_clashes(a, v)}')
             elif a['type'] == 'text' and not (isinstance(v, str) and v.strip()):
                 errors.append(f'preferences[{eid}]: text aspect의 value는 비어 있지 않은 문자열')
         if not isinstance(e.get('statement'), str) or not e['statement'].strip():
@@ -182,7 +380,7 @@ def check_preferences(prefs, dim_values, extra_keys, subs, aspects, errors, warn
             errors.append(f'preferences[{eid}]: 추론(strength 5) 항목은 사용자 확인 전에 confirmed가 될 수 없음')
         for key in ('first', 'last'):
             try:
-                datetime.date.fromisoformat(e.get(key, ''))
+                iso_date(e.get(key, ''))
             except ValueError:
                 errors.append(f'preferences[{eid}]: {key} 는 YYYY-MM-DD')
         if not isinstance(e.get('count'), int):
@@ -253,13 +451,13 @@ def check_choices(aspects, errors):
         else:
             for h in hist:
                 try:
-                    datetime.date.fromisoformat(h.get('date', ''))
+                    iso_date(h.get('date', ''))
                 except ValueError:
                     errors.append(f'choices[{key}].history: date는 YYYY-MM-DD')
             if len(hist) > c.get('version', 0):
                 errors.append(f'choices[{key}]: history({len(hist)}건)가 version({c.get("version")})보다 많음 — 방법이 바뀌었으면 version을 올린다')
         try:
-            datetime.date.fromisoformat(c.get('updated', ''))
+            iso_date(c.get('updated', ''))
         except ValueError:
             errors.append(f'choices[{key}]: updated는 YYYY-MM-DD')
     return choices
@@ -353,6 +551,26 @@ def main(argv):
             pre_info.append(f'선택지 예시 {len(m)}개 (내 프로젝트에서 올린 것 {len(mine)}개)')
         except Exception as e:  # noqa: BLE001
             warnings.append(f'선택지 예시를 읽지 못함: {e}')
+        pj = ST.path('knowledge') / 'projects'  # 1.9.0: 지난 프로젝트 기록의 답이 인터록에 걸리면 알린다(기본 양식으로 끌어 쓰면 그대로 들어가므로)
+        if pj.exists() and isinstance(data.get('dimensions'), dict) and isinstance(data.get('questions'), dict):
+            for f in sorted(pj.glob('*.json')):
+                try:
+                    rec = json.loads(f.read_text(encoding='utf-8'))
+                except ValueError:
+                    continue
+                dv = rec.get('dimensions') if isinstance(rec.get('dimensions'), dict) else {}
+                for n, g in answer_clashes(data['dimensions'], data['questions'], dv):
+                    warnings.append(f'knowledge/projects/{f.name}: 함께 못 고르는 답 — {n}: {" ↔ ".join(g)} (기본 양식으로 쓰면 인터뷰 · 계획에 충돌 표시)')
+        tsp = ST.path('knowledge') / 'template_store.json'  # 1.9.0: 템플릿 저장소(기존 템플릿 활용)
+        if tsp.exists():
+            try:
+                tsd = json.loads(tsp.read_text(encoding='utf-8'))
+            except ValueError as e:
+                errors.append(f'knowledge/template_store.json 읽기 실패: {e}')
+                tsd = None
+            if tsd is not None:
+                errors += template_store_errors(tsd, ST.path('knowledge'))
+                pre_info.append(f"템플릿 저장소 {len(tsd.get('items') or [])}개")
         led = ST.path('knowledge') / 'structure_edits.json'
         if led.exists():
             try:

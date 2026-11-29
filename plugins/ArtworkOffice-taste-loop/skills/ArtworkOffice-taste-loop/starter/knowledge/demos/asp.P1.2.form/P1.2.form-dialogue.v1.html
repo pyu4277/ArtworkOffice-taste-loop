@@ -1,0 +1,33 @@
+<style>
+.gd-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.gd-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.gd-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.gd-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.gd-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.gd-li{display:flex;gap:.35em}
+.gd-m{flex:none;font-weight:700;color:var(--acc)}
+.gd-t{flex:1;min-width:0;transition:box-shadow .4s}
+.gd-l1{margin-left:1.1em}.gd-l2{margin-left:2.2em}.gd-l3{margin-left:3.3em}
+.gd-p{margin:0}
+.gd-who{flex:none;font-weight:700;color:var(--acc)}
+.gd-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.gd-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.gd-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.gd-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.gd-k1 .gd-i{opacity:1;transform:none}
+.gd-i:nth-child(2){transition-delay:.25s}.gd-i:nth-child(3){transition-delay:.5s}.gd-i:nth-child(4){transition-delay:.75s}.gd-i:nth-child(5){transition-delay:1s}.gd-i:nth-child(6){transition-delay:1.25s}
+.gd-chips{opacity:0;transition:opacity .4s}
+.gd-k2 .gd-chips{opacity:1}
+.gd-k2 .gd-g .gd-t{box-shadow:inset 2px 0 0 var(--acc)}
+.gd-out .gd-body,.gd-out .gd-big,.gd-out .gd-chips{opacity:0}
+.gd-body,.gd-big{transition:opacity .45s}
+.gd-rs *{transition:none!important}
+</style>
+<div class="gd-root"><div class="gd-tag">글 양식 · 대화형</div><div class="gd-body"><div class="gd-li gd-i"><span class="gd-who">학생</span><span class="gd-t">구리는 자석에 안 붙잖아요.</span></div><div class="gd-li gd-i"><span class="gd-who">선생님</span><span class="gd-t">맞아요. 그런데 이 관에 자석을 떨어뜨려 보세요.</span></div><div class="gd-li gd-i"><span class="gd-who">학생</span><span class="gd-t">어? 왜 이렇게 천천히 떨어지죠?</span></div><div class="gd-li gd-i"><span class="gd-who">선생님</span><span class="gd-t">관 벽에 생긴 맴돌이 전류가 움직임을 방해하거든요.</span></div></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('gd-',1,[400, 5200]);
+</script>

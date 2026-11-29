@@ -1,0 +1,33 @@
+<style>
+.gm-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.gm-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.gm-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.gm-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.gm-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.gm-li{display:flex;gap:.35em}
+.gm-m{flex:none;font-weight:700;color:var(--acc)}
+.gm-t{flex:1;min-width:0;transition:box-shadow .4s}
+.gm-l1{margin-left:1.1em}.gm-l2{margin-left:2.2em}.gm-l3{margin-left:3.3em}
+.gm-p{margin:0}
+.gm-who{flex:none;font-weight:700;color:var(--acc)}
+.gm-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.gm-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.gm-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.gm-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.gm-k1 .gm-i{opacity:1;transform:none}
+.gm-i:nth-child(2){transition-delay:.25s}.gm-i:nth-child(3){transition-delay:.5s}.gm-i:nth-child(4){transition-delay:.75s}.gm-i:nth-child(5){transition-delay:1s}.gm-i:nth-child(6){transition-delay:1.25s}
+.gm-chips{opacity:0;transition:opacity .4s}
+.gm-k2 .gm-chips{opacity:1}
+.gm-k2 .gm-g .gm-t{box-shadow:inset 2px 0 0 var(--acc)}
+.gm-out .gm-body,.gm-out .gm-big,.gm-out .gm-chips{opacity:0}
+.gm-body,.gm-big{transition:opacity .45s}
+.gm-rs *{transition:none!important}
+</style>
+<div class="gm-root"><div class="gm-tag">글 양식 · 혼합 — 자료마다 하나</div><div class="gm-body"><div class="gm-tag gm-i">결과 보고서 — 개조식</div><div class="gm-li gm-i"><span class="gm-m">-</span><span class="gm-t">같은 높이에서 놓은 자석이 구리관 안에서 더 늦게 떨어짐</span></div><div class="gm-tag gm-i">학생 안내문 — 문장형</div><p class="gm-p gm-i">같은 높이에서 놓아도 구리관 안의 자석은 더 늦게 떨어집니다.</p></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('gm-',1,[400, 5200]);
+</script>

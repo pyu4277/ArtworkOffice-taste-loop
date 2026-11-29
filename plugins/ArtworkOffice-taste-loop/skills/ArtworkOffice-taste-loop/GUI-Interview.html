@@ -96,6 +96,9 @@ a{color:var(--accent)}
 .pv svg{display:block;width:100%;height:auto}
 .pv.txt{padding:6px 8px;font-size:.78rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;background:var(--panel);border:1px dashed var(--line)}
 .tile.big .pv.txt{font-size:.95rem;-webkit-line-clamp:12}
+.refitem.dropping{outline:3px dashed currentColor;outline-offset:2px}
+.pv.txt.ol{display:block;white-space:normal;max-height:7.2em}.tile.big .pv.txt.ol{max-height:none}
+.pv.txt.ol .oll{display:flex;gap:.35em}.pv.txt.ol .olm{flex:none;font-weight:700}.pv.txt.ol .oll>span:last-child{flex:1;min-width:0}
 .pv.lbl{padding:8px;font-size:.8rem;color:var(--muted);text-align:center}
 .guide{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 8px 8px 0;padding:6px 10px;margin:6px 0 2px;background:var(--panel)}
 .guide p{margin:0 0 2px}.guide ul{margin:0 0 4px;padding-left:18px}
@@ -300,19 +303,57 @@ const isNarrow = () => !!(window.matchMedia && window.matchMedia('(max-width: 63
 const lectureName = f => { const m = /^\d{4}(?:\d{2})?_[^_/]+_(.+)$/.exec(f || ''); return m ? m[1] : (f || ''); };
 
 // ---------- 상태 (답) ----------
-const blank = () => ({dimensions: {}, aspects: {}, project: {}, items: {}, overall: '', notes: '', refs: {}, base_project: null, new_refs: [], opinions: {}, references: [], ref_none: false, dim_from: {}});
+const blank = () => ({dimensions: {}, aspects: {}, project: {}, items: {}, overall: '', notes: '', refs: {}, base_project: null, new_refs: [], opinions: {}, references: [], ref_none: false, dim_from: {}, tpl: {added: [], use: [], count: 10, extra_roles: []}}); // tpl: 기존 템플릿 활용 — 「처음부터 다시」에도 있어야 한다(교차 검토 R03 코덱스 10)
 let state = blank();
 try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.dimensions) state = Object.assign(blank(), saved); } catch (e) {}
+// 질문 꼴이 바뀐 옛 답 — 화면(타일 · 칩 · 요약)과 제출이 같은 값을 보게 지금 꼴로 맞춘다. 한 개 고르기에 둘 이상 남은 답은 다시 고르게 비운다(R12 코덱스 3)
+function shapeVal(a, v) { if (!a || !(a.options || a.values || []).length || v == null) return v; if (a.type === 'single' && Array.isArray(v)) return v.length === 1 ? v[0] : undefined; if (a.type === 'multi' && !Array.isArray(v) && v !== '') return [v]; return v; }
+function shapeAspect(aid) { const s = state.aspects[aid], a = aspectById[aid]; if (!s || !a || s.choice === 'skip' || s.value == null) return; const v = shapeVal(a, s.value); if (v === undefined) { const x = Object.assign({}, s); delete x.choice; delete x.value; delete x.winner; delete x.from; delete x.reason; delete x.always; if (Object.keys(x).length) state.aspects[aid] = x; else delete state.aspects[aid]; } else if (v !== s.value) state.aspects[aid] = Object.assign({}, s, {value: v}); }
+// 차원(values) · 3부 질문(options)도 같은 규칙 — 다시 열기 · 지난 양식 · 레퍼런스 · 추천으로 들어온 값 모두 저장할 때 맞춘다(R13 코덱스 4 · 클로드 2)
+function shapeKey(obj, def, k) { if (!def || !obj || obj[k] == null) return; const v = shapeVal(def, obj[k]); if (v === undefined) { delete obj[k]; delete obj[k + '_primary']; } else obj[k] = v; }
+function shapeAll() { for (const k of Object.keys(state.dimensions || {})) shapeKey(state.dimensions, dimById[k], k); for (const k of Object.keys(state.project || {})) shapeKey(state.project, projectQs.find(q => q.id === k), k); for (const aid of Object.keys(state.aspects || {})) shapeAspect(aid); }
+shapeAll();
 if (!state.refs || typeof state.refs !== 'object') state.refs = {};
 if (!Array.isArray(state.new_refs)) state.new_refs = [];
 if (!Array.isArray(state.references)) state.references = []; // 「레퍼런스 먼저」에서 넣은 레퍼런스: {id, where, note, follow:[…], from}
 if (!state.dim_from || typeof state.dim_from !== 'object') state.dim_from = {}; // 레퍼런스 분석으로 채운 1부 답 표시
 if (!state.opinions || typeof state.opinions !== 'object') state.opinions = {}; // 질문별 기타 의견: 'dim:<id>' · 'pq:<id>' (취향 질문은 aspects[id].note)
+const unresolvedFmt = src => { const fw = src && (src.format_was || (['pdf', 'print_a4'].includes(src.format) ? src.format : null)); return fw && !(Array.isArray(src.file_format) && src.file_format.length) ? fw : null; }; // 옛 답의 형식이 아직 안 정해짐 — 그 답을 적용하면 물려받은 파일 형식 · 크기를 지우고 표시를 옮김(R28 코덱스 1)
 function fillDefaults() { // 지난 프로젝트 기본값 — 레퍼런스 채움·대화 추천 다음(그 둘이 정하지 않은 칸만)
-  if (SPEC.defaults && SPEC.defaults.dimensions) for (const [k, v] of Object.entries(SPEC.defaults.dimensions)) if (state.dimensions[k] == null) state.dimensions[k] = clone(v);
+  if (SPEC.defaults && SPEC.defaults.dimensions) { const dd = SPEC.defaults.dimensions, fw = unresolvedFmt(dd); for (const [k, v] of Object.entries(dd)) if ((k !== 'format_was' || fw) && state.dimensions[k] == null) state.dimensions[k] = clone(v); } // 옛 형식 표시는 아직 안 정해진 때만(R28 클로드 1 · 코덱스 1) // 옛 형식 표시는 그 프로젝트의 것 — 다른 프로젝트로 옮기지 않음(R28 클로드 1)
 }
 let recoHook = null; // 대화 추천 요약판 새로 그리기(답이 바뀔 때마다)
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} if (recoHook) recoHook(); }
+// 같은 인터뷰를 다른 창에서 고치면 이 창도 그 답으로 — 옛 답 전체로 덮어 다른 창의 수정을 지우지 않게(R21 코덱스 2). 이 앱은 입력마다 저장하므로 이 창에 남은 미저장 답은 없다
+window.addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { const n = JSON.parse(e.newValue); if (n && n.dimensions) { mergeInto(state, Object.assign(blank(), n)); shapeAll(); rerenderKeep(); } } catch (err) {} });
+// 받은 답으로 화면을 다시 그린다 — 단추 · 입력이 붙든 옛 줄 번호 · 객체를 버리고 지금 상태로(다른 창에서 지운 줄 · 「처음부터 다시」 뒤에도 맞는 줄을 고침, R23 코덱스 1 · 2 · 3 · 4).
+// 아직 상태에 넣지 않은 입력(id 가 있는 칸 — 새 메모 · 주소 등)과 포커스 · 커서는 그대로 되살린다(R22 코덱스 1)
+function fieldKey(el) { // 다시 그려도 같은 칸을 찾는 열쇠 — id, 아니면 상태 열쇠(data-sync · data-opinion · data-always), 아니면 가까운 카드 · 화면 표시 + 안내 글 + 같은 꼴 순번
+  const rg = el.closest && el.closest('#tree') ? 'T:' : 'S:'; // 트리 · 본문의 같은 칸을 가름(R25 코덱스 4)
+  const doc = el.closest('fieldset[data-document-id]')?.dataset.documentId;
+  if (doc && el.dataset.field) return JSON.stringify(['document', doc, el.dataset.field]);
+  if (el.id) return '#' + el.id; for (const a of ['sync', 'opinion', 'always']) if (el.dataset && el.dataset[a]) return rg + a + ':' + el.dataset[a];
+  const host = el.closest('[data-ref], [data-use], [id], [data-drop], [data-detail], [data-gallery]'); const hk = host ? (host.dataset.ref ? 'ref:' + host.dataset.ref : host.dataset.use ? 'use:' + host.dataset.use : host.id || host.dataset.drop || host.dataset.detail || host.dataset.gallery || '') : ''; // 줄은 줄 id 로(R25 클로드 1)
+  const sib = host ? [...host.querySelectorAll(el.tagName)].filter(x => (x.placeholder || '') === (el.placeholder || '')) : []; return rg + 'h:' + hk + '|' + el.tagName + '|' + (el.placeholder || '') + '|' + Math.max(0, sib.indexOf(el)); }
+function rerenderKeep() { if (typeof document === 'undefined' || typeof renderAll !== 'function') return; const act = document.activeElement, keep = {};
+  // 상태에 묶이지 않은 입력(새 메모 · 더 넣을 쪽 등 — 누르거나 Enter 전까지 상태에 없음)은 값을, 모든 칸은 포커스 · 커서를 되살린다(R24 코덱스 1 · 5)
+  for (const el of $$('input[data-keep], textarea[data-keep]')) if (el.value) keep[fieldKey(el)] = el.value; // 되살리는 값은 아직 답에 넣지 않은 칸(data-keep)만 — 답에 든 칸은 받은 답을 그대로 보인다(R25 클로드 1)
+  const fk = act && /^(INPUT|TEXTAREA)$/.test(act.tagName) ? fieldKey(act) : null, sel = act && typeof act.selectionStart === 'number' ? [act.selectionStart, act.selectionEnd] : null;
+  const openSnap = JSON.stringify(ui.open || {}), detSnap = JSON.stringify(ui.detail || {});
+  renderAll();
+  ui.open = JSON.parse(openSnap); ui.detail = JSON.parse(detSnap); if ($('#tree') && typeof renderTreeOnly === 'function') renderTreeOnly(); // 트리에서 펼쳐 둔 칸(새 메모 등)도 그대로
+  const now = {}; for (const el of $$('input, textarea')) { const k = fieldKey(el); if (!(k in now)) now[k] = el; }
+  for (const [k, v] of Object.entries(keep)) { const el = now[k]; if (el && !el.value) el.value = v; }
+  if (fk && now[fk]) { const el = now[fk]; el.focus(); if (sel && el.setSelectionRange) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+// 받은 답으로 화면의 글 · 의견 칸(포커스가 없는 것)을 맞춘다 — 옛 글에 이어 써서 다른 창의 답을 덮지 않게(R23 클로드 1)
+function refreshFields() { if (typeof document === 'undefined') return; const act = document.activeElement;
+  for (const el of $$('[data-sync]')) { if (el === act) continue; const k = el.dataset.sync, i = k.indexOf(':'), kind = k.slice(0, i), id = k.slice(i + 1); const v = kind === 'dim' ? state.dimensions[id] : kind === 'asp' ? (state.aspects[id] || {}).value : undefined; el.value = typeof v === 'string' ? v : ''; }
+  for (const el of $$('textarea.opinion')) { if (el === act) continue; const k = el.dataset.opinion || ''; el.value = k.startsWith('aspect:') ? ((state.aspects[k.slice(7)] || {}).note || '') : (state.opinions[k] || ''); }
+  for (const el of $$('input[data-always]')) el.checked = !!(state.aspects[el.dataset.always] || {}).always; }
+// 상태를 통째로 바꾸지 않고 제자리에 합친다 — 화면의 입력 · 올리기 완료가 붙든 하위 객체(새 항목 초안 · 사용할 템플릿 줄)가 떨어져 나가 그 뒤 입력이 사라지지 않게(R22 코덱스 6 · 클로드 1)
+function mergeInto(t, src) { const isObj = v => v && typeof v === 'object' && !Array.isArray(v); for (const k of Object.keys(t)) if (!(k in src)) delete t[k]; for (const [k, v] of Object.entries(src)) { const cur = t[k]; if (isObj(cur) && isObj(v)) mergeInto(cur, v); else if (Array.isArray(cur) && Array.isArray(v) && v.every(x => isObj(x) && x.id != null)) { const by = new Map(cur.filter(isObj).map(x => [x.id, x])); t[k] = v.map(x => { const o = by.get(x.id); if (o) { mergeInto(o, x); return o; } return x; }); } else t[k] = v; } return t; }
+// 화면 전체를 다시 그리면 아직 「추가」 · 저장하지 않은 입력(새 레퍼런스 메모 등)이 사라진다 — 답만 받아 두고, 다시 그리기는 사용자가 누를 때(R22 코덱스 1)
+function syncNotice() { if (typeof document === 'undefined' || !document.body) return; let n = document.getElementById('syncnote'); if (!n) { n = document.createElement('div'); n.id = 'syncnote'; n.className = 'card'; n.setAttribute('role', 'status'); n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:50;margin:0'; n.innerHTML = '<span>다른 창에서 답이 바뀌어 이 창도 그 답을 받았습니다. 화면에 보이는 칸은 다시 그리면 맞춰집니다.</span> '; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '다시 그리기'; b.onclick = () => { n.remove(); renderAll(); }; n.appendChild(b); document.body.appendChild(n); } }
+function save() { shapeAll(); lockSync(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} if (recoHook) recoHook(); }
 // ---------- 상태 (화면) ----------
 const ui = {view: 'flow', storeTab: 'entries', sideOpen: !isNarrow(), q: '', storeQ: '', open: {}, detail: {}, gallery: [], popOpen: false, filter: null};
 try { const u = JSON.parse(sessionStorage.getItem(KEY + ':ui') || 'null'); if (u) Object.assign(ui, u); } catch (e) {}
@@ -346,7 +387,7 @@ function conditionOk(cond, strict) { // applies_when / ask_when: 답하지 않�
   }
   return true;
 }
-const norm = v => JSON.stringify(Array.isArray(v) ? [...v].sort() : v);
+const norm = v => JSON.stringify(Array.isArray(v) ? (v.length === 1 ? v[0] : [...v].sort()) : v); // 한 개짜리 목록 = 그 값(recommend.py norm 과 같게, 1.9.0)
 // 보이는 조건 — 모든 항목(목차·질문·선택지·취향 질문·취향 선택지·3부 질문)에 같은 방식으로 단다.
 //   when: {차원: [값…], …}(모든 차원이 맞아야) 또는 그런 묶음의 목록(하나라도 맞으면). 위 질문에 답해야 보인다(엄격).
 //   옛 표기: ask_when(+ask_strict) · applies_when 은 답하지 않은 차원을 "모름 → 보여 줌"으로 본다. retired: true 는 숨김(편집기에서 뺀 항목).
@@ -367,6 +408,98 @@ function condText(c) { // 사람이 읽는 조건 문장
   return Object.entries(c).map(([k, vs]) => { const d = dimById[k]; return `「${d ? d.name : k}」에서 ${vs.map(v => d ? dimLabel(d, v) : v).join('·')}`; }).join(' 그리고 ');
 }
 const asArr = v => v == null || v === '' ? [] : (Array.isArray(v) ? v : [v]);
+// ---------- 여러 개 고르기의 인터록 — 함께 고를 수 없는 선택지 ----------
+// 질문 정의(차원 · 취향 항목 · 프로젝트 질문 공통): 선택지 solo:true(그것만 혼자) · 선택지 excludes:[id…](서로 막음)
+// · 질문 one_of:[[id…]…](묶음 안에서 하나만) · 질문 one_unless_many:'<차원 id>'(그 차원을 하나만 골랐으면 이 질문도 하나만)
+for (const x of [...dims, ...aspects, ...projectQs]) if (x.one_unless_many) DEP_KEYS.add(x.one_unless_many);
+const lockOpts = def => def.values || def.options || [];
+const lockLabel = (def, id) => { const o = lockOpts(def).find(x => x.id === id); return o ? (o.label || o.name || id) : id; };
+const lockChosen = def => { // one_unless_many 차원에서 고른 값 중 이 질문이 적용되는 것(이 질문 when 에 든 값 — 예: 방향 · 크기는 음성 파일을 세지 않음)
+  const k = def.one_unless_many;
+  const rel = def.when && !Array.isArray(def.when) && Array.isArray(def.when[k]) ? def.when[k] : null;
+  return asArr(state.dimensions[k]).filter(v => !rel || rel.includes(v));
+};
+const lockMany = def => !def.one_unless_many || lockChosen(def).length >= 2;
+const lockFit = (def, o) => { // 그 선택지가 맞는 결과물(고른 것 중) — 선택지에 그 차원 조건이 없으면 모름(null)
+  const k = def.one_unless_many, w = o && o.when;
+  return w && !Array.isArray(w) && Array.isArray(w[k]) ? lockChosen(def).filter(v => w[k].includes(v)) : null;
+};function lockClash(def, a, b) { // a 와 b 를 함께 고를 수 없는가
+  if (a === b) return false;
+  const os = lockOpts(def), oa = os.find(o => o.id === a) || {}, ob = os.find(o => o.id === b) || {};
+  if (oa.solo || ob.solo) return true;
+  if ((oa.excludes || []).includes(b) || (ob.excludes || []).includes(a)) return true;
+  if ((def.one_of || []).some(g => g.includes(a) && g.includes(b))) return true;
+  return false; // 「결과물마다 하나」(one_unless_many)는 두 값씩이 아니라 고른 값 전체로 본다 — lockAssign
+}
+function lockAssign(def, vals) { // 결과물마다 하나: 고른 값마다 맞는 결과물을 하나씩, 겹치지 않게 짝지을 수 있는가 → {값: 결과물} 또는 null
+  // 값이 맞는 결과물 = 선택지 when 의 그 차원 값 ∩ 고른 결과물(조건이 없으면 고른 결과물 전부 — 방향 가로 · 세로 · 기타)
+  // 예: HTML + PPT 에 16:9 · 4:3 → 짝지음(각각 하나), HTML + PPT 에 9:16 · A4 세로 · 16:9 → 셋을 둘에 못 짝지음
+  const chosen = lockChosen(def), opts = lockOpts(def), fit = {}, who = {};
+  for (const v of vals) { const f = lockFit(def, opts.find(o => o.id === v)); fit[v] = f === null ? chosen : f; }
+  const take = (v, seen) => { for (const f of fit[v]) { if (seen.has(f)) continue; seen.add(f); if (who[f] === undefined || take(who[f], seen)) { who[f] = v; return true; } } return false; };
+  for (const v of vals) if (!take(v, new Set())) return null;
+  return Object.fromEntries(Object.entries(who).map(([f, v]) => [v, f]));
+}
+function multiToggle(def, arr, id) { // 누른 것을 넣거나 빼고, 넣을 때 함께 못 고르는 것은 빼고 알린다
+  const cur = asArr(arr).slice(); const i = cur.indexOf(id);
+  if (i >= 0) { cur.splice(i, 1); return cur; }
+  const drop = cur.filter(x => lockClash(def, id, x));
+  let out = cur.filter(x => !drop.includes(x)); out.push(id);
+  if (def.one_unless_many) { // 결과물마다 하나가 안 되면, 누른 값과 같은 결과물에 맞는 옛 값부터 하나씩 뺀다
+    const fid = lockFit(def, lockOpts(def).find(o => o.id === id)) || lockChosen(def);
+    const order = out.filter(x => x !== id).sort((x, y) => { const s = z => { const f = lockFit(def, lockOpts(def).find(o => o.id === z)) || lockChosen(def); return f.some(q => fid.includes(q)) ? 0 : 1; }; return s(x) - s(y); });
+    for (const x of order) { if (lockAssign(def, out)) break; out = out.filter(y => y !== x); drop.push(x); }
+  }
+  if (drop.length) toast(`「${lockLabel(def, id)}」와(과) 함께 고를 수 없어 ${drop.map(x => '「' + lockLabel(def, x) + '」').join(' · ')}을(를) 뺐습니다`);
+  return out;
+}
+function lockClashes(def, v) { // 이미 고른 답 안의 충돌 (지난 답 · 추천 · 형식 수가 줄어든 경우) — [값, 값, …] 목록
+  const a = asArr(v), out = [];
+  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (lockClash(def, a[i], a[j])) out.push([a[i], a[j]]);
+  if (def.one_unless_many && a.length > 1 && !lockAssign(def, a)) out.push(a.slice());
+  return out;
+}
+function lockHint(def) { // 카드에 보이는 규칙 한 줄
+  const os = lockOpts(def), q = id => '「' + lockLabel(def, id) + '」', parts = [];
+  const solo = os.filter(o => o.solo); if (solo.length) parts.push(solo.map(o => q(o.id)).join(' · ') + '은(는) 혼자만');
+  for (const g of def.one_of || []) { const grp = os.find(o => o.id === g[0]); const same = grp && grp.group && g.every(id => (os.find(o => o.id === id) || {}).group === grp.group); parts.push((same ? '「' + grp.group + '」 묶음' : g.map(q).join(' · ')) + '에서 하나만'); }
+  for (const o of os) if ((o.excludes || []).length) parts.push(q(o.id) + '과(와) ' + o.excludes.map(q).join(' · ') + '은(는) 함께 못 고름');
+  if (def.one_unless_many) { const d = dimById[def.one_unless_many]; parts.push(`「${d ? d.name : def.one_unless_many}」마다 하나만(하나만 골랐으면 하나만)`); }
+  return parts.length ? '함께 못 고름 — ' + parts.join(' / ') : '';
+}
+function lockInner(def, v) { // 안내 · 충돌 표시 (지금 답으로)
+  const x = def.sub ? crossClashes(def.id) : [];
+  const cx = x.length ? `<p class="hint"><span class="badge warn">다른 질문과 어긋남</span> ${esc(x.map(c => c.note).join(' / '))}</p>` : '';
+  if (def.type !== 'multi') return cx;
+  const h = lockHint(def), c = lockClashes(def, v);
+  return cx + (h ?`<p class="hint">${esc(h)}</p>` : '') + (c.length ? `<p class="hint"><span class="badge bad">함께 못 고르는 답</span> ${esc(c.map(g => g.map(x => lockLabel(def, x)).join(' ↔ ')).join(' / '))} — ${def.one_unless_many && c.some(g => g.length > 2 || !lockClash(def, g[0], g[1])) ? '결과물마다 하나가 되게 줄여 주세요' : '하나를 빼 주세요'}</p>` : '');
+}
+const lockRef = ref => { // 'dim:<id>' · 'asp:<id>' · 'pq:<id>' → [정의, 지금 답]
+  const i = ref.indexOf(':'), kind = ref.slice(0, i), id = ref.slice(i + 1);
+  if (kind === 'dim') return [dimById[id], state.dimensions[id]];
+  if (kind === 'asp') return [aspectById[id], state.aspects[id] && state.aspects[id].value];
+  return [projectQs.find(q => q.id === id), state.project[id]];
+};
+const CROSS = (SPEC.questions && SPEC.questions.cross_locks) || []; // 질문끼리 함께 못 고르는 답(알리기만, 막지 않음)
+const crossHit = (side, asp) => Object.entries(side).every(([id, vs]) => { const s = asp[id]; return !!s && s.choice !== 'skip' && asArr(s.value).some(x => vs.includes(x)); });
+let crossMemo = null;
+function crossClashes(aid) { // 지금 답에서 걸린 교차 규칙 (aid 를 주면 그 질문이 든 것만) — 숨은 질문 · 선택지의 답은 제출처럼 빼고 따짐(R31 코덱스 4)
+  if (!CROSS.length) return [];
+  const key = JSON.stringify([state.dimensions, state.aspects, state.project]); // 한 번 그리는 동안 카드마다 다시 셈하지 않게 — 답이 같으면 지난 셈을 씀(R32 클로드 2)
+  if (!crossMemo || crossMemo.key !== key) crossMemo = {key, asp: cleanAnswers().aspects};
+  const asp = crossMemo.asp;
+  return CROSS.filter(c => (!aid || c.a[aid] || c.b[aid]) && crossHit(c.a, asp) && crossHit(c.b, asp));
+}
+function lockHead(ref) { // 카드 머리에 붙일 자리 — 답이 바뀔 때마다 lockSync 가 다시 채운다
+  const [def, v] = lockRef(ref);
+  const cross = ref.startsWith('asp:') && CROSS.some(c => c.a[def && def.id] || c.b[def && def.id]);
+  return def && (def.type === 'multi' || cross) ? `<div data-lock="${esc(ref)}">${lockInner(def, v)}</div>` : '';
+}
+function lockSync() { // save() 마다: 주 대상이 고른 값 안에 있는지 · 카드의 충돌 표시를 지금 답으로
+  for (const d of dims) if (d.primary) { const pk = d.id + '_primary'; if (state.dimensions[pk] != null && !asArr(state.dimensions[d.id]).includes(state.dimensions[pk])) delete state.dimensions[pk]; }
+  if (typeof document === 'undefined') return;
+  for (const el of document.querySelectorAll('[data-lock]')) { const [def, v] = lockRef(el.dataset.lock); if (def) el.innerHTML = lockInner(def, v); }
+}
 function matchAspect(aid) {
   const group = entries.filter(e => e.aspect === aid && isActive(e) && applies(e));
   if (!group.length) return null;
@@ -397,6 +530,7 @@ function similarity(rec) {
 }
 const dimAnswered = did => { const v = state.dimensions[did]; return !(v == null || v === '' || (Array.isArray(v) && !v.length)); };
 const aspectAnswered = aid => !!(state.aspects[aid] && state.aspects[aid].choice);
+const keepNote = aid => { const s = state.aspects[aid]; return s && s.note ? {note: s.note} : {}; }; // 답을 통째로 채울 때도 사용자 의견은 남긴다(R15 코덱스 1)
 
 // ---------- 레퍼런스 먼저 (인터뷰 맨 앞, 1.3.0) ----------
 // 사용자가 둘러보다 찾은 레퍼런스를 넣으면 ① 「레퍼런스만 먼저 보내기」 → Claude가 분석해 질문지를 채운 페이지를 다시 만든다(--prefill)
@@ -454,7 +588,7 @@ fillDefaults();
 if (doPrefill) { // 이미 답한 칸은 건드리지 않는다
   for (const [aid, s] of Object.entries(PREFILL.aspects || {})) {
     if (!aspectById[aid] || !s || aspectAnswered(aid) || recoFixed('aspects', aid)) continue; // 말함 · 첨부자료 답은 덮지 않는다(R04)
-    state.aspects[aid] = {choice: 'ref', value: s.value == null ? null : clone(s.value), reason: s.reason || '', from: 'reference', winner: ((matchAspect(aid) || {}).winner || {}).id || null};
+    state.aspects[aid] = Object.assign(keepNote(aid), {choice: 'ref', value: s.value == null ? null : clone(s.value), reason: s.reason || '', from: 'reference', winner: ((matchAspect(aid) || {}).winner || {}).id || null});
   }
   if (Array.isArray(PREFILL.references) && !state.references.length) state.references = PREFILL.references.map(r => Object.assign(newRefItem(), clone(r)));
   if (state.references.length) state.ref_none = false;
@@ -466,7 +600,7 @@ if (doReco) {
     if (!aspectById[aid] || !r || aspectAnswered(aid)) continue;
     const m = matchAspect(aid);
     const same = m && !m.conflict && norm(m.winner.value) === norm(r.value); // 추론(세기 5) 항목도 추천과 같으면 「그대로」 — 확인 질문 없이 쓴다(자율 진화)
-    state.aspects[aid] = {choice: same ? 'keep' : (m ? 'change' : 'new'), value: clone(r.value), winner: m ? m.winner.id : null, from: 'reco'};
+    state.aspects[aid] = Object.assign(keepNote(aid), {choice: same ? 'keep' : (m ? 'change' : 'new'), value: clone(r.value), winner: m ? m.winner.id : null, from: 'reco'});
   }
   for (const [qid, r] of Object.entries(RECO.project || {})) if (r && projectQs.some(q => q.id === qid) && emptyV(state.project[qid])) state.project[qid] = clone(r.value);
   state.reco_applied = recoKey;
@@ -477,7 +611,7 @@ function recoCur(kind, id) { // 지금 답(비교용)
   if (kind === 'pq') return state.project[id];
   const s = state.aspects[id];
   if (!s || !s.choice || s.choice === 'skip') return null;
-  if (s.choice === 'keep' && s.value == null) { const m = matchAspect(id); return m ? m.winner.value : null; }
+  if (s.choice === 'keep' && s.value == null) { const m = matchAspect(id); return m ? liveLearned(aspectById[id], m.winner.value) : null; }
   return s.value;
 }
 function recoHidden(kind, id) { // 지금 고른 답으로는 숨은 질문 — 배우지 않는다
@@ -540,6 +674,7 @@ screens.push({id: 'intro', kind: 'intro', title: SPEC.title || '제작 인터뷰
 if (mode === 'interview') {
   screens.push({id: 'R0', kind: 'reffirst', title: '레퍼런스 먼저'}); // 1부 큰 구분보다 앞(사용자 요청 2026-11-08)
   for (const s of dimScreens) screens.push({id: s.id, kind: 'dims', title: s.title, dimensions: s.dimensions, src: s});
+  screens.push({id: 'TS', kind: 'tplstore', title: '기존 템플릿 활용 · 템플릿 저장소'}, {id: 'TU', kind: 'tpluse', title: '기존 템플릿 활용 · 사용할 템플릿'}); // 1부와 2부 사이(사용자 결정 2026-11-21)
   for (const c of cats) screens.push({id: c.id, kind: 'taste', title: c.id + ' ' + c.name, cat: c});
   screens.push({id: 'project', kind: 'project', title: '이번 자료에 대해'});
 } else {
@@ -584,23 +719,24 @@ function pickDim(did, id) { // 차원 값 고르기 (본문 카드와 트리가 
   const d = dimById[did]; if (!d) return;
   delete state.dim_from[did]; // 사용자가 직접 고르면 「레퍼런스에서」 표시를 뗀다
   if (d.type === 'multi') {
-    const arr = [...asArr(state.dimensions[did])]; // 옛 기록의 한 값(문자열)도 목록으로
-    const i = arr.indexOf(id);
-    if (i >= 0) { arr.splice(i, 1); if (d.primary && state.dimensions[did + '_primary'] === id) delete state.dimensions[did + '_primary']; }
-    else { arr.push(id); if (d.primary && !state.dimensions[did + '_primary']) state.dimensions[did + '_primary'] = id; }
+    const arr = multiToggle(d, state.dimensions[did], id); // 옛 기록의 한 값(문자열)도 목록으로, 함께 못 고르는 것은 뺌
+    const pk = did + '_primary';
+    if (d.primary && state.dimensions[pk] && !arr.includes(state.dimensions[pk])) delete state.dimensions[pk];
+    if (d.primary && !state.dimensions[pk] && arr.includes(id)) state.dimensions[pk] = id;
     state.dimensions[did] = arr;
   } else state.dimensions[did] = id;
   save();
 }
 function setAspectFrom(aid, val, from) { // 학습된 기본값과 같으면 「그대로」, 다르면 「이번엔 다르게」, 학습값이 없으면 「처음 정함」
   const m = matchAspect(aid);
-  const keep = !!(m && !m.conflict && !m.inferred && norm(m.winner.value) === norm(val));
-  state.aspects[aid] = Object.assign({}, state.aspects[aid], {choice: m ? (keep ? 'keep' : 'change') : 'new', value: clone(val), winner: m ? m.winner.id : null, from: from || undefined});
+  state.aspects[aid] = Object.assign({}, state.aspects[aid], {choice: answerChoice(m, val), value: clone(val), winner: m ? m.winner.id : null, from: from || undefined});
+  if (from !== 'reference') delete state.aspects[aid].reason; // 다른 곳에서 가져온 값에 옛 레퍼런스 근거를 붙이지 않음(R22 코덱스 5)
+  shapeAspect(aid); // 지난 답 · 지난 양식의 옛 꼴 값도 지금 꼴로(R12 코덱스 3)
 }
 function chooseExample(aid, oid) { // 예시 타일 클릭: 하나 고르기 / 여러 개 토글
   const a = aspectById[aid]; if (!a) return;
   let val = oid;
-  if (a.type === 'multi') { const cur = state.aspects[aid] && Array.isArray(state.aspects[aid].value) ? [...state.aspects[aid].value] : []; const i = cur.indexOf(oid); if (i >= 0) cur.splice(i, 1); else cur.push(oid); val = cur; }
+  if (a.type === 'multi') val = multiToggle(a, state.aspects[aid] && state.aspects[aid].value, oid);
   setAspectFrom(aid, val, 'example');
   save(); renderAll();
   toast(`${a.text} → ${optionLabel(a, val)} (${CHOICE_NAME[state.aspects[aid].choice]})`);
@@ -626,7 +762,8 @@ function applyBase(kind, id) {
   let dimsSrc, aspSrc = null, appliedIds = [], title;
   if (kind === 'project') { const p = projById[id]; if (!p) return false; dimsSrc = p.dimensions || {}; appliedIds = p.applied_entries || []; title = p.title || id; }
   else { const a = pastAnswers.find(x => x.file === id); if (!a) return false; dimsSrc = a.dimensions || {}; aspSrc = a.aspects || {}; title = `${lectureName(a.lecture)} 인터뷰 답변 ${shortDate(a.submitted_at)}`; }
-  for (const [k, v] of Object.entries(dimsSrc)) state.dimensions[k] = clone(v);
+  for (const [k, v] of Object.entries(dimsSrc)) if (k !== 'format_was') state.dimensions[k] = clone(v);
+  { const fw = unresolvedFmt(dimsSrc); if (fw) { for (const k of ['file_format', 'file_format_other', 'format', 'format_other']) delete state.dimensions[k]; state.dimensions.format_was = fw; } }
   let n = 0;
   if (aspSrc) {
     for (const [aid, s] of Object.entries(aspSrc)) {
@@ -822,14 +959,14 @@ function newRefCard(n) {
 function memoForm() {
   const c = document.createElement('div'); c.className = 'card'; c.style.margin = '0 0 8px';
   c.innerHTML = '<p class="q">새 레퍼런스 메모</p><p class="hint">서랍에 없는 참고(사이트·작품·방식)를 적어 두면 제출 JSON에 함께 들어가고, 이 작업이 끝나면 서랍에 카드로 쌓입니다.</p>';
-  const t = document.createElement('input'); t.type = 'text'; t.id = 'nr-text'; t.placeholder = '무엇을 참고할지 한 줄 (필수)';
-  const u = document.createElement('input'); u.type = 'url'; u.id = 'nr-url'; u.placeholder = '주소 (선택)'; u.style.marginTop = '6px';
+  const t = document.createElement('input'); t.type = 'text'; t.id = 'nr-text'; t.dataset.keep = '1'; t.placeholder = '무엇을 참고할지 한 줄 (필수)'; t.value = (ui.drafts || {}).nrText || ''; t.addEventListener('input', () => { (ui.drafts = ui.drafts || {}).nrText = t.value; }); // 「추가」 전 글은 화면을 다시 그려도 남게(R26 코덱스 4)
+  const u = document.createElement('input'); u.type = 'url'; u.id = 'nr-url'; u.dataset.keep = '1'; u.placeholder = '주소 (선택)'; u.value = (ui.drafts || {}).nrUrl || ''; u.addEventListener('input', () => { (ui.drafts = ui.drafts || {}).nrUrl = u.value; }); u.style.marginTop = '6px';
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'nr-add'; b.textContent = '추가'; b.style.marginTop = '8px';
   b.onclick = () => { const text = t.value.trim(); if (!text) { toast('메모 내용을 적어 주세요'); t.focus(); return; } addNewRef(text, u.value.trim()); };
   c.appendChild(t); c.appendChild(u); c.appendChild(b);
   return c;
 }
-function addNewRef(text, url) { const n = {id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, url: url || '', at: new Date().toISOString()}; state.new_refs.push(n); save(); ui.open['refs'] = true; ui.open['refs.memo'] = true; renderAll(); toast('메모를 서랍에 넣었습니다. 질문에 넣으려면 「넣기」나 끌기'); return n; }
+function addNewRef(text, url) { if (ui.drafts) { delete ui.drafts.nrText; delete ui.drafts.nrUrl; } const n = {id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, url: url || '', at: new Date().toISOString()}; state.new_refs.push(n); save(); ui.open['refs'] = true; ui.open['refs.memo'] = true; renderAll(); toast('메모를 서랍에 넣었습니다. 질문에 넣으려면 「넣기」나 끌기'); return n; }
 function grpTitle(text) { const p = document.createElement('p'); p.className = 'grp'; p.textContent = text; return p; }
 function refCards(gid, q) { // 참고 서랍 묶음 → 카드 목록
   const out = []; const push = c => { if (c) out.push(c); };
@@ -858,16 +995,18 @@ function refCards(gid, q) { // 참고 서랍 묶음 → 카드 목록
 
 // ---------- 예시: 글 스타일 샘플 · 화면 그림 ----------
 const SAMPLE = {
-  'P1.1.formality': {polite_written: '전류가 흐르면 그 주위에 자기장이 생깁니다. 방향은 오른손 법칙으로 찾습니다.', polite_spoken: '전류가 흐르면요, 그 주위에 자기장이 생겨요. 방향은 오른손으로 찾아요.', slogan: '전류가 흐르면? 자기장이 생긴다!\n방향은 오른손이 안다.', plain: '전류가 흐르면 그 주위에 자기장이 생긴다. 방향은 오른손 법칙으로 찾는다.', mixed: '[제목] 전류가 흐르면? 자기장!\n[본문] 전류가 흐르면 그 주위에 자기장이 생깁니다.'},
+  'P1.1.formality': {polite_written: '전류가 흐르면 그 주위에 자기장이 생깁니다. 방향은 오른손 법칙으로 찾습니다.', polite_spoken: '전류가 흐르면요, 그 주위에 자기장이 생겨요. 방향은 오른손으로 찾아요.', slogan: '전류가 흐르면? 자기장이 생긴다!\n방향은 오른손이 안다.', plain: '전류가 흐르면 그 주위에 자기장이 생긴다. 방향은 오른손 법칙으로 찾는다.', outline: '- 전류가 흐르면 전선 주위에 자기장 발생\n- 방향은 오른손 법칙으로 판단함', mixed: '[제목] 전류가 흐르면? 자기장!\n[본문] 전류가 흐르면 그 주위에 자기장이 생깁니다.'},
   'P1.1.energy': {calm: '전류가 흐르면 자기장이 생깁니다. 나침반이 천천히 돌아갑니다.', normal: '전류가 흐르면 자기장이 생깁니다. 나침반이 돌아갑니다.', lively: '전류가 흐르는 순간, 나침반이 휙 돌아갑니다!'},
   'P1.1.humor': {none: '전류가 흐르면 나침반이 돌아갑니다.', light: '전류가 흐르면 나침반이 돌아갑니다. 나침반도 놀랐을 겁니다.', active: '나침반: 누가 저 밀었어요?\n전류: 접니다. 자기장 만든 사람.'},
-  'P1.2.form': {outline: '· 전류 → 자기장\n· 방향: 오른손 법칙\n· 세기: 전류에 비례', sentence: '전류가 흐르면 자기장이 생깁니다. 방향은 오른손 법칙으로 찾습니다.', narrative: '전선에 전류를 흘리면 그 주위에 자기장이 생깁니다. 1820년 외르스테드가 강의 중에 나침반이 움직이는 것을 보고 처음 알아냈고, 이 발견이 모터와 발전기로 이어집니다.', story: '1820년 어느 강의실. 외르스테드가 전선에 전류를 흘리자 옆에 있던 나침반 바늘이 슬쩍 돌았습니다. 그날 전기와 자기가 하나로 이어졌습니다.', dialogue: '학생: 왜 나침반이 돌아요?\n선생님: 전류가 자기장을 만들었거든요.\n학생: 전류를 끄면요?\n선생님: 바늘이 제자리로 돌아갑니다.', mixed: '전류가 흐르면 자기장이 생깁니다.\n· 방향: 오른손 법칙\n· 세기: 전류에 비례'},
+  // 층 들여쓰기는 겹치지 않는 빈칸( )으로 — .pv.txt 는 white-space:pre-line 이라 보통 빈칸은 사라진다(교차 검토 R02 클로드 5)
+  'P1.2.outline_marks': {ox_dash: 'o 전류 주위의 자기장\n  - 전류가 흐르면 전선 둘레에 자기장 발생\no 자기장의 방향\n  - 오른손 법칙으로 판단', report4: '가. 실험 결과\n ○ 전류 주위의 자기장\n   - 전류가 흐르면 전선 둘레에 자기장 발생\n     ⦁ 전류는 같은 값으로 유지', gov: '□ 실험 개요\n ○ 전류 주위의 자기장 관찰\n   - 나침반 바늘의 방향 기록\n     · 전류는 같은 값으로 유지', numbered: '1. 실험 결과\n 가. 전류 주위의 자기장\n   1) 전류가 흐르면 전선 둘레에 자기장 발생\n     가) 전류는 같은 값으로 유지', template: '(받은 양식의 기호 그대로)\nⅠ. 연구 결과\n ① 전류 주위의 자기장\n   - 전류가 흐르면 전선 둘레에 자기장 발생', none: '개조식을 쓰지 않음'},
+  'P1.2.form': {outline: '○ 전류 주위의 자기장\n  - 전선에 전류가 흐르면 둘레에 자기장 발생\n  - 방향은 오른손 법칙으로 판단\n  - 세기는 전류에 비례함',sentence: '전류가 흐르면 자기장이 생깁니다. 방향은 오른손 법칙으로 찾습니다.', narrative: '전선에 전류를 흘리면 그 주위에 자기장이 생깁니다. 1820년 외르스테드가 강의 중에 나침반이 움직이는 것을 보고 처음 알아냈고, 이 발견이 모터와 발전기로 이어집니다.', story: '1820년 어느 강의실. 외르스테드가 전선에 전류를 흘리자 옆에 있던 나침반 바늘이 슬쩍 돌았습니다. 그날 전기와 자기가 하나로 이어졌습니다.', dialogue: '학생: 왜 나침반이 돌아요?\n선생님: 전류가 자기장을 만들었거든요.\n학생: 전류를 끄면요?\n선생님: 바늘이 제자리로 돌아갑니다.', mixed: '[보고서 — 개조식]\n- 전류가 흐르면 전선 둘레에 자기장 발생\n[안내문 — 문장형]\n전류가 흐르면 전선 둘레에 자기장이 생깁니다.'},
   'P1.3.depth': {phenomenon: '전류가 흐르면 옆의 나침반이 돌아갑니다. 전류 주위에 자기장이 생기기 때문입니다.', principle: '움직이는 전하가 자기장을 만듭니다. 전선을 오른손으로 감싸 쥐면 엄지가 전류, 나머지 손가락이 자기장 방향입니다.', quantitative: 'B = μ₀I / (2πr). 전류가 2배면 자기장도 2배, 거리가 2배면 자기장은 절반입니다.'},
   'P1.3.terms': {easy_first: '전기가 퍼져 나가는 정도(발산, divergence)', formal_first: '발산(divergence): 전기가 퍼져 나가는 정도', none: '전기가 퍼져 나가는 정도'},
   'P1.3.analogy': {active: '수도관 속 물처럼, 전선 속 전류도 흐릅니다. 물이 세게 흐르면 관이 떨리듯, 전류가 세면 자기장도 셉니다.', some: '전류는 전선 속 전하의 흐름입니다. (필요한 곳에서만 비유: 수도관의 물처럼)', minimal: '전류는 전선 속 전하의 흐름입니다.'},
   'P1.3.no_level_text': {forbid: '자료 안에 「초등학생 수준으로」, 「일반인 대상」 같은 문구를 쓰지 않음', allow: '「이 자료는 일반인도 이해할 수 있게 만들었습니다」 같은 문구를 넣어도 됨'},
   'P1.4.ai_phrasing': {past_ending: '피함: 「자기장이 생겼다.」\n씀: 「자기장이 생깁니다.」', connectives: '피함: 「그래서 … 때문에 …」\n씀: 접속사 없이 두 문장', fancy_question: '피함: 장 이름 「왜 만들었나?」\n씀: 「개발 배경」', cliche: '피함: 「혁신적인」, 「놀라운」, 「완벽한」', none: '금지 목록 없음'},
-  'P1.5.source_position': {end: '… (마지막 장면) 출처: ○○ 교재 3장, △△ 논문(2024)', each: '장면마다 아래쪽에 「출처: ○○ 교재 3장」', footnote: '본문¹ … ¹ ○○ 교재 3장', none: '출처 표시 없음'},
+  'P1.5.source_position': {end: '… (마지막 장면) 출처: ○○ 교재 3장, △△ 논문(2024)', each: '장면마다 아래쪽에 「출처: ○○ 교재 3장」', footnote: '본문¹ … ¹ ○○ 교재 3장', footnote_end: '본문¹ … ¹ ○○ 교재 3장\n(끝) 참고문헌: ○○ 교재, △△ 논문(2024)', none: '출처 표시 없음'},
   'P1.5.design_tag': {always: '출력 전압 18.6 V (설계 목표)', needed: '출력 전압 18.6 V (설계 목표) — 실측값과 섞일 때만 붙임', none: '출력 전압 18.6 V'},
   'P1.6.units': {si: '18.6 V · 2.5 kg · 30 cm', original: '18.6 V · 5.5 lb · 12 in', both: '2.5 kg (5.5 lb) · 30 cm (12 in)'},
   'P1.6.english': {once: '자기장(magnetic field)이 생깁니다. … 자기장은 …', always: '자기장(magnetic field)이 생깁니다. … 자기장(magnetic field)은 …', never: '자기장이 생깁니다. … 자기장은 …'},
@@ -900,7 +1039,7 @@ const chrome = dark => `<rect x="10" y="10" width="140" height="70" rx="4" fill=
 const slide = (dark, inner) => svgOpen(dark) + inner + '</svg>';
 const MOCK = {
   'P2.4.theme': {dark: () => slide(true, photo(12, 10, 136, 54) + caption(true)), light: () => slide(false, photo(12, 10, 136, 54) + caption(false)), by_venue: d => slide(false, `<rect x="80" y="0" width="80" height="90" rx="4" fill="#111827"/>` + photo(10, 10, 60, 50) + photo(90, 10, 60, 50) + bar(14, 72, 50, 5, '#1f2937') + bar(94, 72, 50, 5, '#e5e7eb'))},
-  'P2.5.on_screen_text': {none: d => slide(d, photo(8, 8, 144, 74)), caption: d => slide(d, photo(12, 8, 136, 58) + caption(d)), keywords: d => slide(d, photo(12, 8, 136, 44) + bar(14, 60, 36, 10, C.acc) + bar(56, 60, 44, 10, C.acc) + bar(106, 60, 40, 10, C.acc)), paragraph: d => slide(d, photo(10, 12, 56, 50) + lines(74, 14, 76, 7, d))},
+  'P2.5.on_screen_text': {none: d => slide(d, photo(8, 8, 144, 74)), caption: d => slide(d, photo(12, 8, 136, 58) + caption(d)), keywords: d => slide(d, photo(12, 8, 136, 44) + bar(14, 60, 36, 10, C.acc) + bar(56, 60, 44, 10, C.acc) + bar(106, 60, 40, 10, C.acc)), keywords_caption: d => slide(d, photo(12, 8, 136, 40) + bar(14, 52, 36, 9, C.acc) + bar(56, 52, 44, 9, C.acc) + bar(106, 52, 40, 9, C.acc) + caption(d)), paragraph: d => slide(d, photo(10, 12, 56, 50) + lines(74, 14, 76, 7, d))},
   'P2.4.layout': {fixed: d => slide(d, bar(8, 8, 144, 22, C.acc) + txt(14, 23, '위 1/3 고정', '#fff', 8) + [0, 1, 2].map(i => `<rect x="${8 + i * 49}" y="36" width="46" height="46" rx="3" fill="${muc(d)}" opacity=".7"/>` + txt(14 + i * 49, 62, `장면 ${i + 1}`, fgc(d), 7)).join('')), free: d => slide(d, photo(8, 8, 70, 40) + bar(86, 14, 60, 5, fgc(d)) + bar(86, 24, 44, 5, fgc(d)) + lines(10, 58, 90, 3, d) + `<circle cx="128" cy="66" r="12" fill="${C.acc}"/>`), template: d => slide(d, `<rect x="8" y="8" width="144" height="74" rx="4" fill="none" stroke="${C.acc}" stroke-width="1.5" stroke-dasharray="4 3"/>` + bar(16, 16, 60, 7, fgc(d)) + photo(16, 30, 56, 42) + lines(80, 32, 64, 5, d) + txt(96, 78, '템플릿 틀', fgc(d), 7))},
   'P2.4.density': {one: d => slide(d, bar(30, 30, 100, 30, C.acc) + txt(56, 49, '핵심 하나', '#fff', 10)), normal: d => slide(d, [0, 1, 2].map(i => bar(14, 14 + i * 24, 132, 16, i ? muc(d) : C.acc)).join('')), medium: d => slide(d, Array.from({length: 5}, (_, i) => bar(10 + (i % 2) * 74, 10 + Math.floor(i / 2) * 24, 66, 16, i % 3 ? muc(d) : C.acc)).join('')), dense: d => slide(d, Array.from({length: 8}, (_, i) => bar(10 + (i % 2) * 74, 8 + Math.floor(i / 2) * 20, 66, 14, i % 3 ? muc(d) : C.acc)).join(''))},
   'P2.3.icons': {forbid: d => slide(d, photo(8, 8, 144, 60) + txt(10, 82, '실사·원자료만', fgc(d), 7)), minimal: d => slide(d, photo(8, 8, 104, 60) + icon(136, 38, d)), allow: d => slide(d, icon(40, 42, d) + icon(80, 42, d) + icon(120, 42, d) + lines(26, 62, 108, 2, d))},
@@ -921,10 +1060,19 @@ const MOCK = {
   'P4.2.template_reuse': {one_template: d => slide(d, frames(3, d, true)), each: d => slide(d, frames(3, d, false))},
 };
 function themeDark() { const s = state.aspects['P2.4.theme']; if (s && s.value) return s.value === 'dark'; const m = matchAspect('P2.4.theme'); if (m) return m.winner.value === 'dark'; return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+// 개조식 글 샘플은 줄마다 「기호 | 글」 두 칸으로 — 기호 다음 한 칸, 둘째 줄은 글 첫머리에 맞춤(내어쓰기), 앞 빈칸( ) 수 = 층(최상위 7절, 교차 검토 R02 코덱스 9)
+const OUTLINE_MARK = /^( *)([-o○□·⦁①-⑳]|[0-9]+[.)]|[가-힣][.)]|[ⅠⅡⅢⅣⅤ]\.)\s(.*)$/;
+const OUTLINE_SAMPLE = /(^|\n) *([-o○□·⦁①-⑳]|[0-9]+[.)]|[가-힣][.)]|[ⅠⅡⅢⅣⅤ]\.)\s/;
+function outlineRow(line) {
+  const m = OUTLINE_MARK.exec(line);
+  if (!m) return `<div class="olp">${esc(line)}</div>`;
+  return `<div class="oll" style="padding-left:${(m[1].length * 0.45).toFixed(2)}em"><span class="olm">${esc(m[2])}</span><span>${esc(m[3])}</span></div>`;
+}
 function preview(aid, oid) {
   const a = aspectById[aid]; const o = a && (a.options || []).find(x => x.id === oid);
   if (MOCK[aid] && MOCK[aid][oid]) return `<div class="pv">${MOCK[aid][oid](themeDark())}</div>`;
   const s = SAMPLE[aid] && SAMPLE[aid][oid];
+  if (s && OUTLINE_SAMPLE.test(s)) return `<div class="pv txt ol">${s.split('\n').map(outlineRow).join('')}</div>`;
   if (s) return `<div class="pv txt">${esc(s)}</div>`;
   return `<div class="pv lbl">${esc(o ? o.label : oid)}</div>`;
 }
@@ -947,6 +1095,7 @@ function buildTree() {
   if (mode === 'interview') {
     T.push({id: 'part1', label: '1부 큰 구분', kind: 'group', children: dimScreens.filter(s => whenOk(s)).map(s => ({id: 'scr:' + s.id, label: s.title, kind: 'screen', screen: s,
       children: s.dimensions.filter(did => dimShown(dimById[did])).map(did => ({id: 'dim:' + did, label: dimById[did].name, kind: 'dim', did}))}))});
+    T.push({id: 'partT', label: '기존 템플릿 활용', kind: 'group', children: [{id: 'tpl:TS', label: '템플릿 저장소', kind: 'tpl', sid: 'TS'}, {id: 'tpl:TU', label: '사용할 템플릿', kind: 'tpl', sid: 'TU'}]});
     T.push({id: 'part2', label: '2부 취향', kind: 'group', children: cats.filter(c => whenOk(c)).map(c => ({id: 'cat:' + c.id, label: c.id + ' ' + c.name, kind: 'cat', cat: c,
       children: Object.entries(c.subs || {}).map(([sid, sname]) => ({id: 'sub:' + sid, label: sid + ' ' + sname, kind: 'sub',
         children: aspects.filter(a => a.sub === sid && aspShown(a)).map(a => ({id: 'asp:' + a.id, label: a.text, kind: 'aspect', aid: a.id}))})).filter(n => n.children.length)}))});
@@ -967,7 +1116,7 @@ function buildTree() {
   ]});
   return T;
 }
-const isLeaf = n => n.kind === 'dim' || n.kind === 'aspect' || n.kind === 'pq' || n.kind === 'item';
+const isLeaf = n => n.kind === 'dim' || n.kind === 'aspect' || n.kind === 'pq' || n.kind === 'item' || n.kind === 'tpl';
 const hasKids = n => !!(n.children && n.children.length) || (n.kind === 'rgroup' && !n.children);
 function walk(nodes, fn, parents) { for (const n of nodes) { fn(n, parents || []); if (n.children) walk(n.children, fn, [...(parents || []), n]); } }
 function leafText(n) { // 검색용 글
@@ -988,6 +1137,7 @@ function leafStatus(n) { // 줄 끝의 현재 답 표시
   if (n.kind === 'aspect') { const s = state.aspects[n.aid]; const m = matchAspect(n.aid); if (s && s.choice) return {t: (s.choice === 'skip' ? '제외' : s.choice === 'ref' && s.value == null ? '레퍼런스대로' : '✓ ' + short(optionLabel(aspectById[n.aid], s.value), 18)), on: s.choice !== 'skip'}; return {t: m ? (m.conflict ? '충돌' : m.inferred ? '추론' : '기본값 있음') : '처음', on: false}; }
   if (n.kind === 'pq') { const v = state.project[n.qid]; return {t: v && (Array.isArray(v) ? v.length : String(v).trim()) ? '✓' : '', on: true}; }
   if (n.kind === 'item') { const s = state.items[n.item.id]; return {t: s && s.choice ? '✓' : '', on: true}; }
+  if (n.kind === 'tpl') { const k = n.sid === 'TS' ? state.tpl.added.length : state.tpl.use.length; return {t: k ? (n.sid === 'TS' ? '새로 ' : '✓ ') + k : '', on: !!k}; }
   return {t: '', on: false};
 }
 function leafCond(n, cond) {
@@ -1022,6 +1172,7 @@ function goToLeaf(n) { // 트리 → 본문 화면으로 이동하고 그 카드
   else if (n.kind === 'aspect') { i = screenOfAspect(n.aid); sel = `[data-drop="aspect:${n.aid}"]`; }
   else if (n.kind === 'pq') { i = screens.findIndex(s => s.kind === 'project'); sel = `[data-drop="pq:${n.qid}"]`; }
   else if (n.kind === 'item') { i = 1; sel = `[data-drop="item:${n.item.id}"]`; }
+  else if (n.kind === 'tpl') { i = screens.findIndex(s => s.id === n.sid); sel = n.sid === 'TS' ? '#tplstore' : '#tpluse'; }
   if (i < 0) return;
   ui.view = 'flow'; idx = i; renderAll();
   const el = sel && $('#screen ' + sel);
@@ -1034,6 +1185,7 @@ function aspectDetail(aid) {
   if (m) h += `<div class="cur">${m.conflict ? badge('충돌: 골라 주세요', 'bad') : ''}${m.inferred ? badge('추론 — 확인 필요', 'warn') : ''}${badge('세기 ' + m.winner.strength)}${badge(scopeText(m.winner.scope))}<div>${esc(optionLabel(a, m.winner.value))}</div><small>${esc(m.winner.statement)}</small></div>`;
   else h += `<p class="small">${badge('처음 정하는 항목', 'warn')} 학습된 값이 없습니다. 아래 예시에서 고르면 그 값이 됩니다.</p>`;
   h += `<p class="small">이번 답: ${st.choice ? esc(CHOICE_NAME[st.choice] || st.choice) + (st.value != null && st.choice !== 'skip' ? ' → <b>' + esc(optionLabel(a, st.value)) + '</b>' : '') : '아직 없음'}${st.always ? ' · ' + badge('항상') : ''}${st.choice === 'ref' && st.reason ? '<br>레퍼런스 분석: ' + esc(st.reason) : ''}</p>`;
+  h += lockHead('asp:' + aid);
   d.innerHTML = h;
   if ((a.type === 'single' || a.type === 'multi') && (a.options || []).length) {
     const row = document.createElement('div'); row.className = 'tiles';
@@ -1042,7 +1194,7 @@ function aspectDetail(aid) {
     const g = guideBox(aid); if (g) d.appendChild(g);
   } else {
     const t = document.createElement('textarea'); t.placeholder = '이렇게 한다 — 한 문장'; t.value = typeof st.value === 'string' ? st.value : (m && typeof m.winner.value === 'string' ? m.winner.value : '');
-    t.oninput = () => { state.aspects[aid] = Object.assign({}, state.aspects[aid], {choice: m ? (t.value === m.winner.value ? 'keep' : 'change') : 'new', value: t.value, winner: m ? m.winner.id : null}); save(); };
+    syncField(t, 'asp:' + aid); t.oninput = () => { state.aspects[aid] = dropRef(Object.assign({}, state.aspects[aid], {choice: textChoice(m, t.value), value: t.value, winner: m ? m.winner.id : null})); save(); syncField(t); };
     d.appendChild(t);
   }
   const acts = document.createElement('div'); acts.className = 'acts';
@@ -1050,12 +1202,12 @@ function aspectDetail(aid) {
   mk('크게 보기', () => openGallery([aid]), 'gallery');
   mk('비교에 추가', () => openGallery([...ui.gallery.filter(x => x !== aid), aid]), 'compare');
   mk('화면으로', () => goToLeaf({kind: 'aspect', aid}), 'goto');
-  const noRef = o => { const x = Object.assign({}, st, o); if (x.from === 'reference') { delete x.from; delete x.reason; } return x; };
-  if (m && !m.conflict && !m.inferred) mk('이번에도 그대로', () => { state.aspects[aid] = noRef({choice: 'keep', value: m.winner.value, winner: m.winner.id}); save(); renderAll(); }, 'keep');
-  if (hasRefs()) mk('레퍼런스대로', () => { const pf = prefillOf(aid); state.aspects[aid] = Object.assign({}, st, {choice: 'ref', value: pf ? clone(pf.value) : null, reason: pf ? pf.reason || '' : '', from: 'reference'}); save(); renderAll(); }, 'ref');
+  const noRef = o => { const x = Object.assign({}, state.aspects[aid], o); if (x.from === 'reference') { delete x.from; delete x.reason; } return x; }; // 누른 때의 지금 답(방금 쓴 의견 포함)에 합침(R16 코덱스 1)
+  if (m && !m.conflict && !m.inferred && keepable(a, m)) mk('이번에도 그대로', () => { state.aspects[aid] = noRef({choice: 'keep', value: liveLearned(a, m.winner.value), winner: m.winner.id}); save(); renderAll(); }, 'keep');
+  if (hasRefs()) mk('레퍼런스대로', () => { const pf = prefillOf(aid); state.aspects[aid] = Object.assign({}, state.aspects[aid], {choice: 'ref', value: pf ? clone(pf.value) : null, reason: pf ? pf.reason || '' : '', from: 'reference'}); save(); renderAll(); }, 'ref');
   mk('제외', () => { state.aspects[aid] = noRef({choice: 'skip', value: null}); save(); renderAll(); }, 'skip');
   const al = document.createElement('label'); al.className = 'small'; al.style.display = 'inline-flex'; al.style.alignItems = 'center'; al.style.gap = '4px';
-  al.innerHTML = `<input type="checkbox" ${st.always ? 'checked' : ''}> 앞으로도 항상`; $('input', al).onchange = ev => { state.aspects[aid] = Object.assign({}, state.aspects[aid], {always: ev.target.checked}); save(); renderSide(); }; acts.appendChild(al);
+  al.innerHTML = `<input type="checkbox" ${st.always ? 'checked' : ''}> 앞으로도 항상`; $('input', al).dataset.always = aid; $('input', al).onchange = ev => { state.aspects[aid] = Object.assign({}, state.aspects[aid], {always: ev.target.checked}); save(); syncAlways(aid, ev.target); renderSide(); }; acts.appendChild(al);
   d.appendChild(acts);
   const note = document.createElement('textarea'); note.placeholder = '기타 의견 (선택)'; note.className = 'opinion'; note.dataset.opinion = 'aspect:' + aid; note.value = st.note || ''; note.style.minHeight = '44px'; note.oninput = () => { state.aspects[aid] = Object.assign({}, state.aspects[aid], {note: note.value}); save(); syncOpinion('aspect:' + aid, note); }; d.appendChild(note);
   const pa = pastAnswers.filter(p => p.aspects && p.aspects[aid] && p.aspects[aid].choice);
@@ -1075,9 +1227,27 @@ function aspectDetail(aid) {
   }
   return d;
 }
+// 학습값을 지금 보이는 선택지로만 — 계획 문서 live_value 와 같은 규칙(숨은 · 퇴역 선택지의 방법을 되살리지 않음, R09 코덱스 6)
+function liveLearned(a, v) {
+  const opts = (a && a.options) || [];
+  if (!opts.length || v == null || v === '' || (Array.isArray(v) && !v.length)) return v;
+  const ok = new Set(visOpts(opts).map(o => o.id));
+  const k = (Array.isArray(v) ? v : [v]).filter(x => ok.has(x));
+  if (!k.length) return null;
+  // 지금 질문 꼴에 맞춰 — 한 개 고르기로 바뀐 질문의 옛 목록 학습값은 하나만 남을 때만(제출 cleanAnswers 와 같은 규칙, R11 코덱스 3)
+  if (a.type === 'single') return k.length === 1 ? k[0] : null;
+  if (a.type === 'multi') return k;
+  return Array.isArray(v) ? k : k[0];
+}
+// 충돌 후보도 지금 질문 꼴 · 보이는 선택지로 — 쓸 후보가 없으면 빈 목록(부르는 쪽이 보통 선택지를 낸다, R14 코덱스 4)
+function conflictOpts(a, m) { const cs = []; for (const e of (m && m.conflictSet) || []) { const lv = liveLearned(a, e.value); if (lv == null || lv === '' || (Array.isArray(lv) && !lv.length)) continue; const id = norm(lv); if (!cs.some(x => x.id === id)) cs.push({id, label: optionLabel(a, lv) + ' — ' + e.statement, raw: lv}); } return cs; }
+// 「그대로」는 지금 보이는 선택지로 남는 학습값이 있을 때만 — 숨은 · 더 쓰지 않는 선택지만 학습값이면 답을 새로 고른다
+function keepable(a, m) { const v = liveLearned(a, m && m.winner.value); return !(v == null || v === '' || (Array.isArray(v) && !v.length)); } // 남는 값이 없으면 「그대로」로 답을 끝내지 않는다
 function guideBox(aid) { // 고른(또는 학습된) 선택지의 현재 방법 — 같은 선택이라도 version이 오르면 새 방법
   const a = aspectById[aid], st = state.aspects[aid] || {}, m = matchAspect(aid);
-  let val = st.choice && st.choice !== 'skip' && st.value != null ? st.value : (m ? m.winner.value : null);
+  // 계획 문서 answer_value 와 같은 규칙 — 제외 · 비운 바꿈/새로/레퍼런스대로에는 지난 방법을 붙이지 않음(R08 코덱스 7)
+  if (st.choice === 'skip') return null;
+  let val = ['change', 'new', 'ref'].includes(st.choice) ? st.value : liveLearned(a, st.choice === 'keep' && st.value != null ? st.value : m ? m.winner.value : null);
   if (val == null) return null;
   const vals = Array.isArray(val) ? val : [val];
   const found = vals.map(v => choiceOf(aid, v)).filter(Boolean);
@@ -1092,15 +1262,15 @@ function guideBox(aid) { // 고른(또는 학습된) 선택지의 현재 방법 
 }
 function dimDetail(did) {
   const dm = dimById[did]; const d = document.createElement('div'); d.className = 'td'; d.dataset.detail = did;
-  if (dm.desc) d.innerHTML = `<p class="small">${esc(dm.desc)}</p>`;
-  if (dm.type === 'text') { const t = document.createElement('input'); t.type = 'text'; t.value = state.dimensions[did] || ''; t.placeholder = '직접 입력'; t.oninput = () => { state.dimensions[did] = t.value; save(); }; d.appendChild(t); }
+  d.innerHTML = (dm.desc ? `<p class="small">${esc(dm.desc)}</p>` : '') + lockHead('dim:' + did);
+  if (dm.type === 'text') { const t = document.createElement('textarea'); t.rows = 2; t.value = state.dimensions[did] || ''; t.placeholder = '직접 입력'; syncField(t, 'dim:' + did); t.oninput = () => { state.dimensions[did] = t.value; save(); syncField(t); }; d.appendChild(t); }
   else {
     const box = document.createElement('div'); d.appendChild(box);
     const paint = () => { box.innerHTML = ''; box.appendChild(optButtons(visOpts(dm.values), state.dimensions[did], dm.type === 'multi', id => { pickDim(did, id); paint(); renderMain(); renderSide(); }, dm.primary ? state.dimensions[did + '_primary'] : null)); };
     paint();
-    if ((dm.values || []).some(o => o.free)) { const t = document.createElement('input'); t.type = 'text'; t.placeholder = '기타 내용'; t.value = state.dimensions[did + '_other'] || ''; t.style.marginTop = '6px'; t.oninput = () => { state.dimensions[did + '_other'] = t.value; save(); }; d.appendChild(t); }
+    if ((dm.values || []).some(o => o.free)) { const t = document.createElement('textarea'); t.rows = 2; t.placeholder = '기타 내용'; /* 줄바꿈을 지키게 여러 줄 칸(R19 코덱스 2) */ t.value = state.dimensions[did + '_other'] || ''; t.style.marginTop = '6px'; syncField(t, 'dim:' + did + '_other'); t.oninput = () => { state.dimensions[did + '_other'] = t.value; save(); syncField(t); }; d.appendChild(t); }
   }
-  if (dm.type !== 'text') { const op = opinionBox('dim:' + did); op.style.marginTop = '6px'; d.appendChild(op); }
+  { const op = opinionBox('dim:' + did); op.style.marginTop = '6px'; d.appendChild(op); } // 글 질문에도(사용자 2026-11-21 — 묻는 질문에는 언제나)
   const acts = document.createElement('div'); acts.className = 'acts';
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.textContent = '화면으로'; b.dataset.act = 'goto'; b.onclick = () => goToLeaf({kind: 'dim', did}); acts.appendChild(b);
   d.appendChild(acts);
@@ -1108,9 +1278,10 @@ function dimDetail(did) {
 }
 function simpleDetail(n) {
   const d = document.createElement('div'); d.className = 'td';
+  if (n.kind === 'tpl') { d.innerHTML = `<p class="small">${n.sid === 'TS' ? '저장소 ' + ((TPL.items || []).length) + '개 · 이번에 새로 넣음 ' + state.tpl.added.length : '이번에 쓸 것 ' + state.tpl.use.length + '개 · 추천 양식 ' + state.tpl.count + '개'}</p>`; return d; }
   const v = n.kind === 'pq' ? state.project[n.qid] : (state.items[n.item.id] || {}).choice;
   d.innerHTML = `<p class="small">${v ? '답: ' + esc(Array.isArray(v) ? v.join(', ') : String(v)) : '아직 답이 없습니다.'}</p>`;
-  if (n.kind === 'pq') { const q = projectQs.find(x => x.id === n.qid); if (q && q.type !== 'text') d.appendChild(opinionBox('pq:' + n.qid)); }
+  if (n.kind === 'pq') d.appendChild(opinionBox('pq:' + n.qid)); // 글 질문에도
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.textContent = '화면으로'; b.dataset.act = 'goto'; b.onclick = () => goToLeaf(n); d.appendChild(b);
   return d;
 }
@@ -1287,8 +1458,9 @@ function render() {
   $('#prev').disabled = idx === 0;
   $('#next').textContent = idx === screens.length - 1 ? '처음으로' : '다음';
   if (!scrShown(sc)) { root.innerHTML = `<div class="card"><p class="q">이 목차는 지금 고른 내용에는 해당하지 않습니다.</p><p class="hint">${esc(condText((sc.src || sc.cat || {}).when))}을(를) 고르면 나옵니다.</p></div>`; renderRibbon(); if ($('#tree')) renderTreeOnly(); placeScroll('flow:' + idx, y0); return; }
-  ({intro: renderIntro, reffirst: renderRefFirst, dims: renderDims, taste: renderTaste, project: renderProject, structure: renderItems, review: renderItems, approve: renderItems, summary: renderSummary}[sc.kind])(root, sc);
+  ({intro: renderIntro, reffirst: renderRefFirst, tplstore: renderTplStore, tpluse: renderTplUse, dims: renderDims, taste: renderTaste, project: renderProject, structure: renderItems, review: renderItems, approve: renderItems, summary: renderSummary}[sc.kind])(root, sc);
   if (RECO) root.insertBefore(recoPanel(), root.firstChild);
+  if (sc.kind !== 'intro' && sc.kind !== 'summary') ensureOpinions(root);
   try { sessionStorage.setItem(KEY + ':idx', String(idx)); } catch (e) {}
   renderRibbon();
   if ($('#tree')) { renderTreeOnly(); followTree(); }
@@ -1301,6 +1473,24 @@ function opinionBox(key) { // 기타 의견 칸 — 본문 카드와 사이드 �
   t.oninput = () => { if (t.value.trim()) state.opinions[key] = t.value; else delete state.opinions[key]; save(); syncOpinion(key, t); };
   return t;
 }
+// 묻는 질문에는 언제나 기타 의견 칸 — 카드를 만든 쪽이 빠뜨려도 여기서 붙인다
+// 질문 카드 = 제목 줄(.q)이 있는 카드. 열쇠: 카드의 data-drop(dim: · pq: · aspect: · tpl0 · ref0 …) → id → 제목 글
+function opinionKeyOf(card) {
+  const k = card.dataset.drop || card.id || ('card:' + short((($('.q', card) || {}).textContent || '').trim(), 40));
+  return /^(dim|pq|aspect):/.test(k) ? k : (k.startsWith('card:') ? k : 'card:' + k);
+}
+function ensureOpinions(root) {
+  for (const card of root.querySelectorAll('.card')) {
+    if (!$('.q', card) || card.querySelector('textarea.opinion') || card.querySelector('#submit')) continue;
+    const op = opinionBox(opinionKeyOf(card)); op.style.marginTop = '6px';
+    const strip = [...card.children].find(x => x.classList.contains('drop')); if (strip) card.insertBefore(op, strip); else card.appendChild(op);
+  }
+}
+function answerChoice(m, v) { return m ? (!m.conflict && !m.inferred && norm(m.winner.value) === norm(v) ? 'keep' : 'change') : 'new'; } // 답의 선택 판정 하나 — 학습값과 같으면 「그대로」, 다르면 「이번엔 다르게」, 학습값 없으면 「처음 정함」. 갈린 · 추론 학습값은 「그대로」로 보지 않는다(본문 · 트리 · 크게 보기 · 예시 · 지난 답 모두, R21 코덱스 1 · 클로드 1)
+const textChoice = answerChoice;
+const dropRef = x => { if (x && x.from === 'reference') { delete x.from; delete x.reason; } return x; }; // 직접 고친 답에는 레퍼런스 출처 · 근거를 남기지 않음(R22 코덱스 5)
+function syncAlways(aid, self) { for (const o of $$('input[data-always]')) if (o !== self && o.dataset.always === aid) o.checked = self.checked; } // 본문 · 트리의 「앞으로도 항상」을 서로 맞춤(R21 코덱스 6)
+function syncField(self, key) { if (key) { self.dataset.sync = key; return self; } /* 처음 등록할 때는 다른 칸을 덮지 않는다(R19 코덱스 2) */ key = self.dataset.sync; if (!key) return self; for (const o of $$('[data-sync]')) if (o !== self && o.dataset.sync === key && o.value !== self.value) o.value = self.value; return self; } // 트리와 본문에 같은 글 칸이 함께 열려 있으면 서로 맞춤 — 옛 글에 이어 써서 다른 쪽 고친 것을 잃지 않게(R18 코덱스 1)
 function syncOpinion(key, self) { for (const o of $$('textarea.opinion')) if (o !== self && o.dataset.opinion === key) o.value = self.value; } // 카드와 트리에 같은 칸이 함께 열려 있을 때
 function dropStrip(target) {
   const d = document.createElement('div'); d.className = 'drop'; d.dataset.for = target;
@@ -1422,6 +1612,385 @@ function freeInput(value, onChange, placeholder) { // 기타(직접 입력): 여
   const t = document.createElement('textarea'); t.className = 'free'; t.rows = 1; t.value = value || ''; t.placeholder = placeholder || '직접 입력';
   const fit = () => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 'px'; };
   t.oninput = () => { onChange(t.value); fit(); }; setTimeout(fit, 0); return t; }
+// ---------- 기존 템플릿 활용 (1.9.0, 사용자 요청 2026-11-21) ----------
+// 1부와 2부 사이의 최상위 목차. ① 템플릿 저장소 — 모든 프로젝트가 함께 쓰는 즐겨찾기 목록(취향 저장소 knowledge/template_store.json),
+// 「새로운 항목 추가」(사이트 · 프로그램 · 서비스 · 파일 — 확장자 상관없이) ② 사용할 템플릿 — 이번에 쓸 것(주소 · 파일 · 저장소에서 고름).
+// 제출 뒤 Claude 가 templates.py 로 받아 분석(웹 = ai-website-cloner-template, 프로그램 · 앱 = REA, 무엇이든 = craft-anything,
+// 문서 = kordoc · 이음오피스 먼저)하고 추천 양식 N개(기본 10)를 만든다 — 스킬 3.1-0b.
+const TPL = (store && store.template_store) || {items: [], page_roles: {}};
+const TPL_KINDS = [['site', '사이트'], ['program', '프로그램'], ['service', '서비스'], ['file', '파일'], ['mine', '내 양식']];
+const tplKindName = k => (TPL_KINDS.find(x => x[0] === k) || [k, k])[1];
+if (!state.tpl || typeof state.tpl !== 'object') state.tpl = {};
+if (!Array.isArray(state.tpl.added)) state.tpl.added = []; // 저장소에 새로 넣을 항목 {id, kind, name, url, note, files:[{key,name,size,type}], use}
+if (!Array.isArray(state.tpl.use)) state.tpl.use = []; // 이번에 쓸 것 {id, from:'store'|'added'|'here', ref, url, note, files, follow}
+if (!state.tpl.count) state.tpl.count = 10; // 추천 양식 수
+if (!Array.isArray(state.tpl.extra_roles)) state.tpl.extra_roles = [];
+const tplId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// 파일은 브라우저 저장소(IndexedDB)에 둔다 — localStorage 는 작아서 파일이 들어가지 않는다. 못 쓰면 이 화면을 연 동안만 기억(tplMem)
+const tplMem = {};
+function tplDb() { return new Promise((res, rej) => { try { const r = indexedDB.open('pe-tpl-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
+async function tplPut(key, blob) { tplMem[key] = blob; try { const db = await tplDb(); await new Promise((res, rej) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put(blob, key); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; } catch (e) { return false; } }
+async function tplGet(key) { if (tplMem[key]) return tplMem[key]; try { const db = await tplDb(); return await new Promise((res, rej) => { const t = db.transaction('f', 'readonly').objectStore('f').get(key); t.onsuccess = () => res(t.result || null); t.onerror = () => rej(t.error); }); } catch (e) { return null; } }
+const tplSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
+let tplBusy = 0; // 브라우저 저장소에 쓰는 중인 파일 수 — 끝나기 전에는 등록 · 제출을 막는다(교차 검토 R03 코덱스 12)
+const TPL_EMBED_MAX = 25 * 1048576, TPL_EMBED_TOTAL = 35 * 1048576; // 답 JSON 에 넣는 한도(파일 하나 · 모두) — 넘으면 「직접 두기」로(R03 코덱스 14 · 클로드 6)
+function tplFileInput(onFiles) { // 여러 파일 · 확장자 상관없이(accept 없음)
+  const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.className = 'tplfile';
+  f.onchange = async () => {
+    const files = [...f.files]; f.value = ''; tplBusy += files.length; const out = [];
+    try { for (const file of files) { const key = tplId('f'); const kept = await tplPut(key, file); out.push({key, name: file.name, size: file.size, type: file.type || '', kept}); tplBusy--; } }
+    finally { tplBusy = Math.max(0, tplBusy - (files.length - out.length)); }
+    onFiles(out);
+    const lost = out.filter(x => !x.kept); if (lost.length) toast(`브라우저 저장소를 못 써서 이 화면을 닫으면 사라지는 파일 ${lost.length}개 — 닫기 전에 제출하거나 내려받으세요`);
+  };
+  return f;
+}
+function tplMissingNote(fs, el) { // 다시 열었을 때 이 브라우저에 파일 내용이 남았는지 다시 본다(이름만 남은 것 — 교차 검토 R03 코덱스 13)
+  if (!fs || !fs.length) return;
+  Promise.all(fs.map(x => tplGet(x.key))).then(bs => { const miss = fs.filter((x, i) => !bs[i]); if (miss.length && el.isConnected) el.textContent += ` — ⚠ 이 브라우저에 없음: ${miss.map(x => x.name).join(', ')} (다시 올려 주세요)`; });
+}
+const tplBusyNow = () => { if (tplBusy > 0) { toast('파일을 저장하는 중입니다 — 잠시 뒤 다시 눌러 주세요'); return true; } return false; };
+const tplHref = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''; // 누르는 링크는 http(s)만 — javascript: · 이 PC 경로는 글로만(R03 클로드 10)
+function tplRoute(it) { // 받은 것의 분석 길 — 전문 도구 먼저, REA · craft-anything 은 언제나 겹쳐 대조(templates.py route 와 같음)
+  const names = (it.files || []).map(x => String(x.name || '').toLowerCase()).join(' ') + ' ' + String(it.url || it.where || '').toLowerCase();
+  const out = [];
+  const doc = /\.(pptx?|hwpx?|docx?|xlsx?|pdf|odt|odp|key)\b/.test(names), web = /https?:\/\//.test(names) || /\.html?\b/.test(names) || it.kind === 'site' || it.kind === 'service';
+  if (doc) out.push('문서 = kordoc · 이음오피스(쪽 그림 · 글 · 구조)');
+  if (web) out.push('웹 = ai-website-cloner-template');
+  out.push(web ? 'REA(웹 페이지 · 번들 · 네트워크)' : 'REA(파일 · 프로그램 구조)');
+  out.push('craft-anything(겉모습 · 동작, Deep 은 사용자 확인 뒤)');
+  return out;
+}
+// 고른 템플릿 주소 받기 — 페이지는 다른 탭의 주소를 읽을 수 없으므로(브라우저 보안), 끌어다 놓기 · 붙여 넣기로 받고,
+// 사이트 첫 화면(갤러리)만 고른 채 두면 Claude 가 ego-browser 로 그 안을 둘러보고 후보를 골라 드린다(사용자 질문 2026-11-21)
+function tplUrlDrop(box, set) {
+  box.addEventListener('dragover', ev => { ev.preventDefault(); box.classList.add('dropping'); });
+  box.addEventListener('dragleave', () => box.classList.remove('dropping'));
+  box.addEventListener('drop', ev => {
+    box.classList.remove('dropping');
+    const dt = ev.dataTransfer; if (!dt) return;
+    const u = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split(/\r?\n/).find(x => x && !x.startsWith('#'));
+    if (u && /^https?:\/\//i.test(u.trim())) { ev.preventDefault(); set(u.trim()); toast('주소를 받았습니다: ' + short(u.trim(), 60)); }
+  });
+}
+function tplPasteBtn(set) {
+  const b = btn('주소 붙여 넣기', async () => {
+    try { const t = (await navigator.clipboard.readText() || '').trim(); if (/^https?:\/\//i.test(t)) { set(t); toast('주소를 붙여 넣었습니다'); } else toast('복사한 글이 주소(https://…)가 아닙니다 — 그 사이트에서 고른 템플릿의 주소를 복사해 오세요'); }
+    catch (e) { toast('붙여 넣기가 막혀 있습니다 — 주소 칸에 직접 붙여 넣으세요(Ctrl+V)'); }
+  });
+  b.dataset.act = 'tplpaste'; return b;
+}
+const tplStoreItem = id => (TPL.items || []).find(x => x.id === id) || state.tpl.added.find(x => x.id === id) || null;
+function tplRowEl(it, from) { // 저장소의 한 줄
+  const row = document.createElement('div'); row.className = 'reflink tplrow'; row.dataset.tpl = it.id;
+  const href = tplHref(it.url);
+  row.innerHTML = `${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(it.name || href)} ↗</a>` : `<b>${esc(it.name || it.url || '(이름 없음)')}</b>`}<span class="badge dim">${esc(tplKindName(it.kind))}</span>`
+    + (it.url && !href ? `<span class="small">${esc(it.url)}</span>` : '') + ((it.files || []).length ? `<span class="small">파일 ${esc(it.files.map(x => x.name || x.path).join(', '))}</span>` : '')
+    + (it.note ? `<span class="small">${esc(short(it.note, 90))}</span>` : '');
+  const on = state.tpl.use.some(u => u.ref === it.id);
+  const b = chipBtn(on ? '✓ 이번에 씀 (다시 누르면 뺌)' : '이번에 쓰기', () => {
+    const i = state.tpl.use.findIndex(u => u.ref === it.id);
+    if (i >= 0) state.tpl.use.splice(i, 1); else state.tpl.use.push({id: tplId('u'), from, ref: it.id, url: it.url || '', note: '', files: [], follow: ['all']});
+    save(); render();
+  });
+  b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.dataset.act = 'tpluse'; row.appendChild(b);
+  if (from === 'added') { const x = btn('✕ 빼기', () => { state.tpl.added = state.tpl.added.filter(y => y.id !== it.id); state.tpl.use = state.tpl.use.filter(u => u.ref !== it.id); save(); render(); }); x.dataset.act = 'tpldel'; row.appendChild(x); }
+  return row;
+}
+function renderTplStore(root) {
+  const c1 = document.createElement('div'); c1.className = 'card'; c1.id = 'tplstore';
+  const items = TPL.items || [];
+  c1.innerHTML = `<p class="q">템플릿 저장소 <span class="badge">${items.length + state.tpl.added.length}</span></p><p class="hint">모든 프로젝트가 함께 쓰는 즐겨찾기 목록입니다. 사이트 · 프로그램 · 서비스 · 파일 · 내가 만든 양식을 모아 두고, 이번에 쓸 것은 「이번에 쓰기」로 고릅니다(다음 화면 「사용할 템플릿」으로 갑니다).</p>`;
+  const tags = [...new Set(items.map(x => (x.tags || [])[0] || tplKindName(x.kind)))];
+  for (const t of tags) {
+    c1.appendChild(grpTitle(t));
+    const list = document.createElement('div'); list.className = 'reflinks';
+    for (const it of items.filter(x => ((x.tags || [])[0] || tplKindName(x.kind)) === t)) list.appendChild(tplRowEl(it, 'store'));
+    c1.appendChild(list);
+  }
+  if (state.tpl.added.length) { c1.appendChild(grpTitle('이번에 새로 넣은 것 (제출하면 저장소에 들어갑니다)')); const l = document.createElement('div'); l.className = 'reflinks'; for (const it of state.tpl.added) l.appendChild(tplRowEl(it, 'added')); c1.appendChild(l); }
+  if (!items.length && !state.tpl.added.length) c1.insertAdjacentHTML('beforeend', '<p class="small">아직 비어 있습니다. 아래 「새로운 항목 추가」로 넣으세요.</p>');
+  root.appendChild(c1);
+  // 새로운 항목 추가 — 사이트 · 프로그램 · 서비스 · 파일(모든 확장자)
+  const c2 = document.createElement('div'); c2.className = 'card'; c2.id = 'tpladd';
+  c2.innerHTML = '<p class="q">새로운 항목 추가</p><p class="hint">저장소에 없던 사이트 · 프로그램 · 서비스를 넣습니다. 주소나 경로를 적거나 파일을 올리세요(확장자 상관없이 여러 개).</p>';
+  const draft = state.tpl.draft || (state.tpl.draft = {kind: 'site', name: '', url: '', note: '', files: [], use: true});
+  const kinds = document.createElement('div'); kinds.className = 'chips';
+  for (const [k, lab] of TPL_KINDS.filter(x => x[0] !== 'mine')) { const c = chipBtn(lab, () => { draft.kind = k; save(); for (const e of kinds.children) e.setAttribute('aria-pressed', e.dataset.k === draft.kind ? 'true' : 'false'); }); c.dataset.k = k; c.setAttribute('aria-pressed', k === draft.kind ? 'true' : 'false'); kinds.appendChild(c); }
+  const nm = document.createElement('input'); nm.type = 'text'; nm.placeholder = '이름 (예: 미리캔버스 사업 보고 템플릿)'; nm.value = draft.name; nm.oninput = () => { draft.name = nm.value; save(); };
+  const u = document.createElement('input'); u.type = 'text'; u.placeholder = '주소(https://…) 또는 이 PC 의 경로 (선택)'; u.value = draft.url; u.oninput = () => { draft.url = u.value; save(); };
+  const n = document.createElement('textarea'); n.rows = 2; n.placeholder = '무엇이 좋은가 · 언제 쓸까 (선택)'; n.value = draft.note; n.oninput = () => { draft.note = n.value; save(); };
+  const fl = document.createElement('p'); fl.className = 'small'; const paintF = () => { fl.textContent = draft.files.length ? '올린 파일: ' + draft.files.map(x => `${x.name} (${tplSize(x.size)})${x.kept ? '' : ' — 브라우저 저장소를 못 써서 이 화면을 닫으면 사라짐'}`).join(', ') : '올린 파일 없음'; tplMissingNote(draft.files, fl); };
+  const fi = tplFileInput(fs => { const draft = state.tpl.draft || (state.tpl.draft = {kind: 'site', name: '', url: '', note: '', files: [], use: true}); draft.files = draft.files || []; draft.files.push(...fs); if (!draft.name && fs[0]) { draft.name = fs[0].name; nm.value = draft.name; } if (draft.kind === 'site' && !draft.url) draft.kind = 'file'; save(); paintF(); for (const e of kinds.children) e.setAttribute('aria-pressed', e.dataset.k === draft.kind ? 'true' : 'false'); });
+  paintF();
+  const use = document.createElement('label'); use.className = 'small'; use.innerHTML = '<input type="checkbox"> 이번에도 쓰기'; $('input', use).checked = draft.use !== false; $('input', use).onchange = ev => { draft.use = ev.target.checked; save(); };
+  const row = document.createElement('div'); row.className = 'row';
+  const add = btn('+ 저장소에 넣기', () => {
+    if (tplBusyNow()) return;
+    if (!String(draft.name || draft.url).trim() && !draft.files.length) { toast('이름 · 주소 · 파일 중 하나는 있어야 합니다'); return; }
+    const it = {id: tplId('t'), kind: draft.kind, name: String(draft.name || draft.url || (draft.files[0] || {}).name || '').trim(), url: String(draft.url || '').trim(), note: String(draft.note || '').trim(), files: draft.files.slice()};
+    state.tpl.added.push(it);
+    if (draft.use !== false) state.tpl.use.push({id: tplId('u'), from: 'added', ref: it.id, url: it.url, note: '', files: [], follow: ['all']});
+    state.tpl.draft = null; save(); render(); toast(`「${it.name}」을(를) 저장소에 넣었습니다${draft.use !== false ? ' · 이번에도 씀' : ''}`);
+  });
+  add.id = 'tpladdbtn'; row.appendChild(add);
+  c2.appendChild(kinds); c2.appendChild(nm); c2.appendChild(u); c2.appendChild(n); c2.appendChild(fi); c2.appendChild(fl); c2.appendChild(use); c2.appendChild(row);
+  root.appendChild(c2);
+}
+function tplRolesFor() { // 만들 쪽 구성 — 자료 종류마다(template_store.json page_roles, 사용자가 고칠 수 있음)
+  const R = TPL.page_roles || {};
+  const mt = asArr(state.dimensions.material_type), ff = asArr(state.dimensions.file_format);
+  const key = mt.includes('slides') || ff.includes('pptx') ? 'slides' : (Object.keys(R).find(k => mt.includes(k)) || (R.document ? 'document' : Object.keys(R)[0]));
+  return {key, roles: (R[key] || []), inferred: ((TPL.page_roles_inferred || {})[key] || [])};
+}
+function renderTplUse(root) {
+  renderDocumentStyles(root);
+  const c1 = document.createElement('div'); c1.className = 'card'; c1.id = 'tpluse'; c1.dataset.drop = 'tpl0';
+  c1.innerHTML = `<p class="q">사용할 템플릿 <span class="badge">${state.tpl.use.length}</span></p><p class="hint">이번 자료에 쓸 사이트 · 프로그램 · 서비스입니다. 저장소에서 고른 것 외에 주소를 넣거나 파일을 올려도 됩니다(확장자 상관없이). 제출하면 Claude 가 하나씩 뜯어보고 분석해 이번 프로젝트에 맞는 추천 양식을 만듭니다.</p>`;
+  state.tpl.use.forEach((u, i) => {
+    const src = u.ref ? tplStoreItem(u.ref) : null;
+    const box = document.createElement('div'); box.className = 'refitem'; box.dataset.use = u.id;
+    const sHref = src ? tplHref(src.url) : '';
+    box.insertAdjacentHTML('beforeend', src ? `<p class="small"><b>${esc(src.name || src.url)}</b> <span class="badge dim">${esc(tplKindName(src.kind))} · 저장소</span>${sHref ? ` <a href="${esc(sHref)}" target="_blank" rel="noopener">사이트 열기 ↗</a>` : ''}</p>` : '');
+    const w = document.createElement('input'); w.type = 'text'; w.className = 'where'; w.value = u.url || ''; w.oninput = () => { u.url = w.value; save(); };
+    w.placeholder = src && (src.kind === 'site' || src.kind === 'service') ? '그 사이트에서 고른 템플릿의 주소 — 비워 두면 Claude 가 사이트를 둘러보고 후보를 골라 드립니다' : '주소(https://…) 또는 이 PC 의 경로';
+    const setUrl = v => { u.url = v; w.value = v; save(); };
+    box.appendChild(w);
+    if (!src || src.kind === 'site' || src.kind === 'service') { const pr = document.createElement('div'); pr.className = 'row small'; pr.appendChild(tplPasteBtn(setUrl)); pr.insertAdjacentHTML('beforeend', '<span>또는 고른 템플릿의 링크 · 주소창 주소를 이 칸으로 끌어다 놓기</span>'); box.appendChild(pr); tplUrlDrop(box, setUrl); }
+    const fl = document.createElement('p'); fl.className = 'small';
+    const paint = () => { const fs = u.files || []; fl.textContent = fs.length ? '올린 파일: ' + fs.map(x => `${x.name} (${tplSize(x.size)})`).join(', ') : ''; tplMissingNote(fs, fl); };
+    if (!src) { box.appendChild(tplFileInput(fs => { const cur = state.tpl.use.find(x => x.id === u.id); if (!cur) { toast('그 줄이 다른 창에서 지워져 올린 파일을 넣지 못했습니다 — 다시 올려 주세요'); return; } cur.files = [...(cur.files || []), ...fs]; save(); paint(); })); box.appendChild(fl); paint(); } // 올리기가 끝난 때의 지금 줄에(R24 클로드 1)
+    const n = document.createElement('textarea'); n.className = 'note'; n.rows = 2; n.placeholder = '무엇을 가져올까 · 무엇이 좋은가 (선택)'; n.value = u.note || ''; n.oninput = () => { u.note = n.value; save(); };
+    const chips = document.createElement('div'); chips.className = 'chips';
+    const pc = () => { for (const c of chips.children) c.setAttribute('aria-pressed', (u.follow || []).includes(c.dataset.f) ? 'true' : 'false'); };
+    for (const [fid, flab] of FOLLOW) { const c = chipBtn(flab, () => { let f = (u.follow || []).filter(x => x !== 'all'); if (fid === 'all') f = ['all']; else if (f.includes(fid)) f = f.filter(x => x !== fid); else f.push(fid); u.follow = f.length ? f : ['all']; save(); pc(); }); c.dataset.f = fid; chips.appendChild(c); }
+    pc();
+    box.appendChild(n); box.insertAdjacentHTML('beforeend', '<span class="small">가져올 것</span>'); box.appendChild(chips);
+    box.insertAdjacentHTML('beforeend', `<p class="small">분석 길: ${esc(tplRoute(Object.assign({}, src || {}, u, {files: [...((src && src.files) || []), ...(u.files || [])]})).join(' → '))}</p>`);
+    const row = document.createElement('div'); row.className = 'row'; const x = btn('✕ 빼기', () => { state.tpl.use.splice(i, 1); save(); render(); }); x.dataset.act = 'tplunuse'; row.appendChild(x); box.appendChild(row);
+    c1.appendChild(box);
+  });
+  const addRow = document.createElement('div'); addRow.className = 'row';
+  const add = btn('+ 주소 · 파일로 추가', () => { state.tpl.use.push({id: tplId('u'), from: 'here', ref: '', url: '', note: '', files: [], follow: ['all']}); save(); render(); });
+  add.id = 'tpluseadd'; addRow.appendChild(add); c1.appendChild(addRow);
+  root.appendChild(c1);
+  // 만들어 줄 것 — 추천 양식 수 · 쪽 구성
+  const c2 = document.createElement('div'); c2.className = 'card'; c2.id = 'tplplan';
+  const {key, roles, inferred} = tplRolesFor();
+  c2.innerHTML = `<p class="q">분석한 뒤 만들어 줄 추천 양식</p><p class="hint">받은 템플릿들의 장점만 살려 새로 만든 양식을 여러 개(서로 다른 조합) 드립니다. 양식마다 아래 쪽을 모두 담고, 쪽마다 색 조합 · 글꼴 · 머리 · 꼬리 · 쪽 번호 위치 · 기호 · 끝 쪽 같은 것을 바꿔 볼 수 있습니다 — 바꾸다 보면 다른 양식과 같아질 수도 있습니다.</p>`;
+  const cnt = document.createElement('input'); cnt.type = 'number'; cnt.min = '1'; cnt.max = '30'; cnt.value = String(state.tpl.count); cnt.className = 'tplcount'; cnt.oninput = () => { const v = parseInt(cnt.value, 10); if (v > 0) { state.tpl.count = v; save(); } };
+  const cl = document.createElement('label'); cl.className = 'small'; cl.textContent = '추천 양식 수 '; cl.appendChild(cnt); c2.appendChild(cl);
+  c2.insertAdjacentHTML('beforeend', `<p class="small">쪽 구성 (${esc(key)}) — ${roles.length}쪽 이상</p><ol class="small">${roles.map(r => `<li>${esc(r)}</li>`).join('')}${inferred.filter(r => !(state.tpl.skip_roles || []).includes(r)).map(r => `<li>${esc(r)} <span class="badge warn">추론</span></li>`).join('')}${state.tpl.extra_roles.map(r => `<li>${esc(r)} <span class="badge dim">더함</span></li>`).join('')}</ol>`);
+  const er = document.createElement('input'); er.type = 'text'; er.dataset.keep = '1'; er.value = (ui.drafts || {}).extraRole || ''; er.addEventListener('input', () => { (ui.drafts = ui.drafts || {}).extraRole = er.value; }); er.placeholder = '더 넣을 쪽 (예: 연차별 추진 일정표) — Enter';
+  er.onkeydown = ev => { if (ev.key === 'Enter' && er.value.trim()) { state.tpl.extra_roles.push(er.value.trim()); if (ui.drafts) delete ui.drafts.extraRole; save(); render(); } };
+  c2.appendChild(er);
+  c2.appendChild(opinionBox('tpl:plan'));
+  root.appendChild(c2);
+}
+const bandOptions = SPEC.audience_bands || [];
+function inheritsProject(row) {
+  return row.inherit_project ?? (row.style === '공통 양식 따르기' || ['project', 'common'].includes(row.scope));
+}
+function newDocumentId() {
+  if (crypto.randomUUID) return 'doc-' + crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = bytes[6] & 15 | 64;
+  bytes[8] = bytes[8] & 63 | 128;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return 'doc-' + [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+async function migrateDocumentIds() {
+  const rows = state.document_styles || [];
+  const named = rows.filter(row => !('document_id' in row) && row.document?.trim()
+    && rows.filter(other => other.document === row.document).length === 1);
+  if (!named.length) return;
+  const migrated = await Promise.all(named.map(async row => {
+    const name = row.document;
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name));
+    return [row, name, 'doc-' + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')];
+  }));
+  for (const [row, name, id] of migrated) {
+    if (state.document_styles?.includes(row) && !row.document_id && row.document === name) row.document_id = id;
+  }
+  save();
+}
+function documentInput(box, owner, key, label) {
+  const wrapper = document.createElement('label');
+  wrapper.textContent = label;
+  const input = document.createElement('textarea');
+  input.rows = 2;
+  input.dataset.field = key;
+  input.value = owner[key] || '';
+  input.oninput = () => {
+    if (input.value.trim()) owner[key] = input.value;
+    else delete owner[key];
+    save();
+  };
+  wrapper.appendChild(input);
+  box.appendChild(wrapper);
+}
+function documentMenu(box, owner, key, caption, options, group, multiple = false, onChange) {
+  const wrapper = document.createElement('label');
+  wrapper.textContent = caption;
+  const menu = document.createElement('select');
+  menu.dataset[group] = key;
+  menu.multiple = multiple;
+  if (!multiple) menu.add(new Option('별도 지정하지 않음', ''));
+  const stored = owner[key];
+  const current = Array.isArray(stored) ? stored : [stored];
+  for (const item of options) {
+    const option = new Option(item.label, item.id);
+    option.selected = current.includes(item.id);
+    menu.add(option);
+  }
+  menu.onchange = () => {
+    let value = menu.value;
+    if (multiple) {
+      const selected = Array.from(menu.selectedOptions, option => option.value);
+      const previous = [].concat(owner[key] || []);
+      const added = selected.filter(id => !previous.includes(id));
+      const definition = group === 'aspect' ? aspectById[key] : dimById[key];
+      value = added.reduce((result, id) => multiToggle(definition, result, id),
+        previous.filter(id => selected.includes(id)));
+      for (const option of menu.options) option.selected = value.includes(option.value);
+    }
+    if (value.length) owner[key] = value;
+    else delete owner[key];
+    if (onChange) onChange();
+    save();
+  };
+  wrapper.appendChild(menu);
+  box.appendChild(wrapper);
+  return menu;
+}
+function renderDocumentStyles(root) {
+  const rows = state.document_styles ||= [];
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = '<p class="q">문서별 양식</p><p class="hint">문서마다 적용할 양식이 다르면 문서를 추가하세요. 공통 양식은 기존 인터뷰 선택을 따릅니다.</p>';
+  card.id = 'document-styles';
+  const common = document.createElement('details');
+  common.innerHTML = '<summary>프로젝트 공통 독자와 전달 방식</summary>';
+  documentMenu(common, state, 'audience_band', '공통 독자층', bandOptions, 'field');
+  documentInput(common, state, 'reader', '공통 독자');
+  documentInput(common, state, 'delivery_other', '공통 전달 방식이 기타일 때의 설명');
+  for (const [index, row] of rows.entries()) {
+    const box = document.createElement('fieldset');
+    const field = (label, key) => {
+      const wrapper = document.createElement('label');
+      wrapper.textContent = label;
+      const input = document.createElement('input');
+      input.dataset.field = key;
+      input.value = row[key] || '';
+      input.oninput = () => { row[key] = input.value; save(); };
+      wrapper.appendChild(input);
+      box.appendChild(wrapper);
+    };
+    box.dataset.documentId = row.document_id || '';
+    field('문서 이름', 'document');
+    if (!row.document_id || rows.some((r, i) => i !== index && r.document_id === row.document_id)) {
+      box.appendChild(chipBtn('이 행을 개별 문서로 구분', () => {
+        row.document_id = newDocumentId(); save(); render();
+      }));
+      box.insertAdjacentHTML('beforeend', '<p class="hint">같은 이름이나 식별자가 있는 문서는 각 행을 확인해 구분해 주세요.</p>');
+    }
+    field('이 문서를 읽는 사람', 'reader');
+    const label = document.createElement('label');
+    label.textContent = '양식 선택';
+    const select = document.createElement('select');
+    for (const name of ['이 문서에서 정하기', '공통 양식 따르기', '기존 양식 활용', '기존 양식 조합', '새 양식']) select.add(new Option(name, name));
+    select.value = row.style;
+    select.onchange = () => {
+      row.style = select.value;
+      if (row.style === '공통 양식 따르기') row.inherit_project = true;
+      else if (row.style === '이 문서에서 정하기') row.inherit_project = false;
+      save(); render();
+    };
+    label.appendChild(select);
+    box.appendChild(label);
+    const inherit = document.createElement('label');
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox'; toggle.dataset.field = 'inherit_project';
+    toggle.checked = inheritsProject(row);
+    toggle.onchange = () => { row.inherit_project = toggle.checked; save(); render(); };
+    inherit.append(toggle, '프로젝트 공통 독자와 문체 선택을 상속');
+    box.appendChild(inherit);
+    documentMenu(box, row, 'audience_band', '이 문서의 독자층', bandOptions, 'field');
+    const details = document.createElement('details');
+    details.innerHTML = '<summary>문서별 대상과 배경지식</summary>';
+    const dimensions = row.dimensions ||= {};
+    for (const d of dims.filter(d => d.id.startsWith('audience_'))) {
+      const primary = d.id + '_primary';
+      documentMenu(details, dimensions, d.id, d.name, d.values, 'dimension', d.type === 'multi', () => {
+        if (dimensions[primary] && ![].concat(dimensions[d.id] || []).includes(dimensions[primary])) delete dimensions[primary];
+        if (d.primary) {
+          const allowed = [].concat(dimensions[d.id] || (inheritsProject(row) && state.dimensions[d.id]) || []);
+          const menu = details.querySelector('[data-dimension="' + primary + '"]');
+          menu.replaceChildren(new Option('별도 지정하지 않음', ''));
+          for (const o of d.values.filter(o => allowed.includes(o.id))) menu.add(new Option(o.label, o.id));
+          menu.value = dimensions[primary] || '';
+        }
+      });
+      if (d.primary) documentMenu(details, dimensions, primary, '주 대상',
+        d.values.filter(o => [].concat(dimensions[d.id] || (inheritsProject(row) && state.dimensions[d.id]) || []).includes(o.id)), 'dimension');
+      if (d.values.some(o => o.free)) documentInput(details, dimensions, d.id + '_other', d.name + ' 기타 의견');
+    }
+    box.appendChild(details);
+    for (const a of aspects.filter(a => a.id.startsWith('P1.') && a.options?.length)) {
+      documentMenu(box, row.language ||= {}, a.id, a.text, a.options.filter(o => o.id !== 'mixed'), 'aspect', a.type === 'multi');
+    }
+    documentInput(box, row, 'delivery_other', '전달 방식이 기타일 때의 설명');
+    field('참고할 기존 양식 이름 또는 경로', 'reference');
+    const references = [
+      state.base_project?.title,
+      ...refItems().map(item => item.where),
+      ...state.tpl.use.map(item => {
+        const source = item.ref && tplStoreItem(item.ref);
+        return item.url || source?.url || source?.name;
+      }),
+      ...state.tpl.use.flatMap(item => (item.files || []).map(file => file.name))
+    ].filter(Boolean);
+    for (const ref of new Set(references)) {
+      box.appendChild(chipBtn(ref, () => { row.reference = [row.reference, ref].filter(Boolean).join(' · '); save(); render(); }));
+    }
+    documentInput(box, row, 'note', '기타 의견 (직접 쓰기)');
+    box.appendChild(chipBtn('이 문서 제외', () => { rows.splice(index, 1); save(); render(); }));
+    card.appendChild(box);
+  }
+  card.appendChild(common);
+  card.appendChild(chipBtn('문서 추가', () => { rows.push({document_id: newDocumentId(), document: '', scope: 'document', inherit_project: false, style: '이 문서에서 정하기'}); save(); render(); }));
+  root.appendChild(card);
+}
+function tplPayload() { // 제출 JSON 의 templates — 파일 자체는 내려받기 · 저장 때 tplWithFiles 가 붙인다
+  const fmeta = fs => (fs || []).map(x => ({key: x.key, name: x.name, size: x.size, type: x.type}));
+  return {added: state.tpl.added.map(it => ({id: it.id, kind: it.kind, name: it.name, url: it.url, note: it.note, files: fmeta(it.files)})),
+    use: state.tpl.use.map(u => ({id: u.id, from: u.from, ref: u.ref || '', url: String(u.url || '').trim(), note: String(u.note || '').trim(), follow: u.follow || ['all'], files: fmeta(u.files)})),
+    count: state.tpl.count, roles_key: tplRolesFor().key, extra_roles: state.tpl.extra_roles.slice()};
+}
+async function tplWithFiles(p) { // 올린 파일을 JSON 에 넣는다(base64) — Claude 가 templates.py ingest 로 꺼낸다
+  // 파일 하나 TPL_EMBED_MAX · 모두 TPL_EMBED_TOTAL 까지만 넣는다. 넘는 파일은 external(사용자가 materials/인터뷰/템플릿/ 에 직접 둠), 못 읽은 파일은 missing
+  const keys = [...(p.templates && p.templates.added || []), ...(p.templates && p.templates.use || [])].flatMap(x => x.files || []);
+  if (!keys.length) return p;
+  const out = {}, missing = [], external = []; let total = 0;
+  for (const f of keys) {
+    if (f.size > TPL_EMBED_MAX || total + f.size > TPL_EMBED_TOTAL) { external.push(f.name); continue; }
+    let blob = null; try { blob = await tplGet(f.key); } catch (e) { blob = null; }
+    if (!blob) { missing.push(f.name); continue; }
+    const got = await new Promise(res => { try { const r = new FileReader(); r.onload = () => res({name: f.name, type: f.type, size: f.size, data: String(r.result).split(',')[1] || ''}); r.onerror = () => res(null); r.readAsDataURL(blob); } catch (e) { res(null); } });
+    if (!got) { missing.push(f.name); continue; }
+    out[f.key] = got; total += f.size;
+  }
+  p.template_files = out;
+  if (missing.length) p.template_files_missing = missing;
+  if (external.length) p.template_files_external = external;
+  return p;
+}
+function tplFileWarn(p) { // 제출 · 내려받기 · 복사 뒤 알림 — 빠진 파일이 있으면 「성공」으로 보이지 않게
+  const t = [];
+  if ((p.template_files_missing || []).length) t.push(`이 브라우저에 없는 파일 ${p.template_files_missing.length}개(${p.template_files_missing.join(', ')}) — 다시 올려 주세요`);
+  if ((p.template_files_external || []).length) t.push(`커서 답에 넣지 않은 파일 ${p.template_files_external.length}개(${p.template_files_external.join(', ')}) — materials/인터뷰/템플릿/ 에 직접 두세요`);
+  return t.length ? `<br><span class="ng">⚠ ${esc(t.join(' / '))}</span>` : '';
+}
 function renderRefFirst(root) {
   // ① 둘러보기 — 레퍼런스를 모아 둔 사이트(저장소 knowledge/03 표, 서랍 「디자인 레퍼런스」와 같은 목록)
   const c1 = document.createElement('div'); c1.className = 'card';
@@ -1484,7 +2053,7 @@ function renderRefFirst(root) {
   const send = btn('레퍼런스만 먼저 보내기', () => { box3.hidden = false; refreshJson(); }, 'primary'); send.id = 'refsend'; send.disabled = !refItems().length;
   row.appendChild(send);
   row.appendChild(btn('이어서 직접 답하기', () => stepScreen(1)));
-  const none = btn('이번엔 레퍼런스 없이', () => { state.references = []; state.ref_none = true; for (const [aid, s] of Object.entries(state.aspects)) if (s && s.choice === 'ref' && s.value == null) delete state.aspects[aid]; save(); stepScreen(1); });
+  const none = btn('이번엔 레퍼런스 없이', () => { state.references = []; state.ref_none = true; for (const [aid, s] of Object.entries(state.aspects)) if (s && s.choice === 'ref' && s.value == null) { if (s.note) state.aspects[aid] = keepNote(aid); else delete state.aspects[aid]; } save(); stepScreen(1); }); // 의견은 남김(R16 코덱스 2)
   none.id = 'refnone'; none.setAttribute('aria-pressed', state.ref_none ? 'true' : 'false'); row.appendChild(none);
   c3.appendChild(row);
   const box3 = document.createElement('div'); box3.hidden = true; box3.id = 'refsendbox';
@@ -1504,9 +2073,9 @@ function renderDims(root, sc) {
     const card = document.createElement('div'); card.className = 'card'; card.dataset.drop = 'dim:' + did;
     const def = SPEC.defaults && SPEC.defaults.dimensions && SPEC.defaults.dimensions[did] != null;
     const cond = d.when || d.ask_when; if (cond) card.classList.add('sub');
-    card.innerHTML = `<p class="q">${esc(d.name)}${d.type === 'multi' ? ' <span class="badge">여러 개</span>' : ''}${def ? ' <span class="badge">지난번과 같음</span>' : ''}${state.dim_from[did] === 'reference' ? ' <span class="badge warn">레퍼런스에서</span>' : ''}</p>` + recoMark('dim', did) + (cond ? `<p class="hint cond">↳ ${esc(condText(cond))}을(를) 골라서 나온 질문</p>` : '') + (d.desc ? `<p class="hint">${esc(d.desc)}</p>` : '');
+    card.innerHTML = `<p class="q">${esc(d.name)}${d.type === 'multi' ? ' <span class="badge">여러 개</span>' : ''}${def ? ' <span class="badge">지난번과 같음</span>' : ''}${state.dim_from[did] === 'reference' ? ' <span class="badge warn">레퍼런스에서</span>' : ''}</p>` + recoMark('dim', did) + (cond ? `<p class="hint cond">↳ ${esc(condText(cond))}을(를) 골라서 나온 질문</p>` : '') + (d.desc ? `<p class="hint">${esc(d.desc)}</p>` : '') + lockHead('dim:' + did);
     const cur = state.dimensions[did];
-    if (d.type === 'text') card.appendChild(freeInput(cur, v => { state.dimensions[did] = v; save(); }, d.desc || '직접 입력'));
+    if (d.type === 'text') { const fi = freeInput(cur, v => { state.dimensions[did] = v; save(); syncField(fi); }, d.desc || '직접 입력'); card.appendChild(syncField(fi, 'dim:' + did)); }
     else {
       const opts = visOpts(d.values);
       let box = null;
@@ -1515,26 +2084,26 @@ function renderDims(root, sc) {
       const pick = id => { pickDim(did, id); if (DEP_KEYS.has(did) || recOf('dim', did)) { render(); return; } rerender(); };
       box = choiceBox('dim', did, opts, cur, d.type === 'multi', pick, d.primary ? state.dimensions[did + '_primary'] : null);
       card.appendChild(box);
-      freeBox.appendChild(freeInput(state.dimensions[did + '_other'], v => { state.dimensions[did + '_other'] = v; save(); }, '기타 내용'));
+      { const fi = freeInput(state.dimensions[did + '_other'], v => { state.dimensions[did + '_other'] = v; save(); syncField(fi); }, '기타 내용'); freeBox.appendChild(syncField(fi, 'dim:' + did + '_other')); }
       freeBox.hidden = !(d.type === 'multi' ? asArr(cur).includes('other') : cur === 'other');
       if (opts.some(o => o.free)) card.appendChild(freeBox);
       if (d.primary) {
         const pr = document.createElement('div'); pr.className = 'row small'; pr.innerHTML = '주 대상 고르기: ';
-        const b = btn('선택한 것 중에서 주 대상 바꾸기', () => { const arr = state.dimensions[did] || []; if (!arr.length) return; const i = arr.indexOf(state.dimensions[did + '_primary']); state.dimensions[did + '_primary'] = arr[(i + 1) % arr.length]; save(); rerender(); });
+        const b = btn('선택한 것 중에서 주 대상 바꾸기', () => { const arr = asArr(state.dimensions[did]); if (!arr.length) return; const i = arr.indexOf(state.dimensions[did + '_primary']); state.dimensions[did + '_primary'] = arr[(i + 1) % arr.length]; save(); rerender(); });
         pr.appendChild(b); card.appendChild(pr);
       }
     }
-    if (d.type !== 'text') card.appendChild(opinionBox('dim:' + did));
+    card.appendChild(opinionBox('dim:' + did)); // 글 질문에도(사용자 2026-11-21)
     card.appendChild(dropStrip('dim:' + did));
     root.appendChild(card);
   }
 }
 function renderTaste(root, sc) {
   const list = applicableAspects(sc.cat);
-  const keepAll = btn('이 묶음 모두 그대로', () => { for (const a of list) { const m = matchAspect(a.id); if (m && !m.conflict && !m.inferred) state.aspects[a.id] = Object.assign({}, state.aspects[a.id], {choice: 'keep', value: m.winner.value, winner: m.winner.id}); } save(); render(); });
+  const keepAll = btn('이 묶음 모두 그대로', () => { for (const a of list) { const m = matchAspect(a.id); if (m && !m.conflict && !m.inferred && keepable(a, m)) state.aspects[a.id] = dropRef(Object.assign({}, state.aspects[a.id], {choice: 'keep', value: liveLearned(a, m.winner.value), winner: m.winner.id})); } save(); render(); });
   $('#midbtns').appendChild(keepAll);
   if (hasRefs()) { // 아직 답하지 않은 질문만 「레퍼런스대로」(직접 고른 답은 그대로 둔다)
-    const refAll = btn('답 안 한 것 모두 레퍼런스대로', () => { for (const a of list) { if (aspectAnswered(a.id)) continue; const pf = prefillOf(a.id); state.aspects[a.id] = {choice: 'ref', value: pf ? clone(pf.value) : null, reason: pf ? pf.reason || '' : '', from: 'reference', winner: ((matchAspect(a.id) || {}).winner || {}).id || null}; } save(); render(); });
+    const refAll = btn('답 안 한 것 모두 레퍼런스대로', () => { for (const a of list) { if (aspectAnswered(a.id)) continue; const pf = prefillOf(a.id); state.aspects[a.id] = Object.assign(keepNote(a.id), {choice: 'ref', value: pf ? clone(pf.value) : null, reason: pf ? pf.reason || '' : '', from: 'reference', winner: ((matchAspect(a.id) || {}).winner || {}).id || null}); } save(); render(); });
     refAll.id = 'refall'; $('#midbtns').appendChild(refAll);
   }
   if (!list.length) { root.innerHTML = '<div class="card"><p class="q">이 묶음에서 이번 자료에 해당하는 항목이 없습니다.</p></div>'; return; }
@@ -1543,6 +2112,7 @@ function renderTaste(root, sc) {
 function tasteCard(a) {
   const m = matchAspect(a.id);
   const st = state.aspects[a.id] || {};
+  const now = () => state.aspects[a.id] || {}; // 단추를 누른 때의 지금 답 — 그릴 때의 st 로 덮지 않는다(R17 코덱스 1)
   const card = document.createElement('div'); card.className = 'card'; card.dataset.drop = 'aspect:' + a.id;
   const pastN = pastAnswers.filter(p => p.aspects && p.aspects[a.id] && p.aspects[a.id].choice).length;
   let head = `<p class="q">${esc(a.text)} <span class="small">${esc(a.sub)}</span>${pastN ? ` <span class="badge dim">지난 답 ${pastN}</span>` : ''}${st.from === 'reference' ? ' <span class="badge warn">레퍼런스에서</span>' : ''}</p>`;
@@ -1551,6 +2121,7 @@ function tasteCard(a) {
     const badges = (m.conflict ? '<span class="badge bad">충돌: 골라 주세요</span>' : '') + (m.inferred ? '<span class="badge warn">추론 — 확인 필요</span>' : '') + `<span class="badge">세기 ${esc(w.strength)}</span><span class="badge">${esc(scopeText(w.scope))}</span>`;
     head += `<div class="cur">${badges}<div>${esc(optionLabel(a, w.value))}</div><small>${esc(w.statement)}</small></div>`;
   } else head += '<p class="hint"><span class="badge warn">처음 정하는 항목</span> 아직 학습된 값이 없습니다. 예시에서 고르거나 트리의 지난 답·취향을 끌어다 놓으면 그 값으로 정해집니다.</p>';
+  head += lockHead('asp:' + a.id);
   card.innerHTML = head;
   const recEl = document.createElement('div'); card.appendChild(recEl);
   const row = document.createElement('div'); row.className = 'row';
@@ -1559,7 +2130,7 @@ function tasteCard(a) {
   const always = document.createElement('label'); always.className = 'row small'; always.innerHTML = '<input type="checkbox" id="al-' + esc(a.id) + '"> 앞으로도 항상 이렇게 (취향 갱신 제안)';
   const note = document.createElement('textarea'); note.placeholder = '기타 의견 (선택) — 이 질문에 더 하고 싶은 말. 새 레퍼런스는 트리 「새 메모」에'; note.className = 'opinion'; note.dataset.opinion = 'aspect:' + a.id; note.value = st.note || ''; note.oninput = () => { state.aspects[a.id] = Object.assign({}, state.aspects[a.id], {note: note.value}); save(); syncOpinion('aspect:' + a.id, note); };
   function setChoice(choice, value) {
-    const next = Object.assign({}, state.aspects[a.id], {choice, value, winner: m ? m.winner.id : null, always: !!(st.always)});
+    const next = Object.assign({}, state.aspects[a.id], {choice, value, winner: m ? m.winner.id : null}); // 「항상」은 지금 답의 것을 그대로
     if (choice === 'ref') { const pf = prefillOf(a.id); if (value == null && pf) next.value = clone(pf.value); next.reason = next.reason || (pf && pf.reason) || ''; next.from = 'reference'; }
     else if (next.from === 'reference') { delete next.from; delete next.reason; } // 직접 고르면 레퍼런스 표시를 뗀다
     state.aspects[a.id] = next; save(); paint(); if ($('#tree')) renderTreeOnly();
@@ -1567,7 +2138,7 @@ function tasteCard(a) {
   function paint() {
     const cur = state.aspects[a.id] || {};
     recEl.innerHTML = recoMark('asp', a.id);
-    if (dgrid) dgrid.sync(cur.choice === 'skip' ? null : (cur.value != null ? cur.value : (cur.choice === 'keep' && m ? m.winner.value : null)));
+    if (dgrid) dgrid.sync(cur.choice === 'skip' ? null : (cur.value != null ? cur.value : (cur.choice === 'keep' && m ? liveLearned(a, m.winner.value) : null)));
     for (const b of row.querySelectorAll('.btn')) b.setAttribute('aria-pressed', b.dataset.c === cur.choice ? 'true' : 'false');
     const showOpts = cur.choice === 'change' || cur.choice === 'new' || (m && m.conflict && !['skip', 'ref'].includes(cur.choice)) || (m && m.inferred && !['skip', 'ref'].includes(cur.choice));
     optsBox.innerHTML = '';
@@ -1579,29 +2150,29 @@ function tasteCard(a) {
     }
     if (showOpts) {
       if (a.type === 'single' || a.type === 'multi') {
-        let opts = visOpts(a.options);
-        if (m && m.conflict) opts = m.conflictSet.map(e => ({id: norm(e.value), label: optionLabel(a, e.value) + ' — ' + e.statement, raw: e.value}));
-        const picked = cur.value == null ? null : (m && m.conflict ? norm(cur.value) : cur.value);
-        optsBox.appendChild(optButtons(opts, picked, a.type === 'multi' && !(m && m.conflict), id => {
+        let opts = visOpts(a.options), conf = false;
+        if (m && m.conflict) { const cs = conflictOpts(a, m); if (cs.length) { opts = cs; conf = true; } }
+        const picked = cur.value == null ? null : (conf ? norm(cur.value) : cur.value);
+        optsBox.appendChild(optButtons(opts, picked, a.type === 'multi' && !conf, id => {
           const o = opts.find(x => x.id === id);
           let v = o && o.raw !== undefined ? o.raw : id;
-          if (a.type === 'multi' && !(m && m.conflict)) { const arr = Array.isArray(cur.value) ? [...cur.value] : []; const i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id); v = arr; }
-          setChoice(cur.choice === 'keep' ? 'change' : (cur.choice || (m ? 'change' : 'new')), v);
+          if (a.type === 'multi' && !conf) v = multiToggle(a, now().value, id); // 누른 때의 지금 답(R23 클로드 1)
+          setChoice(m && m.conflict ? 'change' : answerChoice(m, v), v); // 최종 값으로 판정(R21 코덱스 1)
         }));
       } else {
         const t = document.createElement('textarea'); t.value = typeof cur.value === 'string' ? cur.value : (m && typeof m.winner.value === 'string' ? m.winner.value : ''); t.placeholder = '이렇게 한다 — 한 문장';
-        t.oninput = () => { state.aspects[a.id] = Object.assign({}, state.aspects[a.id], {choice: cur.choice || (m ? 'change' : 'new'), value: t.value, winner: m ? m.winner.id : null}); save(); };
+        syncField(t, 'asp:' + a.id); t.oninput = () => { state.aspects[a.id] = dropRef(Object.assign({}, state.aspects[a.id], {choice: textChoice(m, t.value), value: t.value, winner: m ? m.winner.id : null})); save(); syncField(t); }; // 트리 · 크게 보기와 같은 판정(R20 클로드 1)
         optsBox.appendChild(t);
       }
       optsBox.appendChild(always);
       $('input', always).checked = !!cur.always;
-      $('input', always).onchange = ev => { state.aspects[a.id] = Object.assign({}, state.aspects[a.id], {always: ev.target.checked}); save(); };
+      $('input', always).dataset.always = a.id; $('input', always).onchange = ev => { state.aspects[a.id] = Object.assign({}, state.aspects[a.id], {always: ev.target.checked}); save(); syncAlways(a.id, ev.target); };
     }
   }
-  if (m && !m.conflict && !m.inferred) { row.appendChild(mk('이번에도 그대로', 'keep', () => setChoice('keep', m.winner.value))); row.appendChild(mk('이번엔 다르게', 'change', () => setChoice('change', st.value != null && st.choice === 'change' ? st.value : null))); }
-  else if (m && m.inferred) { row.appendChild(mk('추론이 맞다 (확정)', 'keep', () => setChoice('keep', m.winner.value))); row.appendChild(mk('다르게 정한다', 'change', () => setChoice('change', null))); }
-  else if (m && m.conflict) row.appendChild(mk('아래에서 고른다', 'change', () => setChoice('change', st.value)));
-  else row.appendChild(mk('지금 정한다', 'new', () => setChoice('new', st.choice === 'ref' ? null : st.value)));
+  if (m && !m.conflict && !m.inferred) { if (keepable(a, m)) row.appendChild(mk('이번에도 그대로', 'keep', () => setChoice('keep', liveLearned(a, m.winner.value)))); row.appendChild(mk('이번엔 다르게', 'change', () => setChoice('change', now().value != null && now().choice === 'change' ? now().value : null))); }
+  else if (m && m.inferred) { if (keepable(a, m)) row.appendChild(mk('추론이 맞다 (확정)', 'keep', () => setChoice('keep', liveLearned(a, m.winner.value)))); row.appendChild(mk('다르게 정한다', 'change', () => setChoice('change', null))); }
+  else if (m && m.conflict) row.appendChild(mk('아래에서 고른다', 'change', () => setChoice('change', now().value)));
+  else row.appendChild(mk('지금 정한다', 'new', () => setChoice('new', now().choice === 'ref' ? null : now().value)));
   if (hasRefs()) row.appendChild(mk('레퍼런스대로', 'ref', () => setChoice('ref', null)));
   row.appendChild(mk('제외', 'skip', () => setChoice('skip', null)));
   const ex = document.createElement('button'); ex.type = 'button'; ex.className = 'btn'; ex.textContent = '예시 보기'; ex.dataset.c = 'gallery'; ex.onclick = () => openGallery([a.id]); row.appendChild(ex);
@@ -1614,9 +2185,8 @@ function tasteCard(a) {
     if (m && m.conflict) for (const e of m.conflictSet) if (typeof e.value === 'string') marks[e.value] = ' <span class="badge warn">충돌 후보</span>';
     const pickDemo = id => {
       const cur = state.aspects[a.id] || {};
-      if (a.type === 'multi') { const arr = Array.isArray(cur.value) ? [...cur.value] : []; const i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id); setChoice(m ? 'change' : 'new', arr); return; }
-      if (m && !m.conflict && !m.inferred && norm(m.winner.value) === norm(id)) setChoice('keep', m.winner.value);
-      else setChoice(m ? 'change' : 'new', id);
+      if (a.type === 'multi') { const v = multiToggle(a, cur.value, id); setChoice(answerChoice(m, v), v); return; }
+      setChoice(answerChoice(m, id), answerChoice(m, id) === 'keep' ? m.winner.value : id);
     };
     const sec = document.createElement('div'); sec.className = 'dsec';
     sec.innerHTML = '<p class="hint">예시로 비교 — 눌러 보고 「이걸로 고르기」를 누르면 그 값이 답이 됩니다.</p>';
@@ -1632,11 +2202,11 @@ function tasteCard(a) {
 function renderProject(root) {
   for (const q of projectQs.filter(whenOk)) {
     const card = document.createElement('div'); card.className = 'card'; card.dataset.drop = 'pq:' + q.id;
-    card.innerHTML = `<p class="q">${esc(q.text)}</p>` + recoMark('pq', q.id);
+    card.innerHTML = `<p class="q">${esc(q.text)}</p>` + recoMark('pq', q.id) + lockHead('pq:' + q.id);
     const cur = state.project[q.id];
     if (q.type === 'text') { const t = document.createElement('textarea'); t.value = cur || ''; t.oninput = () => { state.project[q.id] = t.value; save(); }; card.appendChild(t); }
     else {
-      let box; const pick = id => { if (q.type === 'multi') { const arr = Array.isArray(state.project[q.id]) ? [...state.project[q.id]] : []; const i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id); state.project[q.id] = arr; } else state.project[q.id] = id; save(); if (recOf('pq', q.id)) { render(); return; } const nb = optButtons(visOpts(q.options), state.project[q.id], q.type === 'multi', pick); card.replaceChild(nb, box); box = nb; if ($('#tree')) renderTreeOnly(); };
+      let box; const pick = id => { if (q.type === 'multi') state.project[q.id] = multiToggle(q, state.project[q.id], id) /* 옛 답(문자열 — 한 개 고르기였던 질문)도 그대로 넘겨 이어 쓴다 */; else state.project[q.id] = id; save(); if (recOf('pq', q.id)) { render(); return; } const nb = optButtons(visOpts(q.options), state.project[q.id], q.type === 'multi', pick); card.replaceChild(nb, box); box = nb; if ($('#tree')) renderTreeOnly(); };
       box = optButtons(visOpts(q.options), cur, q.type === 'multi', pick); card.appendChild(box);
       card.appendChild(opinionBox('pq:' + q.id));
     }
@@ -1649,7 +2219,7 @@ function renderItems(root, sc) {
   if (mode === 'structure') {
     const card = document.createElement('div'); card.className = 'card';
     card.innerHTML = `<p class="q">${esc(SPEC.items_question || '구성안을 고르세요')}</p>`;
-    let box; const pick = id => { state.items.chosen = id; save(); const nb = optButtons(items.map(i => ({id: i.id, label: i.title})), id, false, pick); card.replaceChild(nb, box); box = nb; renderRank(); };
+    let box; const pick = id => { if (state.items.chosen !== id) { delete state.items.order; delete state.items.removed; } /* 다른 구성안으로 바꾸면 앞 안의 순서 · 뺀 챕터를 넘기지 않음(R18 코덱스 2) */ state.items.chosen = id; save(); const nb = optButtons(items.map(i => ({id: i.id, label: i.title})), id, false, pick); card.replaceChild(nb, box); box = nb; renderRank(); };
     box = optButtons(items.map(i => ({id: i.id, label: i.title})), state.items.chosen, false, pick); card.appendChild(box);
     const rankBox = document.createElement('div'); card.appendChild(rankBox);
     function renderRank() {
@@ -1682,7 +2252,7 @@ function renderItems(root, sc) {
     card.appendChild(row);
     if (mode === 'review' && (cur.choice === 'down' || cur.choice === 'fix')) {
       const chips = document.createElement('div'); chips.className = 'chips';
-      for (const r of reasons) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = r.label; const on = (cur.reasons || []).includes(r.id); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.onclick = () => { const arr = [...(cur.reasons || [])]; const i = arr.indexOf(r.id); if (i >= 0) arr.splice(i, 1); else arr.push(r.id); state.items[it.id] = Object.assign({}, cur, {reasons: arr}); save(); render(); }; chips.appendChild(b); }
+      for (const r of reasons) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = r.label; const on = (cur.reasons || []).includes(r.id); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.onclick = () => { const now = state.items[it.id] || {}; const arr = [...(now.reasons || [])]; const i = arr.indexOf(r.id); if (i >= 0) arr.splice(i, 1); else arr.push(r.id); state.items[it.id] = Object.assign({}, now, {reasons: arr}); save(); render(); }; /* 누른 때의 지금 기록에 합침 — 방금 쓴 메모 보존(R17 클로드 1) */ chips.appendChild(b); }
       card.appendChild(chips);
     }
     const t = document.createElement('textarea'); t.placeholder = '메모(선택)'; t.value = cur.note || ''; t.oninput = () => { state.items[it.id] = Object.assign({}, state.items[it.id], {note: t.value}); save(); }; card.appendChild(t);
@@ -1695,8 +2265,14 @@ function renderItems(root, sc) {
 function cleanAnswers() { // 지금 조건에 안 맞아 숨은 질문·선택지의 답은 내보내지 않는다(화면에 남겨 둔 답은 그대로 — 다시 고르면 살아남)
   const saved = state.dimensions; let cur = clone(saved) || {};
   const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
+  for (const d of dims) { // 조건을 따지기 전에 자료형부터 — 한 개 고르기의 한 칸 목록은 값으로, 그 밖의 목록 · 사전은 뺌(structure.py 와 같음, R06 코덱스 2)
+    const v = cur[d.id]; if (d.type === 'text' || empty(v)) continue;
+    const bad = x => x != null && typeof x === 'object';
+    if ((bad(v) && !Array.isArray(v)) || (Array.isArray(v) && v.some(bad))) delete cur[d.id];
+    else if (d.type === 'single' && Array.isArray(v)) { if (v.length === 1) cur[d.id] = v[0]; else delete cur[d.id]; }
+  }
   try {
-    for (let pass = 0; pass < 8; pass++) {
+    for (let pass = 0; pass < dims.length + 2; pass++) { // 조건 사슬이 길어도 끝까지(R18 코덱스 3)
       state.dimensions = cur; const next = clone(cur); let ch = false;
       for (const d of dims) {
         if (!dimShown(d)) { for (const k of [d.id, d.id + '_other', d.id + '_primary']) if (k in next) { delete next[k]; ch = true; } continue; }
@@ -1708,9 +2284,19 @@ function cleanAnswers() { // 지금 조건에 안 맞아 숨은 질문·선택�
       }
       cur = next; if (!ch) break;
     }
+    if (cur.format_was && Array.isArray(cur.file_format) && cur.file_format.length) delete cur.format_was; // 파일 형식을 다시 골랐으면 옛 형식 표시는 지움(R28 클로드 1)
     state.dimensions = cur;
-    const asp = {}; for (const [k, v] of Object.entries(state.aspects)) { const a = aspectById[k]; if (!a || aspShown(a)) asp[k] = v; }
-    const pj = {}; for (const [k, v] of Object.entries(state.project)) { const q = projectQs.find(x => x.id === k); if (!q || whenOk(q)) pj[k] = v; }
+    // 여러 개 답에서도 숨은 선택지는 뺀다(예: 문서 제작 방법 [HTML, 한글]에서 파일 형식 한글을 빼면 [HTML], 교차 검토 R02 코덱스 2)
+    // 지금 보이는 선택지만 — 조건 · 퇴역 모두, 옛 문자열 답은 목록으로(교차 검토 R03 코덱스 16). 묶음(category)이 숨으면 그 안의 답도 뺀다(코덱스 17)
+    const keepVis = (def, v) => (def.options || []).length && v != null && v !== '' ? asArr(v).filter(x => visOpts(def.options).some(o => o.id === x)) : v;
+    const catOk = a => { const c = cats.find(x => a.sub && a.sub.startsWith(x.id + '.')); return !c || whenOk(c); };
+    const one = v => Array.isArray(v) && v.length === 1 ? v[0] : v; // 여러 개 → 한 개로 바뀐 질문의 옛 목록 답(structure.py 와 같음, R05 코덱스 6)
+    const singleOk = (def, v) => !Array.isArray(v) && (!(def.options || []).length || v == null || v === '' || visOpts(def.options).some(o => o.id === v)); // 한 개 고르기도(R04 코덱스 13)
+    const asp = {}; for (const [k, v] of Object.entries(state.aspects)) { const a = aspectById[k]; if (!a) { asp[k] = v; continue; } if (!(aspShown(a) && catOk(a))) continue;
+      if (a.type === 'single' && v && v.choice !== 'skip') { if (!singleOk(a, one(v.value))) { if (v.note) asp[k] = {note: v.note}; continue; } // 숨은 선택지 답은 빼도 의견은 남김(R17 코덱스 3)
+      if (Array.isArray(v.value)) { asp[k] = Object.assign({}, v, {value: one(v.value)}); continue; } }
+      asp[k] = a.type === 'multi' && v && v.value != null && v.value !== '' ? Object.assign({}, v, {value: keepVis(a, v.value)}) : v; }
+    const pj = {}; for (const [k, v] of Object.entries(state.project)) { const q = projectQs.find(x => x.id === k); if (!q) { pj[k] = v; continue; } if (!whenOk(q)) continue; if (q.type === 'single') { if (!singleOk(q, one(v))) continue; pj[k] = one(v); continue; } pj[k] = q.type === 'multi' ? keepVis(q, v) : v; }
     const op = {};
     for (const [k, v] of Object.entries(state.opinions || {})) {
       if (!v || !String(v).trim()) continue;
@@ -1723,6 +2309,7 @@ function cleanAnswers() { // 지금 조건에 안 맞아 숨은 질문·선택�
   } finally { state.dimensions = saved; }
 }
 function payload(stage) { // stage: 'references' = 「레퍼런스만 먼저 보내기」(분석해서 질문지를 채워 달라), 그 밖에는 'full'
+  lockSync(); // 주 대상이 고른 값 밖을 가리키면 내보내기 전에 뗀다
   const c = cleanAnswers();
   const p = {spec_id: SPEC.spec_id || null, mode, stage: stage === 'references' ? 'references' : 'full', lecture: SPEC.lecture || null, submitted_at: new Date().toISOString(),
     client: (window.claude && typeof window.claude.use === 'function') ? 'artifact' : 'file', context: workContext(),
@@ -1731,6 +2318,12 @@ function payload(stage) { // stage: 'references' = 「레퍼런스만 먼저 보
   if (mode === 'interview') {
     p.references = refItems().map(r => ({where: String(r.where || '').trim(), note: String(r.note || '').trim(), follow: (r.follow && r.follow.length) ? r.follow : ['all'], from: r.from || ''}));
     p.ref_none = !!state.ref_none && !p.references.length;
+    p.templates = tplPayload(); // 기존 템플릿 활용(1.9.0) — 파일 내용은 내려받기 · 저장 때 tplWithFiles 가 붙인다
+    for (const key of ['reader', 'audience_band', 'delivery_other']) if (state[key]) p[key] = state[key];
+    p.document_styles = (state.document_styles || []).filter(row => row.document?.trim() || row.reader || row.reference || row.note
+      || row.audience_band || row.delivery_other || row.inherit_project || Object.keys(row.dimensions || {}).length
+      || Object.keys(row.language || {}).length || row.style !== (row.scope === 'document' ? '이 문서에서 정하기' : '공통 양식 따르기'))
+      .map(row => ({...clone(row), inherit_project: inheritsProject(row)}));
     const df = Object.keys(state.dim_from).filter(k => state.dim_from[k] === 'reference' && k in c.dimensions);
     if (RECO) p.recommend = recoPayload(c);
     if (PREFILL) p.prefill = {id: prefillKey, source: PREFILL.source || '', dims_kept: df, aspects_kept: Object.keys(c.aspects).filter(k => c.aspects[k].from === 'reference')};
@@ -1743,6 +2336,33 @@ function renderSummary(root) {
   let html = '<h2>정리</h2>';
   if (mode === 'interview') {
     html += '<div class="kv">';
+    const common = [p.reader, bandOptions.find(b => b.id === p.audience_band)?.label, p.delivery_other].filter(Boolean);
+    if (common.length) html += `<b>프로젝트 공통 독자와 전달 방식</b><span>${common.map(esc).join(' · ')}</span>`;
+    for (const row of p.document_styles) {
+      const inherit = inheritsProject(row);
+      const ds = Object.assign({}, inherit ? Object.fromEntries(Object.entries(p.dimensions).filter(([k]) => k.startsWith('audience_'))) : {}, row.dimensions);
+      const lang = {};
+      if (inherit) for (const id of Object.keys(p.aspects).filter(id => id.startsWith('P1.'))) {
+        const answer = p.aspects[id];
+        if (!answer.choice || answer.choice === 'skip') continue;
+        const value = answer.choice === 'keep' && answer.value == null ? recoCur('asp', id) : answer.value;
+        if (value != null) lang[id] = value;
+      }
+      Object.assign(lang, row.language);
+      const language = Object.entries(lang).map(([id, value]) => optionLabel(aspectById[id], value));
+      const checked = Object.fromEntries(Object.entries(lang).map(([id, value]) => [id, {value}]));
+      for (const lock of CROSS.filter(lock => crossHit(lock.a, checked) && crossHit(lock.b, checked))) {
+        const origins = [...Object.keys(lock.a), ...Object.keys(lock.b)].map(id =>
+          (row.language?.[id] === undefined ? '프로젝트' : '문서') + ' · ' + aspectById[id].text);
+        language.push(lock.note + ' (' + origins.join(', ') + ')');
+      }
+      const ages = ds.audience_age_primary ? [ds.audience_age_primary] : [].concat(ds.audience_age || []);
+      const band = row.audience_band || (inherit && p.audience_band);
+      const bandLabel = bandOptions.find(b => b.id === band || (!band && ages.length && ages.every(age => b.legacy_ages.includes(age))))?.label;
+      const dimLabels = Object.entries(ds).map(([key, value]) => dimText(key.replace(/_primary$/, ''), value));
+      const delivery = lang['P1.2.delivery'] === 'other' && (row.delivery_other || (inherit && p.delivery_other));
+      html += `<b data-document-id="${esc(row.document_id || '')}">${esc(row.document || '문서 이름 미입력')}</b><span>${[row.reader || (inherit && p.reader), bandLabel, ...dimLabels, row.style, ...language, delivery, row.reference, row.note].filter(Boolean).map(esc).join(' · ')}</span>`;
+    }
     if (state.base_project) html += `<b>기본 양식</b><span>${esc(state.base_project.title)} (차원 ${esc(state.base_project.dims_set || 0)} · 취향 ${esc(state.base_project.aspects_set || 0)})</span>`;
     for (const d of dims) { const v = p.dimensions[d.id]; if (v == null || v === '' || (Array.isArray(v) && !v.length)) continue; html += `<b>${esc(d.name)}</b><span>${esc(dimText(d.id, v))}${p.dimensions[d.id + '_other'] ? ' (' + esc(p.dimensions[d.id + '_other']) + ')' : ''}${p.opinions['dim:' + d.id] ? ' · 의견: ' + esc(short(p.opinions['dim:' + d.id], 60)) : ''}</span>`; }
     html += '</div>';
@@ -1751,8 +2371,14 @@ function renderSummary(root) {
     html += `<p class="small">취향: 그대로 ${keep} · 다르게 ${change} · 처음 정함 ${nw} · 레퍼런스대로 ${nref} · 제외 ${nskip} · 항상 바꾸기 제안 ${always}</p>`;
     if (p.recommend) html += `<p class="small">대화 추천: ${p.recommend.stats.recommended}개 중 그대로 ${p.recommend.stats.kept} · 바꿈 ${p.recommend.stats.changed} · 지움 ${p.recommend.stats.cleared}${p.recommend.stats.hidden ? ' · 숨음 ' + p.recommend.stats.hidden : ''} — 바꾼 것은 다음 추천에 반영됩니다</p>`;
     html += `<p class="small">레퍼런스: ${p.references.length ? esc(p.references.map(r => short(r.where || r.note, 50)).join(' / ')) : (p.ref_none ? '이번엔 없이' : '없음')}</p>`;
-    const open = aspects.filter(a => cats.some(c => a.sub.startsWith(c.id + '.')) && aspShown(a)).filter(a => { const m = matchAspect(a.id); const s = state.aspects[a.id]; return (m && (m.conflict || m.inferred) && !s) || (!m && !s); });
+    const open = aspects.filter(a => cats.some(c => a.sub.startsWith(c.id + '.')) && aspShown(a)).filter(a => { const m = matchAspect(a.id); const s = state.aspects[a.id], ans = !!(s && s.choice); return (m && (m.conflict || m.inferred) && !ans) || (!m && !ans); }); // 의견만 남은 칸도 아직 답 안 함(R14 코덱스 5)
     if (open.length) html += `<p class="small ng">아직 답하지 않은 항목 ${open.length}개: ${esc(open.map(a => a.text).join(' / '))}</p>`;
+    const clash = [...dims.filter(d => d.type === 'multi' && dimShown(d) && lockClashes(d, state.dimensions[d.id]).length).map(d => d.name),
+      ...aspects.filter(a => a.type === 'multi' && state.aspects[a.id] && lockClashes(a, state.aspects[a.id].value).length).map(a => a.text),
+      ...projectQs.filter(q => q.type === 'multi' && lockClashes(q, state.project[q.id]).length).map(q => q.text)];
+    if (clash.length) html += `<p class="small ng">함께 못 고르는 답이 남은 질문 ${clash.length}개: ${esc(clash.join(' / '))} — 그 카드에서 하나를 빼 주세요</p>`;
+    const cx = crossClashes();
+    if (cx.length) html += `<p class="small ng">다른 질문과 어긋난 답 ${cx.length}개: ${esc(cx.map(c => c.note).join(' / '))}</p>`;
   } else html += `<p class="small">항목 ${Object.keys(state.items).filter(k => state.items[k] && state.items[k].choice).length}개 답함</p>`;
   const rc = refCount();
   html += `<p class="small">참고로 넣은 것 ${rc}개${rc ? ': ' + esc(Object.keys(state.refs).map(t => targetLabel(t) + ' ← ' + state.refs[t].map(r => short(r.label, 24)).join(', ')).join(' / ')) : ''} · 새 레퍼런스 메모 ${state.new_refs.length}개</p>`;
@@ -1763,32 +2389,50 @@ function renderSummary(root) {
   $('#dl', card).onclick = () => download($('#msg', card));
   $('#copy', card).onclick = () => copyJson($('#msg', card));
 }
+async function exportAnswers(stage) {
+  await migrateDocumentIds();
+  const result = payload(stage);
+  const seen = new Set();
+  for (const row of result.document_styles || []) {
+    if (!row.document?.trim()) throw new Error('문서별 양식에서 문서 이름을 입력해 주세요');
+    if (!row.document_id?.trim() || seen.has(row.document_id)) throw new Error('문서별 양식에서 각 행을 개별 문서로 구분해 주세요');
+    seen.add(row.document_id);
+  }
+  return result;
+}
 async function submit(msg, stage) {
-  const p = payload(stage);
+  if (tplBusyNow()) return;
   msg.textContent = '저장 중…';
+  let p; try { p = await tplWithFiles(await exportAnswers(stage)); } catch (e) { msg.textContent = '답을 묶지 못했습니다. ' + e.message; return; }
   const use = window.claude && window.claude.use;
   if (use) {
     try {
       const db = await window.claude.use('db');
-      if (db) { const ref = await db.collection('answers').add(p); msg.innerHTML = `<span class="ok">저장됨</span> (answers/${esc(ref.id)}). Claude가 이 답을 읽습니다. JSON 내려받기도 됩니다.`; return; }
+      if (db) { const ref = await db.collection('answers').add(p); msg.innerHTML = `<span class="ok">저장됨</span> (answers/${esc(ref.id)}). Claude가 이 답을 읽습니다. JSON 내려받기도 됩니다.` + tplFileWarn(p); return; }
       msg.textContent = '이 화면에서는 저장소를 쓸 수 없습니다. 「JSON 내려받기」나 「복사」로 전달하세요.';
     } catch (e) { msg.innerHTML = `<span class="ng">저장 실패</span>: ${esc(e && (e.code || e.message) || e)}. 「JSON 내려받기」나 「복사」로 전달하세요.`; }
   } else msg.textContent = '게시 페이지가 아니라 파일로 열었습니다. 「JSON 내려받기」로 저장해 materials/인터뷰/ 에 두거나 「복사」해 대화에 붙여 넣으세요.';
 }
 async function download(msg, stage) {
-  const p = payload(stage); const name = (SPEC.answers_filename || 'interview_answers') + (p.stage === 'references' ? '_레퍼런스' : '') + '.json'; const text = JSON.stringify(p, null, 1);
+  if (tplBusyNow()) return;
+  let p; try { p = await tplWithFiles(await exportAnswers(stage)); } catch (e) { msg.textContent = '답을 묶지 못했습니다. ' + e.message; return; }
+  const name = (SPEC.answers_filename || 'interview_answers') + (p.stage === 'references' ? '_레퍼런스' : '') + '.json'; const text = JSON.stringify(p, null, 1);
   if (window.claude && window.claude.use) {
-    try { const d = await window.claude.use('downloads'); if (d) { await d.save({filename: name, data: text}); msg.textContent = '내려받기 완료: ' + name; return; } }
+    try { const d = await window.claude.use('downloads'); if (d) { await d.save({filename: name, data: text}); msg.innerHTML = esc('내려받기 완료: ' + name) + tplFileWarn(p); return; } }
     catch (e) { msg.textContent = '내려받기 거절 또는 실패: ' + (e && (e.code || e.message) || e); return; }
     msg.textContent = '이 화면에서는 내려받기를 할 수 없습니다. 「복사」를 쓰세요.'; return;
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  msg.textContent = '내려받기: ' + name + ' (materials/인터뷰/ 에 두세요)';
+  msg.innerHTML = esc('내려받기: ' + name + ' (materials/인터뷰/ 에 두세요)') + tplFileWarn(p);
 }
 async function copyJson(msg, stage) {
-  const text = JSON.stringify(payload(stage), null, 1);
-  try { await navigator.clipboard.writeText(text); msg.textContent = '복사됨. 대화에 붙여 넣으세요.'; }
-  catch (e) { const pre = $('#json'); const r = document.createRange(); r.selectNodeContents(pre); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); msg.textContent = '자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요.'; }
+  let p0;
+  try { p0 = await exportAnswers(stage); } catch (e) { msg.textContent = '답을 묶지 못했습니다. ' + e.message; return; }
+  const text = JSON.stringify(p0, null, 1);
+  const nf = [...((p0.templates || {}).added || []), ...((p0.templates || {}).use || [])].reduce((n, x) => n + (x.files || []).length, 0);
+  const fw = nf ? `<br><span class="ng">⚠ 복사에는 올린 파일 ${nf}개가 들어가지 않습니다 — 「JSON 내려받기」나 「저장·제출」을 쓰세요</span>` : ''; // 교차 검토 R03 코덱스 11 · 클로드 3
+  try { await navigator.clipboard.writeText(text); msg.innerHTML = '복사됨. 대화에 붙여 넣으세요.' + fw; }
+  catch (e) { const pre = $('#json') || $('#rjson'); if (!pre) { msg.innerHTML = '자동 복사가 막혀 있습니다 — 「JSON 내려받기」를 쓰세요.' + fw; return; } pre.textContent = text; /* 고를 글은 지금 답으로(R20 코덱스 2) */ const r = document.createRange(); r.selectNodeContents(pre); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); msg.innerHTML = fw; msg.insertAdjacentText('afterbegin', '자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 복사하세요. '); }
 }
 // ---------- 크게 보기(예시 격자) · 대시보드 · 저장소 · 도움말 ----------
 function renderGallery(root) {
@@ -1799,11 +2443,17 @@ function renderGallery(root) {
     const card = document.createElement('div'); card.className = 'card'; card.dataset.gallery = aid;
     card.innerHTML = `<p class="q">${esc(a.text)} <span class="small">${esc(a.sub)} ${esc(subName[a.sub] || '')}</span></p>` + (m ? `<p class="small">학습된 기본값: <b>${esc(optionLabel(a, m.winner.value))}</b> (${esc(scopeText(m.winner.scope))}) — ${esc(short(m.winner.statement, 120))}</p>` : '<p class="small">처음 정하는 항목</p>') + `<p class="small">이번 답: ${st.choice ? esc(CHOICE_NAME[st.choice] || st.choice) + (st.value != null && st.choice !== 'skip' ? ' → <b>' + esc(optionLabel(a, st.value)) + '</b>' : '') : '아직 없음'}</p>`;
     if ((a.type === 'single' || a.type === 'multi') && (a.options || []).length) { const g = document.createElement('div'); g.className = 'gal'; for (const o of visOpts(a.options)) g.appendChild(tile(aid, o, true)); card.appendChild(g); const gb = guideBox(aid); if (gb) card.appendChild(gb); }
-    else { const t = document.createElement('textarea'); t.value = typeof st.value === 'string' ? st.value : ''; t.placeholder = '이렇게 한다 — 한 문장'; t.oninput = () => { state.aspects[aid] = Object.assign({}, state.aspects[aid], {choice: m ? 'change' : 'new', value: t.value, winner: m ? m.winner.id : null}); save(); }; card.appendChild(t); }
+    else { const t = document.createElement('textarea'); t.value = typeof st.value === 'string' ? st.value : ''; t.placeholder = '이렇게 한다 — 한 문장'; syncField(t, 'asp:' + aid); t.oninput = () => { state.aspects[aid] = dropRef(Object.assign({}, state.aspects[aid], {choice: textChoice(m, t.value), value: t.value, winner: m ? m.winner.id : null})); save(); syncField(t); }; card.appendChild(t); } // 크게 보기 칸도 트리 칸과 맞춤 · 학습값과 같으면 「그대로」(R19 클로드 1)
     const row = document.createElement('div'); row.className = 'row';
     row.appendChild(btn('이 질문 화면으로', () => goToLeaf({kind: 'aspect', aid})));
     row.appendChild(btn('비교에서 빼기', () => { ui.gallery = ui.gallery.filter(x => x !== aid); if (!ui.gallery.length) setView('flow'); else renderAll(); }));
-    card.appendChild(row); root.appendChild(card);
+    card.appendChild(row);
+    { // 크게 보기에도 기타 의견 칸 — 본문 카드와 같은 값(state.aspects[].note, 교차 검토 R04 코덱스 16)
+      const gn = document.createElement('textarea'); gn.className = 'opinion'; gn.dataset.opinion = 'aspect:' + aid; gn.rows = 2; gn.placeholder = '기타 의견 (선택) — 이 질문에 더 하고 싶은 말'; gn.value = st.note || '';
+      gn.oninput = () => { state.aspects[aid] = Object.assign({}, state.aspects[aid], {note: gn.value}); save(); syncOpinion('aspect:' + aid, gn); };
+      card.appendChild(gn);
+    }
+    root.appendChild(card);
   }
 }
 function statTile(n, label, on) { const b = document.createElement('button'); b.type = 'button'; b.className = 'stat'; b.innerHTML = `<b>${esc(n)}</b><span>${esc(label)}</span>`; b.onclick = on; return b; }
@@ -1826,7 +2476,7 @@ function renderDashboard(root) {
   const prog = document.createElement('div'); prog.className = 'card'; prog.style.margin = '0';
   const answeredDims = dims.filter(d => dimAnswered(d.id)).length;
   const asp = Object.values(state.aspects);
-  const openN = aspects.filter(a => cats.some(c => a.sub.startsWith(c.id + '.')) && aspShown(a)).filter(a => { const m = matchAspect(a.id); const s = state.aspects[a.id]; return (m && (m.conflict || m.inferred) && !s) || (!m && !s); }).length;
+  const openN = aspects.filter(a => cats.some(c => a.sub.startsWith(c.id + '.')) && aspShown(a)).filter(a => { const m = matchAspect(a.id); const ans = aspectAnswered(a.id); return (m && (m.conflict || m.inferred) && !ans) || (!m && !ans); }).length; // 요약과 같은 판정(R15 코덱스 2)
   prog.innerHTML = `<p class="q">이번 ${esc(MODE_NAME)} 진행</p><div class="bar"><i style="width:${Math.round(idx / (screens.length - 1) * 100)}%"></i></div><div class="kv">
     <b>화면</b><span>${idx + 1} / ${screens.length} · ${esc(screens[idx].title || '')}</span>
     <b>기본 양식</b><span>${state.base_project ? esc(state.base_project.title) : '없음'}</span>
@@ -1849,7 +2499,7 @@ function renderDashboard(root) {
   }
   simc.appendChild(sl); grid.appendChild(simc);
   const cand = document.createElement('div'); cand.className = 'card'; cand.style.margin = '0';
-  const cands = Object.entries(state.aspects).filter(([, s]) => s && (s.always || s.choice === 'change' || s.choice === 'new'));
+  const cands = Object.entries(state.aspects).filter(([, s]) => s && s.choice && (s.always || s.choice === 'change' || s.choice === 'new')); // 답 없는 「항상」은 후보가 아님(R13 코덱스 3)
   cand.innerHTML = `<p class="q">취향 갱신 후보 <span class="badge dim">${cands.length}</span></p><p class="hint">「이번엔 다르게」·「처음 정함」·「항상」으로 답한 항목. 반영 여부는 작업이 끝난 뒤 승인 화면에서 정합니다.</p>` + (cands.length ? '<ul style="margin:0;padding-left:18px">' + cands.map(([aid, s]) => `<li>${esc((aspectById[aid] || {}).text || aid)}: ${esc(CHOICE_NAME[s.choice] || s.choice)} → ${esc(optionLabel(aspectById[aid], s.value))}${s.always ? ' <span class="badge">항상</span>' : ''}</li>`).join('') + '</ul>' : '<p class="small">아직 없습니다.</p>');
   grid.appendChild(cand);
   const rec = document.createElement('div'); rec.className = 'card'; rec.style.margin = '0';
@@ -1873,7 +2523,7 @@ function renderStore(root) {
   const note = document.createElement('p'); note.className = 'small';
   const tab = ui.storeTab;
   if (tab === 'dimensions') {
-    note.textContent = `차원 ${dims.length}개와 하위 카테고리(값). 「추론」은 등등 규칙으로 Claude가 채운 값이라 확인이 필요합니다. 지금 고른 값은 강조됩니다.`; root.appendChild(note);
+    note.textContent = `차원 ${dims.length}개와 하위 카테고리(값). 「추론」은 AI 가 추론해 채운 값이라 확인이 필요합니다. 지금 고른 값은 강조됩니다.`; root.appendChild(note);
     const tw = document.createElement('div'); tw.className = 'tbl';
     let h = '<table class="dm"><tr><th>차원</th><th>종류</th><th>값(하위 카테고리)</th></tr>';
     for (const d of dims) {
@@ -1943,7 +2593,10 @@ document.addEventListener('keydown', ev => {
 });
 let lastNarrow = isNarrow();
 window.addEventListener('resize', () => { const n = isNarrow(); if (n !== lastNarrow) { lastNarrow = n; $('#scrim').hidden = !(ui.sideOpen && n); } });
-renderAll();
+shapeAll(); // 기본값 · 레퍼런스 채움 · 추천을 다 넣은 뒤 첫 화면 전에 — 기본값만 있는 첫 실행도 지금 꼴로(R14 코덱스 3)
+const documentReady = migrateDocumentIds();
+if (state.document_styles?.some(row => !row.document_id)) documentReady.then(renderAll, renderAll);
+else renderAll();
 // 검사·자동화용 작은 API (scripts/check_interview.js 가 쓴다)
 window.PE = {get state() { return state; }, get ui() { return ui; }, store, screens, go(i) { idx = i; ui.view = 'flow'; renderAll(); }, index() { return idx; },
   setDim(id, v) { state.dimensions[id] = v; save(); }, setAspect(aid, choice, value, always) { state.aspects[aid] = {choice, value, always: !!always, winner: (matchAspect(aid) || {winner: {}}).winner.id || null}; save(); },
@@ -1951,7 +2604,7 @@ window.PE = {get state() { return state; }, get ui() { return ui; }, store, scre
   matchAspect, applies, conditionOk, applicable(catId) { const c = cats.find(x => x.id === catId); return c ? applicableAspects(c).map(a => a.id) : []; },
   view(v, tab) { setView(v, tab); }, side(open) { setSide(open); renderSide(); },
   tree: {get nodes() { return TREE; }, open(id, v) { ui.open[id] = v !== false; saveUi(); renderSide(); }, detail(id, v) { ui.detail[id] = v !== false; saveUi(); renderSide(); }, expandAll, collapseAll, expandBy, filter(f) { ui.filter = f || null; saveUi(); renderSide(); }, search(q) { ui.q = q; renderTreeOnly(); }, visible() { return $$('#tree .tn').map(e => e.dataset.id); }},
-  screenTargets(i) { return screenTargets(screens[i == null ? idx : i]); }, refObject, applyRef, applyBase, removeRef, addNewRef, openPicker, closePicker, openGallery, chooseExample, preview, similarity,
-  payload, submit: () => submit($('#msg') || document.createElement('p')), render, renderAll};
+  screenTargets(i) { return screenTargets(screens[i == null ? idx : i]); }, refObject, liveLearned, keepable, shapeVal, shapeAspect, shapeAll, conflictOpts, crossClashes, mergeInto, refreshFields, rerenderKeep, keepNote, syncField, textChoice, answerChoice, save, applyRef, applyBase, removeRef, addNewRef, openPicker, closePicker, openGallery, chooseExample, preview, similarity,
+  documentReady, payload, submit: () => submit($('#msg') || document.createElement('p')), render, renderAll};
 })();
 </script>

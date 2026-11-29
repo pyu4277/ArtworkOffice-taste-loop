@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "basis": "Closed table of reasons for which the main session may leave one program out of one opening (R02 decision E9). The decision, the archive and the ledger store the code and its fixed description; a free note is never stored.",
+  "codes": {
+    "cross-review": "교차 검토: 두 회사의 검토자를 한 명씩 두기 위해 이번 열기에서 한 프로그램을 뺐습니다.",
+    "long-start": "긴 첫 지시: 아주 긴 첫 프롬프트가 대화 압축 창을 띄울 위험이 있어 이번 열기에서 한 프로그램을 뺐습니다.",
+    "provider-unavailable": "프로그램을 쓸 수 없음: 이번 열기에서 그 프로그램을 쓸 수 없어 뺐습니다.",
+    "owner-instruction": "사용자 지시: 사용자가 이번 일에 한 프로그램을 쓰지 말라고 해서 뺐습니다.",
+    "independent-check": "독립 검수: 만든 쪽과 다른 프로그램이 판정하도록 이번 열기에서 만든 쪽의 프로그램을 뺐습니다."
+  }
+}

@@ -6,6 +6,8 @@
   python3 upgrade_store.py --check    올려야 하는지만 알려 준다(종료 코드 1 = 올려야 함)
   python3 upgrade_store.py --to <폴더>  그 폴더를 올린다
 
+1.11.0: 4team1set 메인 경로 예시 four_team.example.json 이 없으면 starter 에서 복사한다(four_team.json 은 만들지도 바꾸지도 않는다).
+
 버전 기록(dimensions.json · questions.json 의 "version"):
   1 → 2 (2026-11-07, 사용자 요청)
     dimensions.json
@@ -31,6 +33,10 @@
   questions.json 3 → 4 (2026-11-09, 엔진 1.4.0, 사용자 결정 「숨기지 않음으로 되돌리기」)
     - P2.6 움직임 질문의 파일 형식 조건(v3)을 뺀다 — 파일 형식과 상관없이 묻는다. 콘텐츠 형태 조건은 v3 전처럼
       applies_when(답하지 않았으면 보여 줌)으로 되돌린다. 사용자가 구조 편집으로 따로 단 파일 형식 조건(MOTION_FF 와 다른 목록)은 그대로 둔다
+  dimensions.json 2 → 3 · questions.json 4 → 5 (2026-11-21, 엔진 1.9.0, 사용자 요청 — 여러 개 고르기 인터록 · 개조식)
+    - 여러 개 고르는 질문에 함께 못 고르는 선택지 규칙(DIM_LOCKS · ASP_LOCKS · PQ_LOCKS). 길이 · 전달 방식 · 문서 제작 방법은 여러 개로
+      (문서 제작 방법의 취향 값은 문자열 → 목록). 출처 위치 · 화면 글에 짝 선택지. 말투에 개조식, 개조식 기호 층 질문을 새로
+    - 규칙이 이미 있거나(사용자 구조 편집) 선택지가 모자라면 그 질문은 건드리지 않는다
   id 는 그대로 두므로(콘텐츠 형태 material_type 등) 취향 항목의 범위(scope)·질문 조건은 그대로 맞는다.
   dimensions.json 과 questions.json 은 버전을 따로 센다(LATEST_DIMS · LATEST_QS).
   파일을 바꾸면 knowledge/02_변경이력.md 에 한 줄 남긴다.
@@ -45,8 +51,8 @@ sys.dont_write_bytecode = True  # 설치 폴더(플러그인 캐시)에 __pycach
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-LATEST_DIMS = 2
-LATEST_QS = 4
+LATEST_DIMS = 3
+LATEST_QS = 5
 LATEST = LATEST_DIMS  # 옛 이름(dimensions.json 기준) — 밖에서 쓰던 코드를 위해 남긴다
 MOTION_FF = ['html', 'mp4', 'other']  # 움직임이 있는 파일 형식(HTML · 영상) + 기타(모름 → 물음). MP4 · 기타는 사용자 확인 2026-11-09
 NOTES = {  # 올린 버전마다 변경이력 한 줄에 적을 말
@@ -55,6 +61,72 @@ NOTES = {  # 올린 버전마다 변경이력 한 줄에 적을 말
     ('questions.json', 3): '질문 은행 v3(엔진 1.3.0): P2.6 움직임 질문은 파일 형식에 HTML · MP4 · 기타가 있을 때만(MP4 · 기타는 사용자 확인) · '
                            'P2.7 레퍼런스 질문 2개는 2부에서 뺌 — 인터뷰 맨 앞 「레퍼런스 먼저」 화면으로 옮김(취향 항목은 그대로)',
     ('questions.json', 4): '질문 은행 v4(엔진 1.4.0): P2.6 움직임 질문의 파일 형식 조건을 뺌 — 파일 형식과 상관없이 묻는다(사용자 결정 2026-11-09 「숨기지 않음으로 되돌리기」)',
+    ('dimensions.json', 3): '구조 v3(엔진 1.9.0): 여러 개 고르기 인터록 — 함께 못 고르는 선택지(없음 · 알아서는 혼자, 생성 허용 셋 중 하나 등), '
+                            '방향 · 크기는 그 질문이 적용되는 파일 형식이 하나면 하나만, 길이는 자료 종류(영상 · 발표 · 문서)마다 하나씩',
+    ('questions.json', 5): '질문 은행 v5(엔진 1.9.0): 인터록(교육 장치 · 사람 표시 · 금지 목록의 「없음」 혼자, 전달 방식 여러 개 · 「모두」 혼자), '
+                           '문서 제작 방법 여러 개(형식마다), 출처 「각주 + 끝에 참고문헌」 · 화면 글 「키워드 + 하단 자막」 짝 선택지, '
+                           '말투에 개조식 · 개조식 기호 층 질문(P1.2.outline_marks)',
+}
+# ---------- 1.9.0 (2026-11-21): 여러 개 고르기 인터록 · 개조식 (사용자 2026-11-21 — 문항별 분석) ----------
+# 질문 정의의 칸: 선택지 solo:true(그것만 혼자) · 선택지 excludes:[id…](서로 막음) · 질문 one_of:[[id…]…](묶음 안에서 하나만)
+# · 차원 one_unless_many:'<차원 id>'(그 차원에서 이 질문이 적용되는 값을 하나만 골랐으면 이 질문도 하나만). 앱 GUI-Interview.html lockClash · 검사 check_store.py
+LOCK_SRC = '사용자 2026-11-21(다중 선택 인터록 — 문항별 분석)'
+DIM_LOCKS = {
+    'audience_needs': {'solo': ['none']},
+    'orientation': {'one_unless_many': 'file_format'},
+    'format': {'one_unless_many': 'file_format'},
+    'sources': {'one_of': [['gen_full', 'gen_staging', 'gen_none']],
+                'excludes': {'none': ['user_docs', 'user_photos', 'user_cad', 'user_video', 'user_data']}},
+    'series': {'one_of': [['single', 'part', 'new_series']]},
+    'other_agents': {'solo': ['none']},  # 「알아서」는 혼자가 아님 — 지난 프로젝트 기록에 codex + auto(교차 검토 R01 클로드 6)
+    'frame': {'solo': ['none']},
+    'html_features': {'solo': ['none']},
+    'length': {'to_multi': True,
+               'one_of': [['v_1', 'v_3', 'v_10', 'v_30', 'v_30p'], ['t_15', 't_50', 't_120', 't_day'],
+                          ['doc_1', 'doc_5', 'doc_20', 'doc_50', 'doc_50p']],
+               'desc': '자료 종류(영상·음성 / 발표·수업 / 문서)마다 하나씩 고른다 — 같은 묶음에서는 하나만. 챕터별 시간 배분은 인터뷰 뒤에 계산해 제안한다.'},
+}
+ASP_LOCKS = {
+    'P1.4.ai_phrasing': {'solo': ['none']},
+    'P4.3.people_display': {'solo': ['none']},
+    'P4.4.edu_devices': {'solo': ['none']},
+    'P4.1.method_doc': {'to_multi': True},  # 형식마다 방법이 하나(선택지마다 파일 형식 조건) — 형식을 여럿 고르면 방법도 여럿
+}
+TO_MULTI_ASPECTS = ('P4.1.method_doc',)  # 취향 값(문자열)을 목록으로 바꿔 줄 항목
+PQ_LOCKS = {'delivery': {'to_multi': True, 'solo': ['all'], 'text': '결과물 전달 방식 (여러 개)'}}
+ASP_ADD_OPTS = {
+    'P1.5.source_position': [('footnote', {'id': 'footnote_end', 'label': '각주 + 끝에 참고문헌 모음', 'source': LOCK_SRC})],
+    'P2.5.on_screen_text': [('keywords', {'id': 'keywords_caption', 'label': '키워드 + 하단 자막 한 줄', 'source': LOCK_SRC})],
+    'P1.1.formality': [('plain', {'id': 'outline', 'label': '개조식 (~ 발생 · ~ 설치 · ~함 · ~됨, 끝 마침표 없음)',
+                                  'source': 'Generic report-writing formality option'})],
+}
+OUTLINE_MARKS = {
+    'id': 'P1.2.outline_marks', 'sub': 'P1.2', 'type': 'single', 'text': '개조식 기호 층은? (글 양식 · 말투가 개조식이 아니면 「해당 없음」)',
+    'source': '사용자 2026-11-21(개조식 진화) · 개조식 규칙 · 보고서 문체 기준표(공개 보고서 20편)',
+    # 문서 · 발표 형식일 때만 묻는다(답하지 않았으면 보여 줌) — 대화형 영상 등에 묻지 않게(교차 검토 R02 클로드 2)
+    'applies_when': {'file_format': ['docx', 'hwpx', 'pptx', 'html', 'other']},
+    'options': [
+        {'id': 'ox_dash', 'label': 'o / - 두 층 (IITP 사업계획서 발표자료)'},
+        {'id': 'report4', 'label': '제목 → ○ → - → ⦁ (결과 보고서 네 층)'},
+        {'id': 'gov', 'label': '□ → ○ → - → · (공문서 · 사업계획서)', 'source': '추론 — 공공기관 보고서 관례'},
+        {'id': 'numbered', 'label': '1. → 가. → 1) → 가) (번호 체계)', 'source': '추론'},
+        {'id': 'template', 'label': '받은 양식의 기호 그대로'},
+        {'id': 'none', 'label': '해당 없음 (개조식을 쓰지 않음)'},
+    ],
+}
+# 질문끼리 함께 못 고르는 답(인터록은 한 질문 안 — 이것은 두 질문 사이). 앱 · check_store · answers_to_plan 이 알린다(막지는 않음)
+CROSS_LOCKS = [
+    {'id': 'outline_vs_form', 'a': {'P1.1.formality': ['outline']}, 'b': {'P1.2.form': ['sentence', 'narrative', 'story', 'dialogue']},
+     'note': '말투를 개조식으로 고르면 글 양식도 개조식(또는 자료마다 다른 꼴)이어야 함 — 한 문서 한 꼴'},
+    {'id': 'form_vs_formality', 'a': {'P1.2.form': ['outline']}, 'b': {'P1.1.formality': ['polite_written', 'polite_spoken', 'slogan', 'plain', 'mixed']},
+     'note': '글 양식이 개조식이면 끝맺음도 개조식(~ 발생 · ~함 · ~됨) — 「~합니다 · ~한다」로 끝나는 개조식은 쓰지 않음'},
+    {'id': 'marks_without_outline', 'a': {'P1.2.outline_marks': ['ox_dash', 'report4', 'gov', 'numbered', 'template']},
+     'b': {'P1.1.formality': ['polite_written', 'polite_spoken', 'slogan', 'plain', 'mixed'], 'P1.2.form': ['sentence', 'narrative', 'story', 'dialogue']},
+     'note': '개조식 기호 층을 골랐는데 말투 · 글 양식이 모두 개조식이 아님 — 개조식을 쓰지 않으면 기호 층은 「해당 없음」'},
+]
+RELABEL = {  # (질문, 선택지): (옛 이름, 새 이름) — 옛 이름 그대로일 때만 바꾼다(사용자가 고친 이름은 둠)
+    ('P1.2.form', 'mixed'): ('혼합', '혼합 (자료마다 다른 꼴 — 한 자료 안에서는 하나)'),
+    ('format', 'mobile'): ('휴대폰 폭 우선 (세로로 내려 읽기)', '휴대폰 폭 우선 반응형 (세로로 내려 읽기)'),
 }
 INF = '추론'
 TODAY_SRC = '사용자 2026-11-07'
@@ -187,9 +259,92 @@ def _by(lst):
 
 
 def migrate_dims(dims):
-    """dimensions.json 내용을 최신 구조로. 바뀌었으면 (새 내용, True)."""
+    """dimensions.json 내용을 최신 구조로(한 단계씩). 바뀌었으면 (새 내용, True)."""
     d = copy.deepcopy(dims)
-    if int(d.get('version', 1)) >= LATEST_DIMS:
+    v = int(d.get('version', 1))
+    if v >= LATEST_DIMS:
+        return d, False
+    if v < 2:
+        d, _ = _dims_1_to_2(d)
+    _dims_2_to_3(d)
+    d['version'] = LATEST_DIMS
+    return d, True
+
+
+def _apply_lock(x, rule, opt_key):
+    """인터록 규칙 하나를 질문에 넣는다 — 선택지가 다 있을 때만, 이미 규칙이 있으면(사용자가 구조 편집으로 바꿨을 수 있음) 그대로."""
+    opts = x.get(opt_key) or []
+    ids = {o.get('id') for o in opts}
+    if set(rule) <= {'solo'}:  # 「혼자만」 규칙만이면 있는 선택지에만(예: 옛 저장소에 「알아서」가 없으면 「없음」만)
+        rule = {'solo': [i for i in rule['solo'] if i in ids]}
+        if not rule['solo']:
+            return
+    need =set(rule.get('solo', [])) | {i for g in rule.get('one_of', []) for i in g} | set(rule.get('excludes', {}))
+    need |= {i for v in rule.get('excludes', {}).values() for i in v}
+    if not need <= ids or x.get('lock_source') or 'one_of' in x or 'one_unless_many' in x or any('solo' in o or 'excludes' in o for o in opts):
+        return
+    if rule.get('to_multi'):
+        x['type'] = 'multi'
+    if x.get('type') != 'multi':
+        return
+    for o in opts:
+        if o['id'] in rule.get('solo', []):
+            o['solo'] = True
+        if o['id'] in rule.get('excludes', {}):
+            o['excludes'] = list(rule['excludes'][o['id']])
+    for k in ('one_of', 'one_unless_many', 'desc', 'text'):
+        if k in rule:
+            x[k] = copy.deepcopy(rule[k])
+    x['lock_source'] = LOCK_SRC
+
+
+def _dims_2_to_3(d):
+    for x in d.get('dimensions', []):
+        if x.get('id') in DIM_LOCKS:
+            _apply_lock(x, DIM_LOCKS[x['id']], 'values')
+        for o in x.get('values', []):
+            old, new = RELABEL.get((x.get('id'), o.get('id')), (None, None))
+            if old and o.get('label') == old:
+                o['label'] = new
+
+
+def _qs_4_to_5(q):
+    asp = q.setdefault('aspects', [])
+    A = _by(asp)
+    for aid, rule in ASP_LOCKS.items():
+        if aid in A:
+            _apply_lock(A[aid], rule, 'options')
+    P = _by(q.get('project_questions', []))
+    for pid, rule in PQ_LOCKS.items():
+        if pid in P:
+            _apply_lock(P[pid], rule, 'options')
+    for aid, opts in ASP_ADD_OPTS.items():  # 함께 필요한 짝은 한 개 고르기에 짝 선택지로(취향 값이 문자열로 그대로 맞는다)
+        a = A.get(aid)
+        if a and a.get('type') == 'single':
+            have = {o.get('id') for o in a.get('options', [])}
+            for after, o in opts:
+                if o['id'] not in have:
+                    i = next((k + 1 for k, y in enumerate(a['options']) if y.get('id') == after), len(a['options']))
+                    a['options'].insert(i, copy.deepcopy(o))
+    f = A.get('P1.1.formality')
+    if f:
+        for o in f.get('options', []):
+            if o.get('id') == 'slogan' and o.get('label') == '구호체·명사 끝맺음 (느낌표, 대구·반전)':
+                o['label'] = '구호체 (느낌표 · 대구 · 반전 — 홍보 헤드카피)'
+    for (qid, oid), (old, new) in RELABEL.items():
+        for o in (A.get(qid) or {}).get('options', []):
+            if o.get('id') == oid and o.get('label') == old:
+                o['label'] = new
+    if 'cross_locks' not in q:
+        q['cross_locks'] = copy.deepcopy(CROSS_LOCKS)
+    if 'P1.2.outline_marks' not in A and 'P1.2.form' in A:
+        i = next(k for k, a in enumerate(asp) if a.get('id') == 'P1.2.form') + 1
+        asp.insert(i, copy.deepcopy(OUTLINE_MARKS))
+
+
+def _dims_1_to_2(dims):
+    d = copy.deepcopy(dims)
+    if int(d.get('version', 1)) >= 2:
         return d, False
     D = d.setdefault('dimensions', [])
     by = _by(D)
@@ -263,7 +418,7 @@ def migrate_dims(dims):
         scr.insert(pos, {'id': 'SF', 'title': '화면·지면 규격', 'dimensions': ['orientation', 'format']})
     if 'SH' not in ids:
         scr.insert(pos + 1, {'id': 'SH', 'title': 'HTML 화면 구성', 'when': {'file_format': ['html']}, 'dimensions': [x['id'] for x in SH_DIMS]})
-    d['version'] = LATEST_DIMS
+    d['version'] = 2
     return d, True
 
 
@@ -279,6 +434,8 @@ def migrate_qs(qs):
         _qs_2_to_3(q)
     if v < 4:
         _qs_3_to_4(q)
+    if v < 5:
+        _qs_4_to_5(q)
     q['version'] = LATEST_QS
     return q, True
 
@@ -366,6 +523,8 @@ def _old_format(dv):
         dv['format'] = [size]
     else:
         dv.pop('format', None)
+        if not ff:  # PDF · A4 인쇄처럼 지금 질문에 없는 값 — 표시를 남겨 계획이 HTML 로 바꾸지 않고 다시 고르게(R27 코덱스 1)
+            dv['format_was'] = f
     return dv, True
 
 
@@ -396,6 +555,57 @@ def upgrade(store, check_only=False):
                 notes += [NOTES[(name, v)] for v in range(int(old.get('version', 1)) + 1, int(new.get('version', 1)) + 1) if (name, v) in NOTES]
                 if not check_only:  # 줄바꿈 LF 고정: Windows 의 write_text 는 CRLF 로 쓴다
                     p.write_bytes((json.dumps(new, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
+    ts = store / 'knowledge' / 'template_store.json'  # 1.9.0: 템플릿 저장소가 없으면 엔진의 빈 저장소로 만든다(기존 템플릿 활용)
+    st_ts = HERE.parent / 'starter' / 'knowledge' / 'template_store.json'
+    if not ts.exists() and st_ts.exists() and ts.parent.exists():
+        changed.append('knowledge/template_store.json')
+        notes.append('템플릿 저장소(knowledge/template_store.json) 새로 — 「기존 템플릿 활용」 목차')
+        if not check_only:
+            ts.write_bytes(st_ts.read_bytes())
+    ft = store / 'four_team.example.json'  # 1.11.0: example policy for 4team1set main paths. four_team.json itself is never written
+    st_ft = HERE.parent / 'starter' / 'four_team.example.json'
+    if not ft.exists() and st_ft.exists():
+        changed.append('four_team.example.json')
+        notes.append('4team1set 메인 경로 예시(four_team.example.json) 새로 — 읽히지 않는 예시, four_team.json 은 그대로')
+        if not check_only:
+            ft.write_bytes(st_ft.read_bytes())
+    pp = store / 'preferences.json'  # 1.9.0: 여러 개로 바뀐 취향 질문의 값(문자열) → 목록. 손 정렬은 고친 항목만 다시 쓴다
+    if pp.exists():
+        import store_write as SW
+        text = pp.read_bytes().decode('utf-8').replace('\r\n', '\n')
+        try:
+            head, blocks, tail = SW.split_entries(text)
+        except SW.FormatError:
+            blocks = None
+        if blocks is not None:
+            hit = 0
+            for b in blocks:
+                e = b['obj']
+                b['keep'] = not (e.get('aspect') in TO_MULTI_ASPECTS and isinstance(e.get('value'), str))
+                if not b['keep']:
+                    e['value'] = [e['value']]
+                    hit += 1
+            if hit:
+                changed.append('preferences.json')
+                notes.append(f'취향 값 {hit}개를 목록으로({", ".join(TO_MULTI_ASPECTS)} — 여러 개 고르기로 바뀜)')
+                if not check_only:
+                    pp.write_bytes(SW.join_blocks(head, blocks, tail, SW.keep_or_fmt_entry).encode('utf-8'))
+        else:  # 손 정렬이 아닌 보통 JSON — 건너뛰지 않고 값만 바꿔 그대로의 꼴(들여쓰기 2)로 쓴다(교차 검토 R02 코덱스 6)
+            try:
+                pdoc = json.loads(text)
+            except ValueError:
+                pdoc = None
+                notes.append('preferences.json 을 읽지 못해 취향 값 이관을 못 함 — check_store.py 로 확인')
+            hit = 0
+            for e in (pdoc or {}).get('entries', []):
+                if e.get('aspect') in TO_MULTI_ASPECTS and isinstance(e.get('value'), str):
+                    e['value'] = [e['value']]
+                    hit += 1
+            if hit:
+                changed.append('preferences.json')
+                notes.append(f'취향 값 {hit}개를 목록으로({", ".join(TO_MULTI_ASPECTS)}) — 손 정렬은 store_write.py fmt 로 되돌림')
+                if not check_only:
+                    pp.write_bytes((json.dumps(pdoc, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
     pj = store / 'knowledge' / 'projects'
     for f in sorted(pj.glob('*.json')) if pj.exists() else []:
         new, ch = migrate_project(json.loads(f.read_text(encoding='utf-8')))

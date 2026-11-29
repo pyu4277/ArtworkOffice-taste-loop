@@ -1,0 +1,8 @@
+{
+  "about": "4team1set이 켜져 있는 동안 메인 세션이 직접 고칠 수 있는 파일을 프로젝트마다 더하는 예시입니다. 이 파일은 읽히지 않습니다. 쓰려면 같은 내용을 four_team.json 이라는 이름으로 <프로젝트 루트>/.claude/ArtworkOffice-taste-loop-data/ 에 작성하고 main_paths 를 그 프로젝트의 경로로 바꿉니다. 경로는 프로젝트 루트 기준이고, **/ 로 시작하면 지금 작업 폴더 기준입니다. 끝에 / 를 붙이면 폴더 전체입니다. 엔진 폴더, 플러그인 사본, Claude와 Codex 설정과 훅 파일, four_team.json 자신은 넣어도 열리지 않습니다.",
+  "main_paths": [
+    "docs/progress-board.json",
+    "**/materials/progress-notes.md",
+    "notes/"
+  ]
+}

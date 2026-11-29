@@ -1,0 +1,33 @@
+<style>
+.gt-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.gt-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.gt-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.gt-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.gt-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.gt-li{display:flex;gap:.35em}
+.gt-m{flex:none;font-weight:700;color:var(--acc)}
+.gt-t{flex:1;min-width:0;transition:box-shadow .4s}
+.gt-l1{margin-left:1.1em}.gt-l2{margin-left:2.2em}.gt-l3{margin-left:3.3em}
+.gt-p{margin:0}
+.gt-who{flex:none;font-weight:700;color:var(--acc)}
+.gt-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.gt-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.gt-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.gt-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.gt-k1 .gt-i{opacity:1;transform:none}
+.gt-i:nth-child(2){transition-delay:.25s}.gt-i:nth-child(3){transition-delay:.5s}.gt-i:nth-child(4){transition-delay:.75s}.gt-i:nth-child(5){transition-delay:1s}.gt-i:nth-child(6){transition-delay:1.25s}
+.gt-chips{opacity:0;transition:opacity .4s}
+.gt-k2 .gt-chips{opacity:1}
+.gt-k2 .gt-g .gt-t{box-shadow:inset 2px 0 0 var(--acc)}
+.gt-out .gt-body,.gt-out .gt-big,.gt-out .gt-chips{opacity:0}
+.gt-body,.gt-big{transition:opacity .45s}
+.gt-rs *{transition:none!important}
+</style>
+<div class="gt-root"><div class="gt-tag">글 양식 · 이야기형</div><div class="gt-body"><p class="gt-p gt-i">민수는 자석 하나를 구리관에 넣고 손을 뗐다.</p><p class="gt-p gt-i">바로 떨어질 줄 알았는데, 자석은 한참 뒤에야 바닥에 닿았다.</p><p class="gt-p gt-i">관 속에서 무슨 일이 있었던 걸까?</p></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('gt-',1,[400, 5200]);
+</script>

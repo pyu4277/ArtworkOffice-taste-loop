@@ -1,0 +1,12 @@
+{
+  "name": "artworkoffice",
+  "interface": { "displayName": "ArtworkOffice" },
+  "plugins": [
+    {
+      "name": "artworkoffice-taste-loop",
+      "source": { "source": "local", "path": "./plugins/ArtworkOffice-taste-loop" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Education & Research"
+    }
+  ]
+}

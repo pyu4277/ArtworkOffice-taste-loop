@@ -315,6 +315,60 @@ def selftest():
     ok(parse_apply_args(['--by', '--yes'])[2] and parse_apply_args(['--yes', '--by'])[2] and parse_apply_args(['--by='])[2], '값 없는 --by 는 오류(반영하지 않음)')
     ok(parse_apply_args(['--yes', '--by', ''])[2] and parse_apply_args(['--yes', '--by', '   '])[2] and parse_apply_args(['--by=  '])[2], '빈 글 · 빈칸뿐인 --by 도 오류')
     ok(parse_apply_args(['--yse'])[2] is not None, '모르는 인자는 오류')
+    # 1.9.0: 숨은 선택지 · 숨은 묶음의 답은 내보내지 않는다(교차 검토 R03 · R04) — structure.clean_answers
+    import structure as SX
+    qs_doc = {'categories': [{'id': 'P1', 'subs': {'P1.1': '가'}}, {'id': 'P9', 'subs': {'P9.1': '나'}, 'retired': True}],
+              'aspects': [{'id': 'P1.1.s', 'sub': 'P1.1', 'type': 'single', 'options': [{'id': 'old', 'retired': True}, {'id': 'live'}]},
+                          {'id': 'P1.1.m', 'sub': 'P1.1', 'type': 'multi', 'options': [{'id': 'a'}, {'id': 'b', 'retired': True}]},
+                          {'id': 'P9.1.x', 'sub': 'P9.1', 'type': 'single', 'options': [{'id': 'y'}]}],
+              'project_questions': [{'id': 'pq1', 'type': 'single', 'options': [{'id': 'gone', 'retired': True}, {'id': 'ok'}]}]}
+    _, asp, pj = SX.clean_answers({'dimensions': []}, qs_doc, {'aspects': {'P1.1.s': {'choice': 'new', 'value': 'old'}, 'P1.1.m': {'choice': 'new', 'value': 'b'},
+                                                                           'P9.1.x': {'choice': 'new', 'value': 'y'}}, 'project': {'pq1': 'gone'}})
+    ok('P1.1.s' not in asp and 'pq1' not in pj, '한 개 고르기의 숨은(퇴역) 선택지 답은 뺌')
+    ok(asp.get('P1.1.m', {}).get('value') == [], '여러 개 답의 옛 문자열 · 퇴역 선택지도 뺌')
+    ok('P9.1.x' not in asp, '숨은 묶음(category) 안의 답은 뺌')
+    chain = [{'id': 'c0', 'type': 'single', 'values': [{'id': 'yes'}, {'id': 'no'}]}] + [
+        {'id': f'c{i}', 'type': 'single', 'values': [{'id': 'yes'}], 'when': {f'c{i-1}': ['yes']}} for i in range(1, 12)]
+    ans_c = dict({'c0': 'no'}, **{f'c{i}': 'yes' for i in range(1, 12)})
+    dv_c, _, _ = SX.clean_answers({'dimensions': chain}, {}, {'dimensions': ans_c})
+    ok(dv_c == {'c0': 'no'}, '긴 조건 사슬(12단계)도 끝까지 정리 — 첫 답을 바꾸면 뒤의 숨은 답이 모두 빠짐(R18 코덱스 3)')
+    _, asp_n, _ = SX.clean_answers({'dimensions': []}, qs_doc, {'aspects': {'P1.1.s': {'choice': 'new', 'value': 'old', 'note': '남는 의견'}}})
+    ok(asp_n.get('P1.1.s') == {'note': '남는 의견'}, '한 개 고르기의 숨은 선택지 답은 빼도 의견은 남김(R17 코덱스 3)')
+    _, asp2, pj2 = SX.clean_answers({'dimensions': []}, qs_doc, {'aspects': {'P1.1.s': {'choice': 'new', 'value': ['live']}}, 'project': {'pq1': ['ok']}})
+    ok(asp2.get('P1.1.s', {}).get('value') == 'live' and pj2.get('pq1') == 'ok', '여러 개 → 한 개로 바뀐 질문의 목록 답 하나는 그 값으로(멈추지 않음 — R05 코덱스 6)')
+    _, asp3, pj3 = SX.clean_answers({'dimensions': []}, qs_doc, {'aspects': {'P1.1.s': {'choice': 'new', 'value': ['live', 'old']}}, 'project': {'pq1': ['ok', 'gone']}})
+    ok('P1.1.s' not in asp3 and 'pq1' not in pj3, '목록 답이 둘 이상이면 한 개 고르기 답이 아님 → 뺌')
+    dd = {'dimensions': [{'id': 'D1', 'type': 'single', 'values': [{'id': 'x'}, {'id': 'y'}]}, {'id': 'D2', 'type': 'multi', 'values': [{'id': 'x'}]}]}
+    dv4, _, _ = SX.clean_answers(dd, {}, {'dimensions': {'D1': ['x'], 'D2': ['x']}})
+    ok(dv4.get('D1') == 'x' and dv4.get('D2') == ['x'], '차원 한 개 고르기의 한 칸 목록은 그 값으로(R06 코덱스 2)')
+    dv5, _, _ = SX.clean_answers(dd, {}, {'dimensions': {'D1': ['x', 'y'], 'D2': {'a': 1}}})
+    ok('D1' not in dv5 and 'D2' not in dv5, '차원 한 개 고르기의 여러 값 목록 · 사전 값은 뺌(멈추지 않음)')
+    import answers_to_plan as AP
+    import upgrade_store as UPS
+    dvw, _, _ = SX.clean_answers({'dimensions': [{'id': 'file_format', 'type': 'multi', 'values': [{'id': 'html'}]}]}, {}, {'dimensions': {'file_format': ['html'], 'format_was': 'pdf'}})
+    ok('format_was' not in dvw, '파일 형식을 다시 골랐으면 옛 형식 표시는 지움(R28 클로드 1)')
+    ok(UPS.migrate_answers_dims({'format': 'pdf'}).get('format_was') == 'pdf' and 'format_was' not in UPS.migrate_answers_dims({'format': 'html169'}), '옛 답 옮기기: 지금 질문에 없는 PDF · A4 인쇄 형식은 표시를 남김(R27 코덱스 1)')
+    a_s, a_m = qs_doc['aspects'][0], qs_doc['aspects'][1]
+    ok(AP.live_value(a_s, 'old', {}, SX) is None and AP.live_value(a_s, 'live', {}, SX) == 'live', '계획: 퇴역 선택지의 학습값은 기본값으로 되살리지 않음(R05 코덱스 4)')
+    ok(AP.live_value(a_m, ['a', 'b'], {}, SX) == ['a'] and AP.live_value(a_m, ['b'], {}, SX) is None, '계획: 여러 개 학습값도 지금 보이는 것만')
+    ok('\n' not in AP.ref_text([{'kind': 'project', 'label': '첫 줄\n둘째 | 줄'}]) and '¦' in AP.ref_text([{'kind': 'project', 'label': 'a|b'}]), '계획: 참고 글도 표 칸 처리(R19 코덱스 3)')
+    rsec = AP.recommend_section({'recommend': {'stats': {'recommended': 1}, 'items': [{'key': 'asp.x', 'recommended': 'A|B', 'final': 'C|D', 'outcome': 'changed', 'reason': '첫 줄\n둘째 | 줄'}]}})
+    rrow = [l for l in rsec if l.startswith('| `asp.x`')]
+    ok(len(rrow) == 1 and rrow[0].count('|') == 5 and '첫 줄 둘째 ¦ 줄' in rrow[0], '계획: 대화 추천 비교표의 모든 칸 표 칸 처리(R18 코덱스 4)')
+    a_s2 = {'id': 'P1.1.s2', 'type': 'single', 'options': [{'id': 'x'}, {'id': 'y'}]}
+    ok(AP.live_value(a_s2, ['x', 'y'], {}, SX) is None and AP.live_value(a_s2, ['zz', 'x'], {}, SX) == 'x' and AP.live_value(a_m, 'a', {}, SX) == ['a'],
+       '계획: 학습값을 지금 질문 꼴에 맞춤 — 한 개 고르기는 하나 남을 때만, 여러 개는 목록(R12 클로드 1)')
+    ok(AP.answer_value({'choice': 'keep', 'value': None}, a_s, 'old', {}, SX) is None and AP.answer_value({'choice': 'keep', 'value': None}, a_s, 'live', {}, SX) == 'live',
+       '계획: 값 없는 「그대로」도 숨은 학습값을 되살리지 않음(R06 코덱스 1)')
+    ok(AP.answer_value({'choice': 'new', 'value': 'live'}, a_s, 'old', {}, SX) == 'live', '계획: 새로 고른 값은 그대로')
+    ok(all(AP.answer_value({'choice': c, 'value': None}, a_s, 'live', {}, SX) is None for c in ('change', 'new', 'ref')),
+       '계획: 비운 「바꿈 · 새로 · 레퍼런스대로」 답에 학습값 · 지난 방법을 붙이지 않음(R07 코덱스 3)')
+    qs_m = {'aspects': [qs_doc['aspects'][1]], 'project_questions': [{'id': 'pm', 'type': 'multi', 'options': [{'id': 'ok'}]}]}
+    try:
+        _, asp6, pj6 = SX.clean_answers({'dimensions': []}, qs_m, {'aspects': {'P1.1.m': {'choice': 'new', 'value': [{}, ['a'], 'a']}}, 'project': {'pm': [{}, 'ok']}})
+        ok(asp6.get('P1.1.m', {}).get('value') == ['a'] and pj6.get('pm') == ['ok'], '여러 개 답 안의 사전 · 목록 원소는 버림(R07 코덱스 4)')
+    except TypeError as e:
+        ok(False, f'여러 개 답 안의 사전 원소에서 멈춤(R07 코덱스 4): {e}')
     print('자체 시험 통과' if not fails else f'자체 시험 실패 {len(fails)}개')
     return 1 if fails else 0
 
@@ -341,10 +395,10 @@ def cmd_apply(yes, by=None):
     ch = ST.path('knowledge') / '02_변경이력.md'
     if ch.exists():  # 변경이력은 표 — 묶음마다 한 줄(편집 문장은 「 / 」로 잇는다)
         rows = []
-        who = (by or DEFAULT_BY).replace('|', '¦').replace('\n', ' ')
+        who = ' '.join((by or DEFAULT_BY).replace('|', '¦').split())  # 모든 줄바꿈 꼴을 접음(R21 클로드 2)
         for b in done:
-            what = ' / '.join(SX.describe(op, dims_before) for op in b['ops']).replace('|', '¦').replace('\n', ' ')
-            rows.append(f"| {today} | {b.get('lecture') or '-'} | 구조 편집 {b['id']} (편집 {len(b['ops'])}건): {what} | 구조 편집 반영(structure_edits.py) | {(b.get('note') or '편집기 기록').replace('|', '¦')} | {who} |")
+            what = ' '.join(' / '.join(SX.describe(op, dims_before) for op in b['ops']).replace('|', '¦').split())
+            rows.append(f"| {today} | {' '.join(str(b.get('lecture') or '-').replace('|', '¦').split())} | 구조 편집 {b['id']} (편집 {len(b['ops'])}건): {what} | 구조 편집 반영(structure_edits.py) | {' '.join((b.get('note') or '편집기 기록').replace('|', '¦').split())} | {who} |")
         write_lf(ch, insert_after_table(ch.read_text(encoding='utf-8'), rows))
     print(f"반영함: {', '.join(b['id'] for b in done)}. 다음: check_store.py 로 검증·요약을 다시 만들고, 인터뷰 페이지를 다시 만든다.")
     return 0

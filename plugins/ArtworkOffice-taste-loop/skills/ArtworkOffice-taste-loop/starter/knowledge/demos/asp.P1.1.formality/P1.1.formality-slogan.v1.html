@@ -1,0 +1,33 @@
+<style>
+.fg-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.fg-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.fg-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.fg-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.fg-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.fg-li{display:flex;gap:.35em}
+.fg-m{flex:none;font-weight:700;color:var(--acc)}
+.fg-t{flex:1;min-width:0;transition:box-shadow .4s}
+.fg-l1{margin-left:1.1em}.fg-l2{margin-left:2.2em}.fg-l3{margin-left:3.3em}
+.fg-p{margin:0}
+.fg-who{flex:none;font-weight:700;color:var(--acc)}
+.fg-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.fg-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.fg-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.fg-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.fg-k1 .fg-i{opacity:1;transform:none}
+.fg-i:nth-child(2){transition-delay:.25s}.fg-i:nth-child(3){transition-delay:.5s}.fg-i:nth-child(4){transition-delay:.75s}.fg-i:nth-child(5){transition-delay:1s}.fg-i:nth-child(6){transition-delay:1.25s}
+.fg-chips{opacity:0;transition:opacity .4s}
+.fg-k2 .fg-chips{opacity:1}
+.fg-k2 .fg-g .fg-t{box-shadow:inset 2px 0 0 var(--acc)}
+.fg-out .fg-body,.fg-out .fg-big,.fg-out .fg-chips{opacity:0}
+.fg-body,.fg-big{transition:opacity .45s}
+.fg-rs *{transition:none!important}
+</style>
+<div class="fg-root"><div class="fg-tag">말투 · 구호체</div><p class="fg-big fg-i">자석을 놓으면?<br>구리관 속에선 천천히!</p></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('fg-',1,[400, 5200]);
+</script>

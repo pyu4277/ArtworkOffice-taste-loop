@@ -1,0 +1,33 @@
+<style>
+.mg-root{position:absolute;inset:0;display:flex;flex-direction:column;gap:3%;padding:5% 5.5% 4%;font-size:min(3.4vw,5.4vh);line-height:1.45}
+.mg-tag{font-size:.5em;color:var(--muted);letter-spacing:.02em}
+.mg-h{margin:0;font-size:1.02em;letter-spacing:-.02em}
+.mg-big{margin:auto 0;font-size:1.5em;font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--acc)}
+.mg-body{display:flex;flex-direction:column;gap:.28em;font-size:.78em}
+.mg-li{display:flex;gap:.35em}
+.mg-m{flex:none;font-weight:700;color:var(--acc)}
+.mg-t{flex:1;min-width:0;transition:box-shadow .4s}
+.mg-l1{margin-left:1.1em}.mg-l2{margin-left:2.2em}.mg-l3{margin-left:3.3em}
+.mg-p{margin:0}
+.mg-who{flex:none;font-weight:700;color:var(--acc)}
+.mg-form{border:1px dashed var(--muted);border-radius:.3em;padding:2% 3%}
+.mg-chips{display:flex;flex-wrap:wrap;gap:.3em;font-size:.46em;margin-top:auto}
+.mg-chip{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:.05em .6em;background:var(--soft)}
+.mg-i{opacity:0;transform:translateY(.3em);transition:opacity .35s,transform .35s}
+.mg-k1 .mg-i{opacity:1;transform:none}
+.mg-i:nth-child(2){transition-delay:.25s}.mg-i:nth-child(3){transition-delay:.5s}.mg-i:nth-child(4){transition-delay:.75s}.mg-i:nth-child(5){transition-delay:1s}.mg-i:nth-child(6){transition-delay:1.25s}
+.mg-chips{opacity:0;transition:opacity .4s}
+.mg-k2 .mg-chips{opacity:1}
+.mg-k2 .mg-g .mg-t{box-shadow:inset 2px 0 0 var(--acc)}
+.mg-out .mg-body,.mg-out .mg-big,.mg-out .mg-chips{opacity:0}
+.mg-body,.mg-big{transition:opacity .45s}
+.mg-rs *{transition:none!important}
+</style>
+<div class="mg-root"><div class="mg-tag">기호 층 · 공문서</div><div class="mg-body"><div class="mg-li mg-i"><span class="mg-m">□</span><span class="mg-t">실험 개요</span></div><div class="mg-li mg-i mg-l1"><span class="mg-m">○</span><span class="mg-t">구리관 안 · 밖 자석 낙하 비교</span></div><div class="mg-li mg-i mg-l2 mg-g"><span class="mg-m">-</span><span class="mg-t">같은 높이에서 같은 자석을 놓았을 때 구리관 안에서는 관 밖보다 늦게 바닥에 닿음</span></div><div class="mg-li mg-i mg-l3"><span class="mg-m">·</span><span class="mg-t">자석과 낙하 높이는 같게 유지</span></div></div><div class="mg-chips"><span class="mg-chip">끝 마침표 없음</span><span class="mg-chip">기호 다음 한 칸</span><span class="mg-chip">둘째 줄은 글 첫머리에 맞춤</span></div></div>
+<script>
+(function(P,N,T){var R=document.querySelector('.'+P+'root');if(!R)return;var C=R.classList,i=0;
+function all(f){for(var j=1;j<=N;j++)C[f](P+'k'+j)}
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){all('add');return}
+function step(){setTimeout(function(){if(i<N){i++;C.add(P+'k'+i);step()}else{C.add(P+'out');setTimeout(function(){C.add(P+'rs');all('remove');C.remove(P+'out');void R.offsetWidth;C.remove(P+'rs');i=0;step()},550)}},T[i])}
+step()})('mg-',2,[400, 2600, 4200]);
+</script>
