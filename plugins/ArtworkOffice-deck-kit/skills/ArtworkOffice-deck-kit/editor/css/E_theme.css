@@ -1,0 +1,82 @@
+/* 색과 틀의 기본값 — 숯색 틀 + 금빛 강조(덱 소스 폴더에 css/E_theme.css 를 두면 그 파일이 이 파일 대신 쓰임)
+   조립(build_deck.py)이 양식의 색을 계열별로 hsl(var(--e-계열-h) calc(var(--e-계열-s)*배수) 명도) 로 바꿔 둔다
+   → 아래 변수만 바꾸면 화면 전체의 색 묶음이 바뀐다(바꾸기 패널의 색 묶음이 이 변수를 고침) */
+:root{
+  --e-b-h:208; --e-b-s:20%;      /* 파랑 계열 → 보조 1 남색(첫 화면 그림의 #405080 안팎) */
+  --e-c-h:200; --e-c-s:16%;      /* 청록 계열 → 남색보다 밝은 강철빛 */
+  --e-g-h:165; --e-g-s:12%;      /* 초록 계열 → 보조 3 풀빛(농업 ICT) */
+  --e-o-h:42;  --e-o-s:22%;      /* 주황 · 노랑 계열 → 보조 2 노을 금빛 */
+  --e-r-h:50;  --e-r-s:92%; --e-r-la:1.306; --e-r-lb:-31.1%;      /* 빨강 계열 → 강조 빨강 #D32316 */
+  --e-p-h:240; --e-p-s:12%;      /* 보라 계열 */
+  --e-tone:#333333; --e-tone-deep:#1F2226; --e-tone-soft:#4D4D4D;   /* 틀의 톤(숯색 — 로고 · 바닥 띠) */
+  --e-t-h:214; --e-t-s:7%;       /* 틀 색을 색상 · 채도로도 둠 — 제목 띠 · 표 머리가 이 값으로 템플릿의 명암 단계를 그대로 그림 */
+  --e-accent:#D4B209;
+}
+/* 틀 색(숯색)을 쓰는 곳 — 번호 상자 · 제목 글 · 제목 띠 · 표 머리 · 지금 교시 탭
+   제목 띠와 표 머리는 템플릿이 파랑 계열로 그린 면이라, 그 요소 안에서만 파랑 계열 변수를 틀 색으로 바꿔 끼운다(명암 단계는 그대로 남음)
+   카드 머리 · 표의 묶음 칸 · 도식의 마디는 보조 1(남색) 그대로 */
+.stage .a-numbox{--a-blue:var(--e-tone); --a-blue-deep:var(--e-tone-deep)}
+.stage :is(.a-pill,.a-pill + .a-dot,.a-th,.a-titlebar,.a-titlebar-fold){--e-b-h:var(--e-t-h); --e-b-s:var(--e-t-s)}
+/* 지금 교시 탭 — 틀 색 면 + 강조 색 밑줄(홈페이지의 「지금 자리」 표시와 같은 쓰임) */
+.stage .a-tabs .a-tab.is-on{background:var(--e-tone); box-shadow:inset 0 calc(-0.085*var(--uy)) 0 var(--e-accent)}
+.stage .a-title{color:var(--e-tone-deep)}
+/* 표지의 과정 이름 띠와 교시 표지 · 쉬는 시간의 위아래 선 — 틀 색에서 보조 1(남색)로 흐름 */
+.stage .a-cover-band{background:linear-gradient(90deg,hsl(var(--e-t-h) var(--e-t-s) 15%) 0,hsl(var(--e-t-h) var(--e-t-s) 21%) 34%,hsl(var(--e-b-h) var(--e-b-s) 31%) 100%)}
+.stage .a-gradline{background:linear-gradient(90deg,hsl(var(--e-t-h) var(--e-t-s) 15%) 0,hsl(var(--e-t-h) var(--e-t-s) 21%) 38%,hsl(var(--e-b-h) var(--e-b-s) 31%) 100%)}
+.stage .a-project{color:var(--e-tone-soft)}
+/* 목차의 소주제 줄(템플릿에 없는 줄 — 대주제 이름 아래에 작게) */
+.a-index-sub{display:flex; align-items:center; font-size:calc(11.5*var(--pt)); color:#595959; white-space:nowrap}
+/* 표지 아래의 사업 분야 낱말 칩 */
+.stage .a-chip.e-chip{font-size:calc(12*var(--pt)); white-space:nowrap}
+/* 교시 표지의 띠 바탕(그림이 오기 전에도 띠가 보이게 — 그림이 스스로 바탕을 그리면 그 아래에 깔림) */
+.e-band{background:linear-gradient(180deg,#F3ECDD 0,#F6EEE2 55%,#EFE3CF 100%)}
+/* 교시 표지의 물음 줄 */
+.stage .a-part-project{color:var(--e-tone-soft)}
+/* 표지의 빛(그림 위에 얹는 빛 점 — 자리는 그림과 함께 온 E01_cover_glow.json 으로 채움) */
+.e-glow{position:absolute; inset:0; pointer-events:none}
+/* 표지의 사업 분야 한 줄(머리 글 칩 + 값) */
+.e-fields{display:flex; align-items:center; font-size:calc(13*var(--pt)); font-weight:700; color:var(--e-tone-deep); white-space:nowrap}
+
+/* ── 정보 항목(표지 · 위 띠) — 조립이 app/info.json 의 항목을 data-info 상자에 넣음 ──
+   상자 안 = CI 그림(.e-info__logo) · 머리 글 칩(.e-info__k) · 글(.e-info__text) — data-info-as 로 글 / CI / 둘 다를 고름
+   꺼진 항목은 hidden(자리를 차지하지 않음) · CI 상자(.e-ci · .e-slot)는 둘레에 CI 높이의 1/5 이상 빈 자리 */
+.stage [data-info][hidden],.stage [data-slot][hidden]{display:none !important}
+.stage .e-info{display:flex; align-items:center; gap:calc(0.24*var(--uy)); min-width:0; white-space:nowrap}
+.stage .e-info__logo{display:block; flex:0 0 auto; height:100%; width:auto; max-width:none}
+.stage .e-info[data-info-as="logo"] > .e-info__text,.stage .e-info[data-info-as="logo"] > .e-info__k{display:none}
+.stage .e-info[data-info-as="text"] > .e-info__logo{display:none}
+.stage .e-info__text:empty{display:none}
+.stage .e-info__k.a-chip{flex:0 0 auto; align-self:stretch; height:auto; padding:0 calc(0.30*var(--uy)); font-size:calc(11*var(--pt)); font-weight:500}
+/* 표지 — 과정 이름 띠 · 큰 제목(두 줄) · 부제 · 그 밖의 줄 */
+.stage .a-cover-band.e-info{gap:0}
+.stage .a-cover-band.e-info .e-info__text{font-size:calc(20*var(--pt)); letter-spacing:calc(0.3*var(--pt))}
+.stage .a-cover-title.e-cv-title{display:block; font-size:calc(38*var(--pt)); line-height:1.16; letter-spacing:calc(-0.4*var(--pt)); color:var(--e-tone-deep)}
+.stage .e-cv-sub{font-size:calc(17*var(--pt)); font-weight:500; color:#333}
+.stage .e-cv-project{font-size:calc(13*var(--pt)); font-weight:700; color:var(--e-tone-soft)}
+.stage .e-cv-sm{font-size:calc(11*var(--pt)); font-weight:500; color:#404040}
+.stage .e-cv-sm .e-info__k.a-chip{font-size:calc(10*var(--pt))}
+.stage .e-cv-aud{font-size:calc(13*var(--pt)); font-weight:700; color:var(--e-tone-deep)}
+.stage .e-cv-name{font-size:calc(15*var(--pt)); font-weight:700; color:var(--e-tone-deep)}
+.stage .e-cv-line{font-size:calc(12*var(--pt)); font-weight:500; color:#333}
+.stage .e-cv-ver{justify-content:flex-end; font-size:calc(10*var(--pt)); color:#595959}
+/* 표지의 CI 상자 — 안쪽 여백 = 상자 높이의 1/7(= CI 높이의 1/5) · 글 첫머리와 CI 의 왼쪽 끝이 한 줄 */
+.stage .e-ci{justify-content:flex-start; padding:calc(var(--h)*var(--uy)/7); font-size:calc(16*var(--pt)); font-weight:700; color:var(--e-tone-deep)}
+/* 위 띠의 정보 자리 두 곳(틀 frame/E_frame.html) — 왼쪽 작은 칸은 가운데, 오른쪽 긴 칸은 가는 세로선 뒤에 왼쪽 맞춤 */
+/*   칸을 넘지 않게: 칸은 가로로 잘라 무대 밖 · 옆 칸 · 교시 탭 밑으로 나가지 않음 · 글은 줄어드는 자리가 되어 끝을 말줄임
+     --ei-fs = 칸 폭에 맞춘 글자 배율(정보 항목 모듈이 재서 넣음 — 0.7 쯤까지, 14 px 아래로는 안 내림)
+     --ei-ls = CI 그림마다 눈맞춤 배율(app/info.json 의 logo_scale) · --pk-ci = 고른 항목 모듈의 CI 크기 — 셋을 곱함(고른 항목의 같은 규칙보다 앞서게 선택자를 더 좁힘) */
+.stage .e-slot{padding:calc(var(--h)*var(--uy)/7) calc(0.30*var(--uy)); font-size:calc(11.5*var(--pt)*var(--ei-fs,1)); font-weight:700; letter-spacing:calc(-0.2*var(--pt)); color:var(--e-tone-soft); overflow-x:clip}
+.stage .e-slot .e-info__logo{height:calc(0.64*var(--uy))}
+.stage .e-slot.e-info .e-info__logo[data-logo]{height:calc(0.64*var(--uy)*var(--ei-ls,1)*var(--pk-ci,1))}
+.stage .e-slot .e-info__text{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
+.stage .e-slot .e-info__k.a-chip{font-size:calc(11*var(--pt)*var(--ei-fs,1))}
+.stage .e-slot--l{justify-content:center}
+.stage .e-slot--r{justify-content:flex-start; padding-left:calc(0.40*var(--uy)); border-left:calc(0.75*var(--pt)) solid #C9CED3}
+.stage[data-o-topband="tone"] .e-slot:not(.e-slot--foot){color:rgba(255,255,255,.92)}
+.stage[data-o-topband="tone"] .e-slot--r{border-left-color:rgba(255,255,255,.35)}
+.stage .e-slot--l{justify-content:flex-end}
+.stage .e-slot--foot{justify-content:flex-end; border-left:0; padding-left:0; padding-right:calc(0.10*var(--uy))}
+/* 목차 위 글 — 과정 이름 띠 글(작게) 위, 큰 제목 아래 */
+.stage .a-index-title.e-idx{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(0.20*var(--uy))}
+.stage .a-index-title.e-idx .e-idx__band{font-family:var(--ff); font-weight:700; font-size:calc(13*var(--pt)); letter-spacing:calc(0.3*var(--pt)); color:var(--e-tone-soft)}
+.stage .a-index-title.e-idx .e-idx__main{font-size:calc(24*var(--pt))}

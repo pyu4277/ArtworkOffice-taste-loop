@@ -1,0 +1,196 @@
+{
+ "name": "양식 B",
+ "cm": [
+  27.52,
+  19.05
+ ],
+ "pt_px": 2.0,
+ "ref": "ref4",
+ "parts": [
+  "B_parts.css",
+  "B_parts2.css",
+  "B_parts3.css"
+ ],
+ "page_sets": {
+  "V001": [
+   "B00_frame.html",
+   "B01_cover.html",
+   "B02_index.html",
+   "B03_section_cover.html",
+   "B04_label_rows.html",
+   "B05_org_profile.html",
+   "B06_three_columns.html",
+   "B12_goal_table.html",
+   "B13_year_result.html"
+  ],
+  "V002": [
+   "B00_frame.html",
+   "B01_cover.html",
+   "B02_index.html",
+   "B03_section_cover.html",
+   "B04_label_rows.html",
+   "B05_org_profile.html",
+   "B06_three_columns.html",
+   "B07_pictures_glow_band.html",
+   "B08_color_label_table.html",
+   "B09_full_picture.html",
+   "B10_four_screens.html",
+   "B11_pictures_caption.html",
+   "B12_goal_table.html",
+   "B13_year_result.html",
+   "B14_year_result_next.html",
+   "B15_evidence.html",
+   "B16_test_report.html",
+   "B17_press.html",
+   "B18_effect.html",
+   "B19_budget_table.html",
+   "B20_end.html",
+   "B21_video.html",
+   "B22_blank_body.html",
+   "B23_derive_arrow.html"
+  ],
+  "V003": [
+   "B00_frame.html",
+   "B01_cover.html",
+   "B02_index.html",
+   "B03_section_cover.html",
+   "B04_label_rows.html",
+   "B05_org_profile.html",
+   "B06_three_columns.html",
+   "B07_pictures_glow_band.html",
+   "B08_color_label_table.html",
+   "B09_full_picture.html",
+   "B10_four_screens.html",
+   "B11_pictures_caption.html",
+   "B12_goal_table.html",
+   "B13_year_result.html",
+   "B14_year_result_next.html",
+   "B15_evidence.html",
+   "B16_test_report.html",
+   "B17_press.html",
+   "B18_effect.html",
+   "B19_budget_table.html",
+   "B20_end.html",
+   "B21_video.html",
+   "B22_blank_body.html",
+   "B23_derive_arrow.html"
+  ],
+  "V004": [
+   "B00_frame.html",
+   "B01_cover.html",
+   "B02_index.html",
+   "B03_section_cover.html",
+   "B04_label_rows.html",
+   "B05_org_profile.html",
+   "B06_three_columns.html",
+   "B07_pictures_glow_band.html",
+   "B08_color_label_table.html",
+   "B09_full_picture.html",
+   "B10_four_screens.html",
+   "B11_pictures_caption.html",
+   "B12_goal_table.html",
+   "B13_year_result.html",
+   "B14_year_result_next.html",
+   "B15_evidence.html",
+   "B16_test_report.html",
+   "B17_press.html",
+   "B18_effect.html",
+   "B19_budget_table.html",
+   "B20_end.html",
+   "B21_video.html",
+   "B22_blank_body.html",
+   "B23_derive_arrow.html"
+  ]
+ },
+ "groups": [
+  [
+   "틀 · 표지 · 구분",
+   [
+    "B00",
+    "B22",
+    "B01",
+    "B02",
+    "B03",
+    "B20",
+    "B21"
+   ]
+  ],
+  [
+   "본문",
+   [
+    "B04",
+    "B05",
+    "B06",
+    "B13",
+    "B14",
+    "B18"
+   ]
+  ],
+  [
+   "표",
+   [
+    "B08",
+    "B12",
+    "B19"
+   ]
+  ],
+  [
+   "도식과 그림",
+   [
+    "B07",
+    "B09",
+    "B10",
+    "B11",
+    "B23"
+   ]
+  ],
+  [
+   "증빙 자료",
+   [
+    "B15",
+    "B16",
+    "B17"
+   ]
+  ]
+ ],
+ "group_from": 19,
+ "titles": {
+  "B00": "공통 틀(원본 18장 기준)",
+  "B01": "B-01 표지(원본 1장)",
+  "B02": "B-02 목차(원본 2장)",
+  "B03": "B-03 대주제 표지(원본 3장)",
+  "B04": "B-04 라벨 칸(원본 4장)",
+  "B05": "B-05 기관 소개(원본 6장)",
+  "B06": "B-06 3단 비교(원본 8장)",
+  "B12": "B-12 목표 · 실적 표(원본 16장)",
+  "B13": "B-13 연차 실적 첫 장(원본 18장)",
+  "B07": "B-07 그림 2단 + 강조 띠(원본 9장)",
+  "B08": "B-08 색 라벨 열 표 + 그림(원본 11장)",
+  "B09": "B-09 전면 그림(원본 12장)",
+  "B10": "B-10 화면 4칸(원본 13장)",
+  "B11": "B-11 사진 묶음 + 알약 캡션(원본 14장)",
+  "B14": "B-14 연차 실적 이어지는 장(원본 19장)",
+  "B15": "B-15 성과 증빙(원본 39장)",
+  "B16": "B-16 시험 성적서(원본 50장)",
+  "B17": "B-17 홍보 자료(원본 56장)",
+  "B18": "B-18 기대 효과(원본 58장)",
+  "B19": "B-19 예산 표(원본 60장)",
+  "B20": "B-20 끝(원본 61장)",
+  "B21": "B-21 시연 영상(원본 62장)",
+  "B22": "B-22 본문 빈 쪽(원본 18장 기준)",
+  "B23": "B-23 그림 → 도출 화살 → 그림(원본 64장)"
+ },
+ "rule_use": {
+  "h": "위 띠 · 쪽 제목 · 본문 테두리 틀 · 라벨 칸과 내용 판 · 단의 머리와 몸 · 목록 상자 · 표 · 묶음 상자와 띠 머리 · 그림 자리 · 알약 캡션 · 색 라벨 칸 · 연파랑 상자 · 깔때기 화살 · 끝 장의 사진 판",
+  "v": "목차 위 로고 자리 · 대주제 표지의 로고 자리 · 아래 화살 · 영상 한 칸",
+  "vv": "화살 상자와 번호 · 목차의 CONTENTS 글 · 두 줄 근거 쪽 표기",
+  "vl": "소제목 알약 · 목차 구슬 · 붉은 리본 라벨 · 초록 구슬 · 마름모 기호 · 검은 구슬 기호",
+  "vr": "오른쪽 위 장식 그림과 로고 자리 · 쪽 번호 · 목차 오른쪽 장식 그림 · 예산 표의 단위 표기 · 끝 장의 기관 약칭",
+  "g": "표지의 약칭과 로고 줄 · 대주제 표지의 사업 이름 · 라벨 칸의 기관 로고 자리 · 끝 장의 작은 영문"
+ },
+ "finder": {
+  "V002": "B_finder.html",
+  "V003": "B_finder.html",
+  "V004": "B_finder.html"
+ }
+}

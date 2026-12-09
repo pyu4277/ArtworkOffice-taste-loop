@@ -1,0 +1,111 @@
+/* DECK_PRESENT_STYLE — 발표용(E_present)의 꼴
+   쓰이는 곳 둘: 조립(build_deck.py — app/E_*.css 로 저절로 들어감) · 명령줄 도구(도구/present_only.py — 앞 판 최종본의 머리(head) 끝에 이 파일을 넣음 — 그래서 이 파일에는 꺾쇠 붙은 태그 글을 쓰지 않음)
+   ① 발표용 파일(html[data-present-only]) — 편집 틀을 첫 그리기부터 숨김(화면에서만 · 인쇄는 화면 틀의 규칙 그대로)
+   ② 발표 설정(넘김 줄 「설정」 단추 · 메뉴 · 차례 · 단축키 안내 · 화면 가림 · 알림 줄)
+   색은 화면 틀의 변수(--sh-*)를 그대로 씀 — 발표용 파일에서는 그 변수를 PC 의 밝게 · 어둡게 설정에 맞추고, 「둘레 바탕」으로 고르면 그 값이 먼저 */
+
+/* ── ① 발표용 파일: 편집 틀 숨김 ───────────────────────── */
+@media screen{
+  html[data-present-only] :is(.app-head,.app-toc,.app-tree,.app-panel,.sb-grip,.app-toast,.nv-full,.hd-full),
+  html[data-present-only] .pg .cap{display:none !important}
+}
+
+/* 둘레 바탕 — 세 상태: 표식 없음(PC 설정 따름) · data-pr-theme="light" · "dark" */
+@media (prefers-color-scheme:dark){
+  html[data-present-only]:not([data-pr-theme="light"]){
+    --sh-bg:#15181C; --sh-face:#22262C; --sh-face2:#2B3038; --sh-line:#454B55; --sh-ink:#F1F3F5; --sh-sub:#C3C8D0;
+    --sh-on:#F1F3F5; --sh-on-ink:#15181C; --sh-mark:#FF8A7A; --sh-focus:#8AB4FF; --sh-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
+  }
+}
+html[data-present-only][data-pr-theme="dark"]{
+  --sh-bg:#15181C; --sh-face:#22262C; --sh-face2:#2B3038; --sh-line:#454B55; --sh-ink:#F1F3F5; --sh-sub:#C3C8D0;
+  --sh-on:#F1F3F5; --sh-on-ink:#15181C; --sh-mark:#FF8A7A; --sh-focus:#8AB4FF; --sh-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
+}
+html[data-present-only][data-pr-theme="light"]{
+  --sh-bg:#ECEEF1; --sh-face:#FFFFFF; --sh-face2:#F4F6F8; --sh-line:#C9CED6; --sh-ink:#1F2226; --sh-sub:#4A5058;
+  --sh-on:#1F2226; --sh-on-ink:#FFFFFF; --sh-mark:#C4281C; --sh-focus:#1D5FD0; --sh-shadow:0 1px 2px rgba(20,24,30,.10),0 6px 18px rgba(20,24,30,.08);
+}
+
+/* 특수효과 없이 넘기기 — 쪽 안의 차례 등장 · 키워드 차례 · 번호 올라가기는 화면 틀의 「다 나타난 모습」(인쇄 때와 같은 길)으로 멈추고, 여기서는 새 쪽이 나타나는 움직임만 끔 */
+html[data-pr-nofx] .pg.is-on .stage-fit{animation:none !important}
+
+/* ── ② 넘김 줄의 「설정」 단추 · 상태 글 ─────────────────── */
+.pr-stat{display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 6px; font-size:var(--sh-fs2,14px); color:var(--sh-sub); font-variant-numeric:tabular-nums}
+.pr-stat:empty{display:none}
+.pr-stat b{padding:2px 9px; border:1px solid var(--sh-line); border-radius:999px; background:var(--sh-face); font-weight:500; white-space:nowrap}
+.pr-stat .pr-clock{min-width:4.2em; text-align:center; font-weight:700; color:var(--sh-ink)}
+.app-nav .pr-open{font-weight:700}
+/* 넘김 줄 표시 — auto(멈추면 숨김 · 화면 틀 그대로) · show(늘 보이기) · hide(늘 숨기기 — 설정을 연 동안 · 넘김 줄에 포커스가 있는 동안 · 무대 바깥을 누른 뒤 잠시는 보임) */
+html[data-pr-nav="show"] .app.is-full .app-nav,
+html[data-pr-open] .app.is-full .app-nav,
+html[data-pr-peek] .app.is-full .app-nav{opacity:1 !important; pointer-events:auto !important}
+html[data-pr-nav="hide"]:not([data-pr-open]):not([data-pr-peek]) .app.is-full .app-nav:not(:focus-within){opacity:0 !important; pointer-events:none !important}
+html[data-pr-open] .app.is-full.is-idle{cursor:auto}
+
+/* ── 발표 설정의 공통 꼴(메뉴 · 차례 · 단축키 안내) ───────── */
+.pr-ui{font-size:16px; line-height:1.45; color:var(--sh-ink); -webkit-text-size-adjust:100%; text-align:left; word-break:keep-all}
+.pr-ui,.pr-ui *{box-sizing:border-box}
+.pr-ui[hidden]{display:none !important}
+.pr-ui h2{margin:0; font-size:18px; font-weight:700; line-height:1.3}
+.pr-ui h3{margin:0 0 6px; font-size:14px; font-weight:700; color:var(--sh-sub)}
+.pr-ui :is(button,input){font:inherit; font-size:15px; line-height:1.25; color:var(--sh-ink); min-height:40px; min-width:40px; margin:0; padding:6px 12px; border:1px solid var(--sh-line); border-radius:6px; background:var(--sh-face)}
+.pr-ui button{cursor:pointer}
+.pr-ui button:hover:not(:disabled){border-color:var(--sh-sub)}
+.pr-ui button:disabled{opacity:.45; cursor:default}
+.pr-ui :is(button,input):focus-visible{outline:3px solid var(--sh-focus); outline-offset:1px}
+.pr-ui button:is([aria-pressed="true"],[aria-checked="true"],[aria-current="page"]){background:var(--sh-on); color:var(--sh-on-ink); border-color:var(--sh-on); font-weight:700}
+.pr-ui input[type="number"]{width:5.4em; text-align:right; font-variant-numeric:tabular-nums}
+.pr-ui kbd{display:inline-block; min-width:1.5em; margin-left:6px; padding:1px 5px; border:1px solid currentColor; border-radius:4px; font:inherit; font-size:14px; font-weight:500; line-height:1.2; text-align:center; opacity:.72}
+.pr-note{margin:6px 0 0; font-size:14px; line-height:1.45; color:var(--sh-sub)}
+.pr-note[hidden]{display:none}
+@media (pointer:coarse){ .pr-ui :is(button,input){min-height:44px} }
+
+/* 메뉴 — 넓은 화면: 오른쪽 아래(넘김 줄 위) · 좁은 화면: 아래 가장자리에 화면 폭으로 */
+.pr-menu{position:fixed; right:12px; bottom:60px; z-index:60; width:min(400px,calc(100vw - 16px)); max-height:calc(100vh - 72px); max-height:calc(100dvh - 72px); overflow:auto; overscroll-behavior:contain;
+  padding:12px 14px 14px; border:1px solid var(--sh-line); border-radius:12px; background:var(--sh-face); box-shadow:0 2px 6px rgba(0,0,0,.18),0 12px 36px rgba(0,0,0,.28)}
+.pr-hd{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.pr-sec{margin-top:12px; padding-top:10px; border-top:1px solid var(--sh-line)}
+.pr-sec--top{margin-top:10px}
+.pr-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px}
+.pr-row + .pr-row,.pr-sw + .pr-row,.pr-row + .pr-wide,.pr-note + .pr-sw{margin-top:8px}
+.pr-row--eq > *{flex:1 1 0; min-width:0}
+.pr-wide{display:block; width:100%}
+.pr-sw{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; text-align:left}
+.pr-sw b{flex:none; min-width:2.2em; text-align:center; font-weight:700}
+.pr-row .pr-sw{flex:1 1 12em; width:auto}
+@media (max-width:599px){
+  .pr-menu{left:8px; right:8px; bottom:8px; width:auto; max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px)}
+}
+
+/* 차례 · 단축키 안내 — 화면 가운데 상자(바탕을 누르면 닫힘) */
+.pr-dlg{position:fixed; inset:0; z-index:70; display:grid; place-items:center; padding:12px; background:rgb(0 0 0 / .5)}
+.pr-dlg__box{display:flex; flex-direction:column; width:min(820px,100%); max-height:100%; border:1px solid var(--sh-line); border-radius:12px; background:var(--sh-face); box-shadow:0 12px 40px rgba(0,0,0,.4); overflow:hidden}
+.pr-dlg--help .pr-dlg__box{width:min(600px,100%)}
+.pr-dlg__hd{flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-bottom:1px solid var(--sh-line)}
+.pr-dlg__body{flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 14px 14px}
+.pr-toc h3{position:sticky; top:0; z-index:1; margin:0; padding:12px 0 6px; font-size:15px; color:var(--sh-ink); background:var(--sh-face)}
+.pr-toc ol{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); gap:4px 8px}
+.pr-toc li{min-width:0}
+.pr-toc button{display:flex; align-items:center; gap:10px; width:100%; text-align:left}
+.pr-toc button b{flex:none; min-width:2.2em; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; color:var(--sh-sub)}
+.pr-toc button[aria-current="page"] b{color:inherit}
+.pr-toc button span{min-width:0; overflow-wrap:anywhere}
+.pr-keys{display:grid; grid-template-columns:minmax(7.5em,auto) minmax(0,1fr); gap:0; margin:6px 0 0}
+.pr-keys dt,.pr-keys dd{margin:0; padding:7px 0; border-bottom:1px solid var(--sh-line); font-size:15px}
+.pr-keys dt{padding-right:14px; font-weight:700; white-space:nowrap}
+.pr-keys dt kbd{margin-left:0}
+@media (max-width:599px){ .pr-keys dt{white-space:normal} }
+
+/* 화면 잠시 가리기 — 검게 · 하얗게(아무 키 · 누름으로 돌아옴) */
+.pr-blank{position:fixed; inset:0; z-index:90; display:flex; align-items:flex-end; justify-content:center; margin:0; padding:0 12px 18px; border:0; cursor:none}
+.pr-blank[hidden]{display:none}
+.pr-blank[data-c="black"]{background:#000; color:#9AA0A8}
+.pr-blank[data-c="white"]{background:#fff; color:#6A7078}
+.pr-blank span{font-size:14px; line-height:1.4}
+
+/* 알림 줄 — 단축키로 바꾼 설정 · 치고 있는 쪽 번호 */
+.pr-tag{position:fixed; left:50%; bottom:64px; z-index:65; width:max-content; max-width:min(calc(100vw - 24px),560px); word-break:keep-all; overflow-wrap:anywhere; margin:0; padding:8px 16px; transform:translateX(-50%); border-radius:8px; background:var(--sh-on); color:var(--sh-on-ink); font-size:15px; line-height:1.45; text-align:center; box-shadow:0 4px 16px rgba(0,0,0,.3); pointer-events:none}
+.pr-tag[hidden]{display:none}
+
+/* 인쇄 · PDF — 발표 설정의 것은 하나도 싣지 않음 */
+@media print{ .pr-ui,.pr-blank,.pr-tag,.pr-stat,.pr-open{display:none !important} }

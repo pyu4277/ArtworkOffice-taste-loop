@@ -1,0 +1,169 @@
+/* 양식 A — 넷째 묶음의 부품(A-16 · A-17 · A-19 · A-21 · A-22)과 앞 묶음에서 그림 자리였던 것을 도형으로 다시 그린 부품 */
+
+/* ── 색 번호 목록(A-10) ── */
+.a-nobox{display:flex; align-items:center; justify-content:center; background:#fff; border:calc(0.75*var(--pt)) solid #000; font-family:var(--ff-serif); font-size:calc(12*var(--pt)); line-height:1; color:#000}
+.a-colortag{--c:#BD0100; display:flex; align-items:center; justify-content:center; background:var(--c); color:#fff; font-size:calc(12.5*var(--pt)); line-height:1; white-space:nowrap}
+.a-colortext{display:flex; align-items:center; color:#000; font-size:calc(12.5*var(--pt)); line-height:1; word-spacing:.22em; white-space:nowrap}
+.a-colorline{--c:#BB0300; background:var(--c)}
+
+/* ── 줄인 조각(A-11 맺음 줄) — 안쪽 좌표는 줄이기 전 값 그대로 ── */
+.a-shrink{--ux:calc(64.6465px*var(--sx,1)); --uy:calc(51.4286px*var(--sy,1)); --pt:calc(1.8143px*var(--sy,1));
+  position:absolute; left:0; top:0; width:calc(27.20*var(--ux)); height:calc(4.74*var(--uy))}
+/* 줄이는 법 = 자리 · 크기 · 글자 단위(--ux --uy --pt)를 이 안에서만 줄임 — transform 으로 줄이면 줄이기 전 크기가 쪽 아래로 넘쳐 인쇄에서 마지막 줄이 잘림 */
+
+/* ── 단계 흐름(A-15) ── */
+.a-stepchev{--c0:#5B7FCE; --c1:#3164BD; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 calc(0.5*var(--uy)) 0 calc(0.7*var(--uy));
+  color:#fff; font-weight:700; font-size:calc(12*var(--pt)); line-height:1.15; letter-spacing:calc(-0.6*var(--pt)); white-space:nowrap; text-shadow:0 calc(0.6*var(--pt)) calc(1.2*var(--pt)) rgba(0,0,0,.3);
+  background:linear-gradient(180deg,rgba(255,255,255,.34) 0,rgba(255,255,255,0) 26%),linear-gradient(180deg,var(--c0),var(--c1));
+  clip-path:polygon(0 0, calc(100% - 0.55*var(--uy)) 0, 100% 50%, calc(100% - 0.55*var(--uy)) 100%, 0 100%, calc(0.68*var(--uy)) 50%)}
+.a-stepbox{--c:#5B9BD5; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#F2F2F2; border:calc(2.25*var(--pt)) solid var(--c);
+  color:#000; font-weight:700; font-size:calc(9*var(--pt)); line-height:1.2; letter-spacing:calc(-0.5*var(--pt)); text-align:center; white-space:nowrap}
+.a-stepbox p.a-stepbox__sub{align-self:stretch; font-weight:400; font-size:calc(7.5*var(--pt)); text-align:left; padding-left:calc(0.5*var(--uy) + .8em); text-indent:-.8em}
+.a-stepbox p.a-stepbox__sub::before{content:"-"; display:inline-block; width:.8em; text-indent:0}
+.a-downarrow::before{content:""; position:absolute; left:50%; top:0; bottom:calc(0.12*var(--uy)); border-left:calc(1.25*var(--pt)) solid #000; transform:translateX(-50%)}
+.a-downarrow::after{content:""; position:absolute; left:50%; bottom:0; width:calc(0.2*var(--uy)); height:calc(0.18*var(--uy)); background:#000; clip-path:polygon(0 0,100% 0,50% 100%); transform:translateX(-50%)}
+.a-cxn--step path{stroke:#000; stroke-width:3.6px; stroke-dasharray:none; stroke-linejoin:miter}
+.a-cxn--step marker path{fill:#000}
+
+/* ── 순환 고리(A-15) — svg 좌표 단위 0.01 cm ── */
+.a-cycle svg{position:absolute; left:0; top:0; width:100%; height:100%; overflow:visible}
+.a-cycle text{font-family:var(--ff); font-weight:700; fill:#000; text-anchor:middle}
+.a-cycle__mid text{font-size:45px; letter-spacing:-1.5px}
+.a-cycle__on text{font-size:47px; letter-spacing:-1.5px}
+.a-cycle__on text.in{letter-spacing:2.5px}                                         /* 아래쪽 조각 — 글 길이 안으로 굽어 글자 머리가 모이므로 자간을 벌림 */
+.a-cycle__j circle{fill:#fff}
+
+/* ── A-16 머리 문장 + 관계 그림 ── */
+.a-bigline{display:flex; flex-direction:column; justify-content:center; padding-top:calc(0.11*var(--uy)); text-align:center; font-family:"나눔고딕","NanumGothic",var(--ff); font-weight:700;
+  font-size:calc(20*var(--pt)); line-height:1.875; color:#000; white-space:nowrap}
+.a-bigline .a-red{font-family:inherit}
+.a-chevband{--c:#001F5F; display:flex; align-items:center; justify-content:center; padding:0 calc(0.55*var(--uy)); background:var(--c); color:#fff; font-size:calc(11*var(--pt)); line-height:.9;
+  letter-spacing:calc(-1.5*var(--pt)); white-space:nowrap; clip-path:polygon(0 0, calc(100% - 0.52*var(--uy)) 0, 100% 50%, calc(100% - 0.52*var(--uy)) 100%, 0 100%, calc(0.52*var(--uy)) 50%)}
+.a-pic--shadow{border:calc(0.25*var(--pt)) solid #000; border-style:solid; background:#fff; box-shadow:calc(1.6*var(--pt)) calc(1.6*var(--pt)) calc(3*var(--pt)) rgba(0,0,0,.35)}
+
+/* ── A-17 구성도 + 세 열 칸 + 아래 두 단 목록 ── */
+.a-colbox{border:calc(1.5*var(--pt)) solid #000; background:#fff}
+.a-colhead{display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(11*var(--pt)); line-height:1; color:#000; white-space:nowrap}
+.a-colcell{--c:#D9D9D9; display:flex; flex-direction:column; align-items:center; justify-content:center; background:var(--c); color:#000; font-size:calc(10*var(--pt)); line-height:1.14;
+  letter-spacing:calc(-1*var(--pt)); text-align:center; white-space:nowrap}
+.a-colcell--line{border:calc(1*var(--pt)) solid #262626}
+.a-headband{background:linear-gradient(180deg,#F2F2F2,#D9D9D9)}
+.a-bodypanel{background:rgba(255,255,255,.95)}
+.a-footband{background:linear-gradient(180deg,#D9D9D9,#F2F2F2)}
+.a-headtext{display:flex; align-items:center; justify-content:flex-start; font-weight:700; font-size:calc(12*var(--pt)); line-height:1; color:#035F90; white-space:nowrap}
+.a-sidelist{font-weight:700; font-size:calc(12*var(--pt)); line-height:1; color:#404040; letter-spacing:calc(-1*var(--pt)); white-space:nowrap; display:flex; align-items:center}
+.a-sidelist::before{content:"·"; padding-right:.3em}
+.a-vrule{border-left:calc(0.75*var(--pt)) solid #BFBFBF; width:0}
+.a-colrule{border-top:calc(1.5*var(--pt)) solid #000; height:0}
+
+/* ── A-19 도넛 그래프 + 금액 표 ── */
+.a-haze{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.75)),linear-gradient(90deg,#DCDCDC 0,#F1F1F1 22%,#E6E6E6 48%,#F4F4F4 70%,#DADADA 100%)}
+.a-cardband{--c0:#035F90; --c1:#024F7B; background:linear-gradient(90deg,var(--c0),var(--c1)); border-radius:calc(0.16*var(--uy)) calc(0.16*var(--uy)) 0 0}
+.a-undershade{background:linear-gradient(180deg,rgba(217,217,217,.8),rgba(217,217,217,0))}
+.a-donut svg{position:absolute; left:0; top:0; width:100%; height:100%; overflow:visible}
+.a-donut text{font-family:var(--ff); font-weight:700; font-size:38.8px; fill:#404040; text-anchor:middle; letter-spacing:-1px}
+.a-cxn--lead path{stroke:#D0D0D0; stroke-width:1.6px; stroke-dasharray:none}
+.a-leadname{display:flex; flex-direction:column; justify-content:flex-end; font-size:calc(10.6*var(--pt)); line-height:1.2; color:#404040; white-space:nowrap; padding-left:calc(0.36*var(--uy))}
+.a-leadname::before{content:""; position:absolute; left:0; bottom:.32em; width:calc(0.13*var(--uy)); height:calc(0.17*var(--uy)); background:#AEAEAE; clip-path:polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%, 60% 50%)}
+.a-leadval{--c:#255E91; display:flex; align-items:center; font-weight:700; font-size:calc(12.5*var(--pt)); line-height:1; color:#404040; white-space:nowrap}
+.a-leadval b{color:var(--c)}
+.a-legend{display:flex; align-items:center; font-size:calc(6*var(--pt)); line-height:1; color:#404040; letter-spacing:calc(-0.5*var(--pt)); white-space:nowrap}
+.a-legend::before{content:""; flex:0 0 calc(0.37*var(--uy)); height:calc(0.22*var(--uy)); margin-right:calc(0.14*var(--uy)); background:var(--c,#5B9BD5)}
+.a-unit{text-align:right; font-size:calc(6*var(--pt)); line-height:1.2; color:rgba(64,64,64,.5); white-space:nowrap}
+.a-fhead{--c0:#0083C4; --c1:#006DA4; display:flex; align-items:center; justify-content:center; border-radius:calc(0.077*var(--uy)); color:#fff; font-weight:700; font-size:calc(12.5*var(--pt));
+  line-height:1; letter-spacing:calc(-0.5*var(--pt)); white-space:nowrap; text-shadow:calc(0.7*var(--pt)) calc(0.7*var(--pt)) calc(1*var(--pt)) rgba(0,0,0,.25);
+  background:linear-gradient(180deg,rgba(255,255,255,.19) 0,rgba(255,255,255,0) 50%),linear-gradient(180deg,var(--c0),var(--c1))}
+.a-fhead--main{--c0:#035F90; --c1:#024F7B; font-family:var(--ff-title); font-size:calc(14*var(--pt))}
+.a-fhead--sub{--c0:#00A6E2; --c1:#078ADB; font-size:calc(11*var(--pt)); border-radius:calc(0.04*var(--uy))}
+.a-fhead--pct{--c0:#16AFAB; --c1:#16AFAB; font-size:calc(11*var(--pt)); border-radius:calc(0.04*var(--uy))}
+.a-fhead--sum{--c0:#636363; --c1:#595959}
+.a-fhead .a-thin{font-weight:400}
+.a-ftable{display:grid; grid-template-columns:calc(2.91*var(--ux)) calc(2.91*var(--ux)) calc(2.98*var(--ux)) calc(1.62*var(--ux)) calc(2.99*var(--ux)) calc(1.61*var(--ux)) calc(2.99*var(--ux)) calc(1.62*var(--ux)) calc(2.98*var(--ux)) calc(1.62*var(--ux)) 1fr;
+  grid-template-rows:calc(0.89*var(--uy)) calc(0.89*var(--uy)) calc(0.90*var(--uy)) calc(0.89*var(--uy)) 1fr; font-size:calc(10*var(--pt)); line-height:1; color:#525252; letter-spacing:calc(-0.4*var(--pt))}
+.a-ftable > div{display:flex; align-items:center; justify-content:center; text-align:center; border-top:1.5px dotted #D9D9D9; border-left:1.5px dotted #D9D9D9; white-space:nowrap}
+.a-ftable > div.r1{border-top:0}
+.a-ftable > div.k{border-left:0; background:rgba(3,60,123,.05); font-weight:700; font-size:calc(11*var(--pt)); color:#404040; letter-spacing:calc(-1*var(--pt)); line-height:1.25}
+.a-ftable > div.k2{border-left:1.5px dotted #D9D9D9}
+.a-ftable > div.s{background:rgba(242,242,242,.76)}
+.a-ftable > div.nt{border-top:0}
+
+/* ── A-22 붙임 문서 쪽 — 세로 문서를 붙인 꼴: 문서 덩어리는 모양(가로 세로 비율)을 지킨 채 쪽 한가운데에 놓음 ── */
+.dg{--gx:14.85}
+.a-doc,.a-doctitle,.a-doctag,.a-docname,.a-docno,.a-doccap,.a-dtbl,.a-dbox{--ff-doc:Arial,"Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif; --ff-dot:"함초롬돋움","HCR Dotum","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;
+  font-family:var(--ff-doc); color:#000; letter-spacing:calc(-0.3*var(--pt))}
+.a-doc{font-size:calc(8.48*var(--pt)); line-height:1.2}
+.a-doc p{padding-top:calc(3.39*var(--pt))}
+.a-doc p.w{padding-top:0; line-height:1.6; position:relative; top:calc(1.7*var(--pt))}   /* 여러 줄 문단 — 줄 간격 133.3%(글꼴 줄 높이 1.2 × 1.333 = 1.6), 문단 앞 0 · 줄 간격이 줄 위에 붙는 것을 맞추려 1.7pt 내림 */
+.a-doc p.o{padding-left:calc(0.474*var(--uy)); text-indent:calc(-0.449*var(--uy))}
+.a-doc p.o::before{content:"○"; display:inline-block; width:calc(0.449*var(--uy)); text-indent:0; font-family:"Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif}
+.a-doc p.sq{padding-left:calc(0.474*var(--uy)); text-indent:calc(-0.449*var(--uy)); margin-left:calc(-0.6*var(--uy))}
+.a-doc p.sq::before{content:"□"; display:inline-block; width:calc(0.449*var(--uy)); text-indent:0}
+.a-doc p.h{padding-left:calc(0.773*var(--uy)); text-indent:calc(-0.246*var(--uy))}
+.a-doc p.h::before{content:"-"; display:inline-block; width:calc(0.246*var(--uy)); text-indent:0; font-family:Arial,sans-serif}
+.a-doc p.a{padding-left:calc(0.98*var(--uy)); text-indent:calc(-0.449*var(--uy))}
+.a-doc p.a::before{content:"⇨"; display:inline-block; width:calc(0.449*var(--uy)); text-indent:0}
+.a-doc p.d{padding-left:calc(1.287*var(--uy)); text-indent:calc(-0.264*var(--uy))}
+.a-doc p.d::before{content:"·"; display:inline-block; width:calc(0.264*var(--uy)); text-indent:0}
+.a-doc p.t{padding-left:calc(1.72*var(--uy)); text-indent:calc(-0.329*var(--uy))}
+.a-doc p.t::before{content:"‣"; display:inline-block; width:calc(0.329*var(--uy)); text-indent:0}
+.a-doc p.n{padding-left:calc(1.59*var(--uy))}                                   /* 본문 속 번호 줄(① ② — 번호는 글자로 넣음) */
+.a-doc p.org{padding-top:calc(4.7*var(--pt)); text-align:right; font-size:calc(7.07*var(--pt))}
+.a-doc p.cap{text-align:center; padding-top:calc(0.71*var(--pt))}
+.a-doc p.cap.gap{padding-top:calc(6.11*var(--pt))}
+.a-doc p.cap.sm{font-size:calc(7.07*var(--pt)); padding-top:calc(5.5*var(--pt))}
+.a-doc p.note{font-size:calc(5.66*var(--pt)); padding-top:calc(3.85*var(--pt)); padding-left:calc(1.14*var(--uy))}
+.a-doc b{font-weight:700}
+.a-doctitle{display:flex; align-items:center; font-weight:700; font-size:calc(8.48*var(--pt)); line-height:1; white-space:nowrap}
+.a-docmark{display:flex; align-items:center; justify-content:center; border:calc(0.6*var(--pt)) solid #000; font-family:var(--ff-serif); font-size:calc(6.4*var(--pt)); line-height:1; color:#000}
+.a-doctag{--c:#BD0100; display:flex; align-items:center; justify-content:center; background:var(--c); color:#fff; font-family:var(--ff-dot); font-weight:700; font-size:calc(7.78*var(--pt)); line-height:1; letter-spacing:calc(-0.42*var(--pt)); white-space:nowrap}
+.a-docname{display:flex; align-items:center; font-size:calc(7.78*var(--pt)); line-height:1; white-space:nowrap}
+.a-docline{--c:#BB0300; background:var(--c); box-shadow:0 0 0 calc(0.25*var(--pt)) #FFCACA}
+.a-docno{display:flex; align-items:center; justify-content:center; font-family:var(--ff-dot); font-size:calc(7.07*var(--pt)); line-height:1; letter-spacing:calc(1*var(--pt)); white-space:nowrap}
+.a-doccap{display:flex; align-items:center; justify-content:center; font-size:calc(8.48*var(--pt)); line-height:1; white-space:nowrap}
+.a-doccap--b{font-weight:700}
+.a-pic--doc{border:1.5px dashed #9AA9B6; background:#F6F8FA; color:#6F7F8D}
+.a-pic--doc .a-pic__t{font-size:calc(8*var(--pt))}
+.a-pic--doc .a-pic__s{font-size:calc(6.4*var(--pt))}
+.a-dbox{border:calc(0.25*var(--pt)) solid #000}
+/* 붙임 문서의 표 — 선 0.25pt 검정, 글자 7pt, 칸 여백 왼쪽 · 오른쪽 0 */
+.a-dtbl{font-size:calc(7*var(--pt))}
+.a-dtbl table{width:100%; height:100%; border-collapse:collapse; table-layout:fixed; font-size:inherit; line-height:1.2; letter-spacing:calc(-0.3*var(--pt))}
+.a-dtbl td,.a-dtbl th{border:calc(0.25*var(--pt)) solid #000; min-width:0; padding:0; text-align:center; vertical-align:middle; font-weight:400; overflow:hidden; word-break:keep-all}
+.a-dtbl th{font-family:var(--ff-dot); font-weight:700; padding-top:calc(0.2*var(--uy)); vertical-align:top}
+.a-dtbl th.nar{padding-top:calc(0.05*var(--uy)); line-height:1.15}
+.a-dtbl th.s{padding-top:calc(0.06*var(--uy))}                                          /* 낮은 머리 줄(0.45 cm 안팎) — 위 여백을 줄임 */
+.a-dtbl .g1 th,.a-dtbl .g1 td{background:#E4E4E4; font-weight:400; font-family:var(--ff-doc)}
+.a-dtbl .g2 th,.a-dtbl .g2 td{background:#F1F1F1; font-weight:400; font-family:var(--ff-doc)}
+.a-dtbl td.l{text-align:left}
+.a-dtbl td.r{text-align:right; padding-right:calc(0.1*var(--uy))}
+.a-dtbl td.b{font-weight:700}
+.a-dtbl td.m{vertical-align:middle; padding-top:0}
+.a-dtbl td p{padding:0}
+.a-dtbl td.l p{padding-left:calc(0.176*var(--uy))}
+.a-dtbl td.pic{padding:0; vertical-align:middle}
+.a-dtbl--legend{font-size:calc(8*var(--pt))}
+.a-dtbl--legend table{height:auto; border-collapse:separate; border-spacing:0}
+.a-dtbl--legend td{border:0; padding:calc(0.019*var(--uy)) 0 0 0; vertical-align:middle; white-space:nowrap}
+.a-dtbl--legend td.tag{background:var(--c); color:#fff; font-family:var(--ff-dot); font-weight:700}
+.a-dtbl--legend tr.ln td{padding:0; background:linear-gradient(var(--c),var(--c)) top/100% calc(4.5*var(--pt)) no-repeat}
+.a-dtbl--legend td.w1{text-align:right}
+.a-dtbl--legend td.w2{text-align:left; padding-left:calc(0.09*var(--uy))}
+.a-dtbl--legend td.mk{font-family:var(--ff-serif)}
+.a-roundtop{border-radius:calc(0.16*var(--uy)) calc(0.16*var(--uy)) 0 0}
+.a-part-title--annex{font-size:calc(48*var(--pt)); align-items:center}
+.a-doc{padding-top:calc(0.166*var(--uy))}
+.a-doc--t0{padding-top:calc(0.025*var(--uy))}
+.a-doc .frac{display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; text-indent:0; font-size:calc(7.07*var(--pt)); line-height:1.15; padding:0 .3em}
+.a-doc .frac span:first-child{border-bottom:calc(0.5*var(--pt)) solid #000}
+.a-dtbl--legend::after{content:""; position:absolute; left:0; right:0; top:100%; margin-top:calc(-2.25*var(--pt)); height:calc(4.5*var(--pt)); background:#751D6D}   /* 마지막 글 줄 아래의 밑줄 — 원본처럼 표 아래 테두리에 반씩 걸침(표 밖으로 다 내리면 아래 제목 글을 덮음) */
+.a-dpic{display:flex; align-items:center; justify-content:center; margin:0 auto; border:1.5px dashed #9AA9B6; background:#F6F8FA; color:#6F7F8D; font-weight:700; font-size:calc(8*var(--pt))}
+.a-doc > p:first-child{padding-top:0}                                               /* 글 상자의 첫 문단 — 문단 앞 값이 있어도 띄지 않음(원본 그림에서 확인) */
+.a-doc p.d.nb{padding-left:calc(1.70*var(--uy)); text-indent:calc(-0.68*var(--uy))}   /* 번호 단 가운뎃점 줄 — 둘째 줄을 번호 자리에 맞춤(47장) */
+.a-doc p.d.nb::before{width:calc(0.68*var(--uy))}
+
+/* A-03 꼭지 6 — 오른쪽 아래 그림 다섯 꼴을 흰 판 위에 나란히 보이는 견본 줄(설명 쪽에서만 씀) */
+.a-art5{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:10px; align-items:end; margin:0 0 12px}
+.a-art5 figure{margin:0; min-width:0}
+.a-art5 .sample-wrap{background:#fff; overflow:hidden}
+.a-art5 .sample{min-width:0}
+.a-art5 figcaption{margin-top:4px; color:var(--sub); font-size:14px; text-align:center}

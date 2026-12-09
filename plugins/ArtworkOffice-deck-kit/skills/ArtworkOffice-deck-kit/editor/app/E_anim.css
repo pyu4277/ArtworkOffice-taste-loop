@@ -1,0 +1,16 @@
+/* 발표자료 편집 화면 — 나타나는 효과(E_anim)의 꼴
+   움직임 자체는 E_anim.js 가 Web Animations 로 준다(opacity · transform · clip-path 만 · 끝나면 흔적 없음)
+   여기에는 인쇄 · PDF 에서 다 나타난 모습으로 두는 규칙과 값 패널의 꼴만 둔다 */
+
+/* 인쇄 — 도구의 인쇄(Page.printToPDF)는 beforeprint 를 부르지 않으므로 움직이던 요소도 다 나타난 모습으로(중요 표시가 움직임보다 앞섬)
+   data-an-u 는 움직이는 동안에만 붙음: o = 불투명도(원래 값은 --an-o, 없으면 1) · t = transform(원래 없음) · c = clip-path(원래 없음) */
+@media print{
+  .stage [data-an-u~="o"]{opacity:var(--an-o,1) !important}
+  .stage [data-an-u~="t"]{transform:none !important}
+  .stage [data-an-u~="c"]{clip-path:none !important}
+}
+
+/* 값 패널 — 화면 틀의 패널 꼴(.pn-opt · .lb)을 그대로 쓰고 간격만 */
+.an-opt .an-host{min-width:0}
+.an-opt .pn-why{margin:6px 0 0}
+.an-sum{margin-bottom:14px}

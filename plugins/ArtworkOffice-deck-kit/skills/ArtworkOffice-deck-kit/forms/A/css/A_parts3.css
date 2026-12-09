@@ -1,0 +1,143 @@
+/* 양식 A 셋째 묶음 — 연결 관계도 · 전면 사진 · 큰 그림 + 목록 · 목표 체계 · 연차 표(화살 머리) · 추진 체계도
+   값은 모두 원본(29.7 x 21.0 cm)의 cm · pt 를 --ux · --uy · --pt 로 옮긴 것 */
+
+/* ── 도식 공통: 무대 전체를 덮는 연결선 층 ───────────── */
+.a-cxn{position:absolute; left:0; top:0; width:1920px; height:1080px; overflow:visible; pointer-events:none}
+.a-cxn path{fill:none; stroke:#033C7B; stroke-width:2.27px; stroke-dasharray:3.86 .68}   /* 원본 값은 1.25pt 네모 점선(점 1 : 틈 1) — 원본 그림에서는 점 끝이 굵기 반씩 늘어나 점 1.7 : 틈 0.3 으로 보여 그 꼴로 그림 */
+.a-cxn marker path{fill:#033C7B; stroke:none; stroke-dasharray:none}
+.a-cxn--solid path{stroke-dasharray:none}
+
+/* ── A-08 전면 사진 ────────────────────────────────── */
+.a-pic--photo{border:0; color:#E6EDF3;
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 22px,rgba(255,255,255,.02) 22px 44px),linear-gradient(180deg,#5B6B7A 0,#465463 40%,#38434F 100%)}
+.a-pic--up{justify-content:flex-start; padding-top:calc(4.3*var(--uy))}
+.a-pic--glow{box-shadow:0 0 calc(5*var(--pt)) rgba(112,173,71,.4); background:#FBFCFD; border-color:#8FA0AE; z-index:2}
+.a-logo-slot--glow{box-shadow:0 0 calc(8*var(--pt)) rgba(255,192,0,.4); background:rgba(255,255,255,.9); z-index:3}
+.a-burst--lg{display:flex; align-items:center; justify-content:center}
+.a-burst--lg svg{position:absolute; left:0; top:0}
+.a-burst-word{position:relative; padding-right:calc(0.07*var(--uy)); font-family:"함초롬돋움 확장","함초롬돋움","HCR Dotum",var(--ff); font-weight:400; font-size:calc(14*var(--pt)); line-height:1; color:#FF0000; white-space:nowrap}
+.a-headnote{display:flex; align-items:center; padding-left:calc(0.254*var(--uy)); font-weight:400; font-size:calc(11*var(--pt)); letter-spacing:calc(-1*var(--pt)); line-height:1; color:#000; white-space:nowrap}
+.a-headnote--lg{font-size:calc(18*var(--pt)); letter-spacing:0}
+.a-photocap{display:flex; align-items:center; padding-left:calc(0.127*var(--uy)); font-weight:700; font-size:calc(14*var(--pt)); letter-spacing:calc(-1*var(--pt)); line-height:1; color:#fff; white-space:nowrap;
+  text-shadow:0 0 calc(5*var(--pt)) rgba(0,0,0,.42); z-index:2}
+.a-dot--onphoto{z-index:2; border-color:rgba(251,253,254,.5)}
+.a-moredots{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(0.62*var(--uy)); z-index:3}
+.a-moredots i{display:block; width:calc(0.2*var(--uy)); height:calc(0.2*var(--uy)); border-radius:50%; background:#111}
+
+/* ── A-09 큰 그림 + 목록 ───────────────────────────── */
+.a-olist{padding:calc(0.127*var(--uy)) calc(0.254*var(--uy)); text-align:justify; color:#000}
+.a-olist p.a-olist__1{padding-left:calc(0.631*var(--uy)); text-indent:calc(-0.631*var(--uy)); font-family:var(--ff-title); font-weight:700; font-size:calc(16*var(--pt)); line-height:calc(30.72*var(--pt)); color:#404040}
+.a-olist p.a-olist__1::before{content:"o "}
+.a-olist p.a-olist__2{padding-left:calc(0.90*var(--uy)); text-indent:calc(-0.90*var(--uy)); font-family:"HyhwpEQ",var(--ff-serif); font-weight:400; font-size:calc(12*var(--pt)); line-height:calc(23.04*var(--pt))}
+.a-olist p.a-olist__2::before{content:"- "}
+.a-olist p.a-olist__2--in{padding-left:calc(0.631*var(--uy)); text-indent:calc(-0.631*var(--uy))}
+.a-olist p.a-olist__2--in::before{margin-left:calc(5.3*var(--pt))}
+
+/* ── A-11 연차 표(화살 머리) ───────────────────────── */
+.a-tablebg{background:#EEEEEE}
+.a-arrowhead{--c:#035F90; --d:calc(0.68*var(--uy)); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(0.073*var(--uy)); padding-right:calc(0.2*var(--uy)); color:#fff;
+  background:linear-gradient(180deg,rgba(255,255,255,.19),rgba(255,255,255,0) 36%),var(--c);
+  clip-path:polygon(0 0,calc(100% - var(--d)) 0,100% 50%,calc(100% - var(--d)) 100%,0 100%,var(--d) 50%)}
+.a-arrowhead b{font-family:var(--ff-title); font-weight:700; font-size:calc(14*var(--pt)); line-height:1.2; white-space:nowrap}
+.a-arrowhead span{font-weight:700; font-size:calc(9*var(--pt)); letter-spacing:calc(-0.5*var(--pt)); line-height:1.2; white-space:nowrap}
+.a-coltint{--c:#035F90; background:var(--c); opacity:.1}
+.a-sidelabel{display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#fff; background:linear-gradient(180deg,#595959,#616161)}
+.a-sidelabel--lt{background:linear-gradient(180deg,#9E9E9E,#A6A6A6)}
+.a-sidelabel::before{content:""; position:absolute; left:0; top:calc(0.03*var(--uy)); bottom:calc(0.03*var(--uy)); width:calc(0.10*var(--uy)); background:rgba(217,217,217,.3)}
+.a-sidelabel b{font-family:var(--ff-title); font-weight:700; font-size:calc(12*var(--pt)); letter-spacing:calc(-0.7*var(--pt)); line-height:1.2; white-space:nowrap;
+  text-shadow:calc(1.41*var(--pt)) calc(1.41*var(--pt)) calc(2*var(--pt)) rgba(0,0,0,.3)}
+.a-sidelabel i{font-style:italic; font-weight:700; font-size:calc(12*var(--pt)); letter-spacing:calc(-1*var(--pt)); line-height:1.2; color:#8FAADC}
+.a-sidelabel--lt i{color:#035F90}
+.a-sidelabel--cat b{font-family:var(--ff); font-size:calc(12.5*var(--pt)); letter-spacing:0; line-height:calc(19*var(--pt));
+  text-shadow:calc(2.12*var(--pt)) calc(2.12*var(--pt)) calc(3*var(--pt)) rgba(0,0,0,.43)}
+.a-catwords{display:flex; flex-direction:column; padding:calc(0.127*var(--uy)) calc(0.254*var(--uy)); font-family:var(--ff-title); font-weight:700; font-size:calc(14*var(--pt)); line-height:1.2; white-space:nowrap}
+.a-catwords p{display:flex; justify-content:flex-end; gap:calc(0.62*var(--uy))}
+.a-catwords p + p{padding-top:calc(5.6*var(--pt))}
+.a-catwords--one p{justify-content:flex-start; padding-left:calc(0.53*var(--uy))}
+.stage .a-k1{color:#FF0000}
+.stage .a-k2{color:#0000FF}
+.stage .a-k3{color:#843C0C}
+.stage .a-k4{color:#7030A0}
+.stage .a-k5{color:#AF1592}
+.a-ycell{display:flex; flex-direction:column; background:#fff; padding:calc(0.127*var(--uy)) calc(0.1*var(--uy)) 0 calc(0.28*var(--uy)); font-weight:700; font-size:calc(11*var(--pt)); letter-spacing:calc(-0.7*var(--pt)); line-height:calc(15*var(--pt)); color:#000}
+.a-ycell--mid{justify-content:center; padding-top:0}
+/* 여러 줄 항목의 둘째 줄을 기호 밑이 아니라 글 첫머리에 맞춤(원본은 내어쓰기 없음 — 틀에서 넣음) */
+.a-ycell p{padding-left:.62em; text-indent:-.62em}
+.a-ycell p::before{content:"·"; display:inline-block; width:.62em; text-indent:0}
+
+/* ── A-10 목표 체계 ────────────────────────────────── */
+.a-ftab--lg .a-ftab__body{left:calc(0.17*var(--uy)); width:calc(6.33*var(--uy))}
+.a-ftab--lg .a-ftab__ear{width:calc(0.45*var(--uy)); height:calc(0.24*var(--uy))}
+.a-goalcard{background:#EBF2F6; border:calc(0.5*var(--pt)) solid #BFBFBF; border-radius:calc(0.12*var(--uy)); box-shadow:calc(1.4*var(--pt)) calc(1.4*var(--pt)) calc(3*var(--pt)) rgba(0,0,0,.35)}
+.a-downlabel{--c:#035F90; --d:calc(0.42*var(--uy)); display:flex; flex-direction:column; align-items:center; justify-content:center; padding-bottom:calc(0.12*var(--uy)); text-align:center; color:#fff; background:var(--c);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - var(--d)),50% 100%,0 calc(100% - var(--d)))}
+.a-downlabel::before{content:""; position:absolute; left:0; right:0; top:0; height:calc(0.13*var(--uy)); background:rgba(217,217,217,.3)}
+.a-downlabel b{font-family:var(--ff-title); font-weight:700; font-size:calc(12.5*var(--pt)); letter-spacing:calc(-0.7*var(--pt)); line-height:1.2; white-space:nowrap}
+.a-labelnote{display:flex; align-items:center; justify-content:center; font-family:var(--ff-title); font-weight:700; font-size:calc(12.5*var(--pt)); letter-spacing:calc(-0.7*var(--pt)); line-height:1.2; color:#FF0000; white-space:nowrap}
+.a-goalline{padding:calc(0.127*var(--uy)) calc(0.254*var(--uy)); font-weight:400; font-size:calc(11.5*var(--pt)); line-height:calc(12*var(--pt)); color:#404040; white-space:nowrap}
+.a-goalline b{font-weight:700; color:#00B050}
+
+/* ── A-06 연결 관계도 ──────────────────────────────── */
+.a-shadowcard{background:#fff; box-shadow:calc(2.12*var(--pt)) calc(2.12*var(--pt)) calc(4*var(--pt)) rgba(0,0,0,.4)}
+.a-fadeframe{background:linear-gradient(180deg,#6197BB,rgba(255,255,255,0))}
+.a-panel9{background:#F9F9F9}
+.a-darkband--title{justify-content:center; padding:0 calc(3.31*var(--ux)) 0 0; font-family:var(--ff-title); font-size:calc(24*var(--pt)); letter-spacing:0; line-height:1}
+.a-palearrow--flip svg{transform:scaleX(-1)}
+.a-pillar svg{display:block; width:100%; height:100%; overflow:visible}
+.a-pillhead{display:flex; align-items:center; justify-content:center; border-radius:99px; background:linear-gradient(180deg,#549FB7,#347F98); border:calc(1.25*var(--pt)) solid #fff;
+  box-shadow:calc(0.7*var(--pt)) calc(0.7*var(--pt)) calc(2*var(--pt)) rgba(0,0,0,.25); color:#fff; font-family:var(--ff-title); font-weight:700; font-size:calc(10.5*var(--pt)); line-height:1; white-space:nowrap}
+/* 마디 상자 — 테두리는 안쪽 그림자로 그림(테두리 굵기는 브라우저가 화면 점에 맞춰 깎아 인쇄에서 절반이 되던 것) · 무늬는 원본 그림에서 잰 값(줄 사이 4.9pt · 짙은 줄 1.9pt) */
+.a-node{display:flex; flex-direction:column; justify-content:center; padding:calc(1.5*var(--pt)); box-shadow:inset 0 0 0 calc(1.5*var(--pt)) #BFBFBF; border-radius:calc(0.2*var(--uy));
+  background:repeating-linear-gradient(45deg,#E7E7E7 0,#EBEBEB calc(1.8*var(--pt)),#F2F2F2 calc(2*var(--pt)),#F2F2F2 calc(4.7*var(--pt)),#E7E7E7 calc(4.9*var(--pt))); font-weight:700; font-size:calc(9*var(--pt)); line-height:calc(14*var(--pt)); color:#404040}
+.a-node--15{line-height:calc(15*var(--pt))}
+.a-node__tag{position:absolute; left:0; right:0; top:calc(-0.25*var(--uy)); text-align:center; font-family:var(--ff-num); font-weight:700; font-size:calc(10*var(--pt)); line-height:1; color:#033C7B; white-space:nowrap}
+.a-node p.a-node__h{text-align:center; font-family:var(--ff-title); color:#000; white-space:nowrap}
+.a-node--l{padding:calc(0.3*var(--uy) + 1.5*var(--pt)) calc(0.15*var(--uy) + 1.5*var(--pt)) calc(1.5*var(--pt)) calc(0.25*var(--uy) + 1.5*var(--pt))}
+.a-node--l p.a-node__i{padding-left:calc(0.4*var(--uy)); text-indent:calc(-0.4*var(--uy)); letter-spacing:calc(-1.5*var(--pt))}
+.a-node--l p.a-node__i::before{content:"ㆍ"; padding-right:.35em}
+.a-node--m{padding-top:calc(0.18*var(--uy) + 1.5*var(--pt)); line-height:calc(10.5*var(--pt)); white-space:nowrap}
+.a-node--m p.a-node__i{padding-left:calc(0.11*var(--uy) + 1.7em); text-indent:-1.7em}
+.a-node--m p.a-node__i::before{content:"ㆍ"; padding-right:.7em}
+.a-node--m p.a-node__s{position:relative; padding-left:calc(0.67*var(--uy)); font-family:"굴림","Gulim",var(--ff); color:#FF9900}
+.a-node--m p.a-node__s::before{content:"★"; position:absolute; left:calc(0.14*var(--uy)); top:0; font-family:var(--ff); font-size:calc(9.5*var(--pt)); color:#E3261C; text-shadow:0 calc(0.6*var(--pt)) 0 #8E1410}
+.a-node--r{align-items:center; text-align:center; padding-top:calc(0.12*var(--uy)); white-space:nowrap}
+
+/* ── A-15 추진 체계도 ──────────────────────────────── */
+.a-bodybg{background:#F2F2F2}
+.a-orangeband{display:flex; align-items:center; padding-left:calc(0.86*var(--ux)); background:#C84B05; border:calc(0.5*var(--pt)) solid #CB4848;
+  color:#F2F2F2; font-weight:700; font-size:calc(14.77*var(--pt)); letter-spacing:calc(-0.46*var(--pt)); line-height:1; white-space:nowrap}
+.a-descband{display:flex; align-items:center; padding:0 0 calc(0.08*var(--uy)) calc(0.35*var(--ux)); background:#F2F2F2; color:#000; font-size:calc(10.15*var(--pt)); line-height:1; white-space:nowrap}
+.a-bodyshade{background:linear-gradient(180deg,rgba(127,127,127,.2) 0,rgba(127,127,127,.17) 6%,rgba(255,255,255,0) 100%); pointer-events:none}
+.a-headarrow{--d:calc(0.285*var(--uy)); background:linear-gradient(90deg,#646464,#8F8F8F 50%,#AEAEAE);
+  clip-path:polygon(0 0,calc(100% - var(--d)) 0,100% 50%,calc(100% - var(--d)) 100%,0 100%)}
+.a-whitechev{background:#fff; clip-path:polygon(0 0,50% 0,100% 50%,50% 100%,0 100%,50% 50%)}
+.a-headarrow-t{display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:calc(11.08*var(--pt)); line-height:1; white-space:nowrap}
+.a-funnel{background:linear-gradient(90deg,#B4B4B4,#DEDEDE); clip-path:polygon(0 0,100% 13.46%,100% 86.54%,0 100%)}
+.a-graytri{background:#D9D9D9; clip-path:polygon(0 0,100% 50%,0 100%)}
+.a-grouppanel{background:#F2F2F2; border:1px solid rgba(128,128,128,.75); border-radius:calc(0.62*var(--uy))}
+.a-sysframe{border:calc(1.5*var(--pt)) solid var(--c,#8497B0); border-radius:calc(0.215*var(--uy))}
+.a-sysline::before{content:""; position:absolute; left:0; right:0; top:calc(-0.75*var(--pt)); border-top:calc(1.5*var(--pt)) solid var(--c,#8497B0)}
+.a-syscell{display:flex; flex-direction:column; align-items:center; justify-content:center; background:#DEEBF7; border:calc(0.75*var(--pt)) solid #DEEBF7; border-radius:calc(0.08*var(--uy));
+  color:#000; font-size:calc(7.38*var(--pt)); line-height:1.12; white-space:nowrap}
+.a-syscell--mid{background:#D6DCE5}
+.a-syscell--lg{background:#BDD7EE; font-size:calc(9.23*var(--pt))}
+.a-systag{display:flex; align-items:center; justify-content:center; background:var(--c,#8497B0); color:#fff; font-weight:700; font-size:calc(7.38*var(--pt)); line-height:1; white-space:nowrap}
+.a-sysnode{display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:50%; background:var(--c,#9CB1C4); color:#fff; font-weight:700; font-size:calc(11.08*var(--pt)); line-height:1.2; white-space:nowrap}
+.a-logo-slot--card{background:#fff; border-width:1.5px; box-shadow:0 calc(1.5*var(--pt)) calc(4*var(--pt)) rgba(0,0,0,.3); font-size:calc(8*var(--pt)); z-index:2}
+.a-fxhead{display:flex; align-items:center; justify-content:center; background:var(--c,#8497B0); color:#fff; font-weight:700; font-size:calc(10.15*var(--pt)); line-height:1; white-space:nowrap}
+.a-fxbody{display:flex; flex-direction:column; justify-content:center; padding:0 calc(0.254*var(--uy)); background:#fff; border:calc(1*var(--pt)) solid var(--c,#8497B0);
+  color:#000; font-size:calc(9.69*var(--pt)); line-height:1.2; white-space:nowrap}
+.a-fxbody p{padding-left:calc(0.224*var(--uy)); text-indent:calc(-0.224*var(--uy))}
+.a-fxbody p::before{content:"•"; font-family:Arial,sans-serif; display:inline-block; width:calc(0.224*var(--uy)); text-indent:0}
+.a-fxbody p.a-fx-em{font-weight:700; color:#0000FF}
+.a-updown{display:flex; align-items:center; justify-content:center; color:#002060; font-weight:700; font-size:calc(9.69*var(--pt)); line-height:1; white-space:nowrap}
+.a-updown svg{position:absolute; left:0; top:0; width:100%; height:100%; overflow:visible}
+.a-updown span{position:relative}
+.a-pic--line{border:1px solid #B2B2B2; justify-content:flex-start; align-items:flex-start; text-align:left; padding:calc(0.1*var(--uy)) 0 0 calc(0.14*var(--uy))}
+.a-slant span{display:block; transform:rotate(-28.56deg)}
+.a-slant{display:flex; align-items:center; justify-content:center; color:#0070C0; font-weight:700; font-size:calc(12.92*var(--pt)); line-height:1; white-space:nowrap; z-index:2}
+
+/* 상자에 적힌 글자 크기(data-pt)와 상자의 글자 크기를 맞춤 — 안의 글은 저마다 크기를 따로 가짐 */
+.a-olist{font-size:calc(16*var(--pt))}
+.a-arrowhead{font-size:calc(14*var(--pt))}
+.a-sidelabel--cat,.a-downlabel{font-size:calc(12.5*var(--pt))}

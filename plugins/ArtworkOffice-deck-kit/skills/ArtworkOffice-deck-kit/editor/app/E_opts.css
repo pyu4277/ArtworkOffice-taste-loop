@@ -1,0 +1,270 @@
+/* 발표자료 편집 화면 — 바꾸기 패널의 선택지가 무대에 주는 꼴
+   화면 틀(app/E_app.js)이 무대(.stage)에 data-o-<이름>="값" 을 넣고, 여기서 그 값마다 꼴을 준다 — 선택지의 목록은 app/options.json
+   값의 꼴은 레퍼런스 템플릿 두 편에 실제로 있는 것에서 가져옴(양식 A = a- · 양식 B 의 값은 B_parts.css 에서 옮김)
+   색은 구실 변수(--e-계열-h · --e-계열-s · --e-tone …)로만 씀 — 색 묶음을 바꾸면 함께 바뀜 */
+
+/* ── 구실 변수의 곁가지(값이 없으면 css/E_theme.css 의 톤을 따름) ───────── */
+.stage{--e-nb:var(--e-tone); --e-nb-deep:var(--e-tone-deep); --e-nb-ink:#fff; --e-b0-h:var(--e-b-h); --e-b0-s:var(--e-b-s)}
+.stage .a-numbox{--a-blue:var(--e-nb); --a-blue-deep:var(--e-nb-deep)}
+/* 번호 상자의 숫자 — 숫자 글꼴을 바꾸면 화면 틀이 그 글꼴의 실제 글자 높이를 재서 상자 한가운데에 오게 자리(--e-nb-top)와 크기(--e-nb-fs)를 준다 */
+.stage .a-numbox span{color:var(--e-nb-ink); top:var(--e-nb-top,calc(-0.05*var(--uy))); font-size:calc(28*var(--pt)*var(--e-nb-fs,1))}
+.stage .a-title{color:var(--e-title,var(--e-tone-deep))}
+
+/* ── 본문 쪽의 틀 ─────────────────────────────────── */
+/* 번호 상자 꼴 — 접힌 귀(양식 A · 처음 값) / 화살 상자(양식 B 공통 틀) / 둥근 상자(양식 A 목차의 번호 상자) */
+.stage[data-o-numbox="arrow"] .a-numbox{background:var(--e-nb); clip-path:polygon(0 0,calc(100% - 0.40*var(--uy)) 0,100% 50%,calc(100% - 0.40*var(--uy)) 100%,0 100%)}
+.stage[data-o-numbox="arrow"] .a-numbox::before,.stage[data-o-numbox="arrow"] .a-numbox::after{display:none}
+.stage[data-o-numbox="arrow"] .a-numbox span{left:calc(-0.16*var(--uy))}
+.stage[data-o-numbox="round"] .a-numbox{left:calc(0.30*var(--uy)); width:calc(1.50*var(--uy)); border-radius:calc(0.197*var(--uy));
+  background-color:var(--e-nb); background-image:linear-gradient(180deg,rgba(255,255,255,.19) 0,rgba(255,255,255,0) 36%),linear-gradient(180deg,var(--e-nb),var(--e-nb-deep))}
+.stage[data-o-numbox="round"] .a-numbox::before,.stage[data-o-numbox="round"] .a-numbox::after{display:none}
+.stage[data-o-numbox="round"] .a-numbox span{left:0}
+
+/* 위 띠 — 회색(양식 A · 처음 값) / 틀 색과 흰 제목(양식 B 공통 틀의 색 띠) / 띠 없이 아래 두 색 선(양식 A 목차 · 대주제 표지의 선) */
+.stage[data-o-topband="tone"]{--e-nb:#fff; --e-nb-deep:#E9EDF1; --e-nb-ink:var(--e-tone-deep)}
+.stage[data-o-topband="tone"] .a-topband{background:linear-gradient(180deg,rgba(255,255,255,.13) 0,rgba(255,255,255,0) 42%),linear-gradient(90deg,var(--e-tone-deep) 0,var(--e-tone) 58%,var(--e-tone-soft) 100%)}
+.stage[data-o-topband="tone"] .a-title{color:#fff; text-shadow:none}
+.stage[data-o-topband="tone"] .a-project{color:rgba(255,255,255,.9); text-shadow:none}
+.stage[data-o-topband="tone"] .a-project-rule{border-top-color:rgba(255,255,255,.55)}
+.stage[data-o-topband="tone"] .a-numbox span{text-shadow:none}
+.stage[data-o-topband="tone"] .a-tabs .a-tab{background:color-mix(in srgb,var(--e-tone) 58%,#fff)}
+.stage[data-o-topband="tone"] .a-tabs .a-tab:nth-child(even){background:color-mix(in srgb,var(--e-tone) 48%,#fff)}
+.stage[data-o-topband="line"] .a-topband{
+  background:linear-gradient(90deg,hsl(var(--e-t-h) var(--e-t-s) 15%) 0,hsl(var(--e-t-h) var(--e-t-s) 21%) 38%,hsl(var(--e-b-h) var(--e-b-s) 31%) 100%) left bottom / 100% calc(0.11*var(--uy)) no-repeat}
+
+/* 교시 탭 — 기울어진 탭(양식 A · 처음 값) / 탭 없음(양식 B 공통 틀) */
+.stage[data-o-tabs="none"] .a-tabs{visibility:hidden}
+/* 지금 교시의 탭 — 틀 색 면과 강조 색 밑줄(처음 값 · css/E_theme.css) / 강조 색 면 */
+.stage[data-o-tabon="accent"] .a-tabs .a-tab.is-on{background:var(--e-accent); box-shadow:none}
+.stage[data-o-topband="tone"]:not([data-o-tabon="accent"]) .a-tabs .a-tab.is-on{background:#fff; color:var(--e-tone-deep)}
+
+/* 쪽 번호 — 아래 가운데 꼬리표(양식 A · 처음 값) / 오른쪽 아래(양식 B 공통 틀) / 없음 */
+.stage[data-o-pageno="right"] .a-pageno-tab{visibility:hidden}
+.stage[data-o-pageno="right"] .a-pageno{left:auto; right:calc(0.45*var(--ux)); width:calc(3*var(--uy)); text-align:right; font-size:calc(9.75*var(--pt)); color:#1F2226}
+.stage[data-o-pageno="none"] .a-pageno,.stage[data-o-pageno="none"] .a-pageno-tab{visibility:hidden}
+
+/* ── 모든 쪽 ──────────────────────────────────────── */
+/* 강조 글의 색 — 강조 색(처음 값) / 보조 1 / 보조 2 */
+.stage[data-o-accent="b"] :is(.a-red,.a-redhead,.a-labelnote,.e-bem,.a-fxbody p.a-fx-em){color:hsl(var(--e-b-h) var(--e-b-s) 38%)}
+.stage[data-o-accent="o"] :is(.a-red,.a-redhead,.a-labelnote,.e-bem,.a-fxbody p.a-fx-em){color:hsl(var(--e-o-h) var(--e-o-s) 34%)}
+/* 띠와 표 머리의 색 — 틀 색(처음 값 · css/E_theme.css) / 보조 1 */
+.stage[data-o-band="b"] :is(.a-pill,.a-pill + .a-dot,.a-th,.a-titlebar,.a-titlebar-fold){--e-b-h:var(--e-b0-h); --e-b-s:var(--e-b0-s)}
+
+/* 면의 깊이 — 광택과 그림자(양식 A · 처음 값) / 그림자 없이 평평하게(상자와 글의 그림자, 라벨의 광택을 모두 뺌) */
+.stage[data-o-depth="flat"] :is(div,span,p,b,i,li,td,th){box-shadow:none !important; text-shadow:none !important}
+.stage[data-o-depth="flat"] .a-label{background-image:none; text-shadow:none}
+.stage[data-o-depth="flat"] .a-label::after{display:none}
+.stage[data-o-depth="flat"] .a-romanbox{background-image:none; background-color:hsl(var(--e-b-h) var(--e-b-s) 35%); text-shadow:none}
+.stage[data-o-depth="flat"] .a-numbox::before{background:var(--a-blue-deep)}
+.stage[data-o-depth="flat"] .a-numbox span,.stage[data-o-depth="flat"] .a-title,.stage[data-o-depth="flat"] .a-project,.stage[data-o-depth="flat"] .a-darkband,.stage[data-o-depth="flat"] .a-index-item{text-shadow:none}
+.stage[data-o-depth="flat"] .a-cover-band{background:hsl(var(--e-t-h) var(--e-t-s) 20%)}
+.stage[data-o-depth="flat"] .a-darkband{background:#12222F}
+.stage[data-o-depth="flat"] .a-rowbox{background:#fff}
+.stage[data-o-depth="flat"] .a-index-pane{background:hsl(var(--e-b-h) var(--e-b-s) 30%)}
+
+/* ── 총괄 표지 ─────────────────────────────────────── */
+/* 과정 이름 띠의 꼴 — 사선 끝 띠(양식 A 표지 · 처음 값) / 직각 진한 띠(양식 B 표지의 띠) / 띠 없이 글만 */
+.stage[data-o-coverband="navy"] .a-cover-band{clip-path:none; background:hsl(var(--e-b-h) var(--e-b-s) 26% / .86)}
+.stage[data-o-coverband="clear"] .a-cover-band{clip-path:none; background:none; color:var(--e-tone-deep); box-shadow:inset 0 calc(-0.09*var(--uy)) 0 var(--e-accent)}
+/* 제목 글 — 맨 글(양식 A 표지 · 처음 값) / 흰 막 위(양식 B 끝 장의 흰 막) / 굵은 글과 흰 그림자(양식 A 대주제 표지의 제목) */
+.stage[data-o-covertitle="veil"] .a-cover-title{background:rgba(255,255,255,.8); box-shadow:inset 0 0 0 calc(0.75*var(--pt)) #fff}
+.stage[data-o-covertitle="shadow"] .a-cover-title{font-weight:700; color:var(--e-tone-deep); text-shadow:calc(2.12*var(--pt)) calc(2.12*var(--pt)) 0 rgba(255,255,255,.75)}
+/* 아래 사업 분야 줄의 보임 / 숨김은 정보 항목 모듈(E_info)의 켬 / 끔이 맡음 — 화면 틀 선택지에서 뺌(두 번째 조작부가 되지 않게) */
+
+/* ── 목차 ─────────────────────────────────────────── */
+/* 번호 꼴 — 로마 숫자 상자(양식 A 목차 · 처음 값) / 번호 구슬(양식 B 목차) / 숫자만(양식 A 대주제 표지의 번호) */
+.stage[data-o-tocno="ball"] .a-romanbox{margin-left:calc(0.43*var(--uy)); width:calc(1.18*var(--uy)); border-radius:50%;
+  background-image:radial-gradient(circle at 40% 30%,#F2F2F2 0,#DADADA 42%,#A9A9A9 100%); color:#1F2226; font-size:calc(17*var(--pt)); letter-spacing:0;
+  box-shadow:calc(-3*var(--pt)) calc(3.4*var(--pt)) calc(2.4*var(--pt)) rgba(120,116,116,.55); text-shadow:calc(1.06*var(--pt)) calc(1.06*var(--pt)) calc(1.5*var(--pt)) rgba(0,0,0,.3)}
+.stage[data-o-tocno="bare"] .a-romanbox{background:none; justify-content:flex-end; padding-right:calc(0.30*var(--uy)); color:hsl(var(--e-b-h) var(--e-b-s) 30%); font-size:calc(30*var(--pt)); text-shadow:none}
+/* 항목 틀 — 맨 글(양식 A 목차 · 처음 값) / 알약 막대(양식 B 목차) / 점선 밑줄(양식 A 지표 표의 점선) */
+.stage[data-o-tocitem="bar"] .a-index-item{padding-left:calc(0.60*var(--uy)); border-radius:calc(0.65*var(--uy)); background:linear-gradient(180deg,#fff 0,#E7E6E6 100%); box-shadow:calc(0.7*var(--pt)) calc(1*var(--pt)) 0 #ADABAB}
+.stage[data-o-tocitem="bar"] .a-index-sub{padding-left:calc(0.60*var(--uy))}
+.stage[data-o-tocitem="dotted"] .a-index-sub{border-bottom:calc(0.9*var(--pt)) dotted #8C8C8C}
+.stage[data-o-tocitem="dotted"][data-o-tocsub="hide"] .a-index-item{border-bottom:calc(0.9*var(--pt)) dotted #8C8C8C}
+/* 소주제 줄 */
+.stage[data-o-tocsub="hide"] .a-index-sub{visibility:hidden}
+
+/* ── 교시 표지 ─────────────────────────────────────── */
+/* 띠 위아래 선 — 두 색 선(양식 A 대주제 표지 · 처음 값) / 틀 색 한 줄 / 없음 */
+.stage[data-o-partline="tone"] .a-gradline{background:var(--e-tone)}
+.stage[data-o-partline="none"] .a-gradline{visibility:hidden}
+/* 교시 제목 글 — 흰 그림자(양식 A 대주제 표지 · 처음 값) / 맨 글 / 진한 띠 위 흰 글(양식 B 표지의 띠) */
+.stage[data-o-parttitle="plain"] .a-part-title{text-shadow:none}
+.stage[data-o-parttitle="band"] .a-part-title{align-items:center; background:hsl(var(--e-b-h) var(--e-b-s) 26% / .86); color:#fff; text-shadow:none}
+/* 소주제 목록 — 명조 번호 목록(양식 A · 처음 값) / 고딕 번호 목록 / 숨김 */
+.stage[data-o-partlist="gothic"] .a-part-list,.stage[data-o-partlist="gothic"] .a-part-list__no{font-family:var(--ff)}
+.stage[data-o-partlist="hide"] .a-part-list{visibility:hidden}
+/* 물음 줄 */
+.stage[data-o-partq="hide"] .a-part-project{visibility:hidden}
+
+
+/* ── 본문 쪽의 부품(그 부품이 있는 쪽 종류에서만 패널에 나옴) ──────── */
+/* 요지 띠(쪽 제목 아래의 진한 띠)의 꼴 — 둥근 끝(양식 A · 처음 값) / 직각 끝 / 면 없이 굵은 밑줄 */
+.stage[data-o-pill="square"] .a-pill{border-radius:0}
+.stage[data-o-pill="line"] .a-pill{background:none; border-radius:0; color:hsl(var(--e-b-h) calc(var(--e-b-s)*1.05) 22%); text-shadow:none; box-shadow:inset 0 calc(-0.08*var(--uy)) 0 hsl(var(--e-b-h) calc(var(--e-b-s)*1.04) 28.8%)}
+/* 소제목 띠 — 옅은 띠(양식 A · 처음 값) / 밑줄만 / 글만 */
+.stage[data-o-subpill="line"] .a-pill2{background:none; border-radius:0; box-shadow:inset 0 calc(-0.05*var(--uy)) 0 hsl(var(--e-b-h) calc(var(--e-b-s)*0.6) 72%)}
+.stage[data-o-subpill="bare"] .a-pill2{background:none}
+/* 제목 막대(그림판 위의 막대)의 꼴 — 접힌 모서리(양식 A · 처음 값) / 흰 면과 굵은 밑줄(직각 막대는 그림으로 보니 접힌 모서리와 구별되지 않아 뺌) */
+.stage[data-o-titlebar="line"] .a-titlebar-fold{visibility:hidden}
+.stage[data-o-titlebar="line"] .a-titlebar{clip-path:none; background:#fff; color:hsl(var(--e-b-h) calc(var(--e-b-s)*1.05) 22%); box-shadow:inset 0 calc(-0.09*var(--uy)) 0 hsl(var(--e-b-h) calc(var(--e-b-s)*1.05) 24.5%)}
+.stage[data-o-titlebar="line"] .a-titlebar .e-bar-em{color:hsl(var(--e-r-h) var(--e-r-s) 42%)}
+
+/* ── 비교 · 강조 ───────────────────────────────────── */
+/* 상자 머리의 꼴 — 진한 면(양식 A · 처음 값) / 옅은 면과 진한 글 / 흰 면과 굵은 밑줄 */
+.stage[data-o-boxhead="soft"] .a-boxhead{background:color-mix(in srgb,var(--c) 15%,#fff); color:var(--c); text-shadow:none; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 50%,#fff)}
+.stage[data-o-boxhead="line"] .a-boxhead{background:#fff; border-radius:0; color:var(--c); text-shadow:none; box-shadow:inset 0 calc(-0.10*var(--uy)) 0 var(--c)}
+/* 두 상자의 색 — 보조 1 과 회색(양식 A · 처음 값) / 둘 다 보조 1 / 둘 다 틀 색 */
+.stage[data-o-boxpair="same"] .a-boxhead{--c:hsl(var(--e-b-h) calc(var(--e-b-s)*1.04) 28.8%)}
+.stage[data-o-boxpair="tone"] .a-boxhead{--c:hsl(var(--e-t-h) var(--e-t-s) 23%)}
+/* 바깥 테두리(강조 쪽) — 가는 선(양식 B · 처음 값) / 굵은 틀 색 선 / 없음 */
+.stage[data-o-emframe="bold"] .b-box{border-width:calc(4*var(--pt)); border-color:hsl(var(--e-t-h) var(--e-t-s) 24%)}
+.stage[data-o-emframe="none"] .b-box{border-color:transparent; background:none}
+
+/* ── 본문 틀 ──────────────────────────────────────── */
+/* 이름 상자의 색 — 보조 1(양식 A · 처음 값) / 틀 색 / 보조 1 밝은 쪽 */
+.stage[data-o-label="tone"] .a-label.a-label{--c:hsl(var(--e-t-h) var(--e-t-s) 24%)}
+.stage[data-o-label="c"] .a-label.a-label{--c:hsl(var(--e-c-h) var(--e-c-s) 36%)}
+/* 줄 상자 — 흰 면과 가는 선(양식 A · 처음 값) / 옅은 면과 왼쪽 굵은 선 */
+.stage[data-o-rowbox="tint"] .a-rowbox{background:hsl(var(--e-c-h) var(--e-c-s) 96.5%); border-color:hsl(var(--e-c-h) var(--e-c-s) 86%); border-left:calc(4*var(--pt)) solid hsl(var(--e-b-h) var(--e-b-s) 34%); border-radius:0}
+
+/* ── 단계 ─────────────────────────────────────────── */
+/* 계단 선 */
+.stage[data-o-stair="hide"] .e-stairline{visibility:hidden}
+/* 칸 머리의 꼴 — 진한 면(양식 A · 처음 값) / 흰 면과 굵은 밑줄 */
+.stage[data-o-stephead="line"] .a-yearhead{background:#fff; border-radius:0; color:var(--c1); text-shadow:none; box-shadow:inset 0 calc(-0.10*var(--uy)) 0 var(--c1)}
+/* 아래 막대 눈금 */
+.stage[data-o-gauge="hide"] .e-gauge{visibility:hidden}
+
+/* ── 표 ───────────────────────────────────────────── */
+/* 줄무늬 — 옅은 회색(처음 값) / 보조 1 옅은 면(「없음」은 처음 값과 구별되지 않아 뺌) */
+.stage[data-o-stripe="tint"] .a-mt .a-mt-row:nth-child(even){background:hsl(var(--e-b-h) var(--e-b-s) 95%)}
+/* 표 머리의 꼴 — 진한 면(양식 A · 처음 값) / 흰 면과 굵은 밑줄 */
+.stage[data-o-thead="line"] .a-th{background:#fff; border-radius:0; color:var(--c1); text-shadow:none; box-shadow:inset 0 calc(-0.10*var(--uy)) 0 var(--c1)}
+.stage[data-o-thead="line"] .a-th.a-th--orange{color:#262626}
+/* 묶음 칸의 색 — 보조 1 의 명암 단계(처음 값) / 틀 색의 명암 단계 */
+.stage[data-o-side="tone"] .a-sidelabel{--e-b-h:var(--e-t-h); --e-b-s:var(--e-t-s); --e-c-h:var(--e-t-h); --e-c-s:var(--e-t-s)}
+
+/* ── 조작판 ───────────────────────────────────────── */
+/* 칸 머리의 높이 — 계단처럼 높아짐(처음 값) / 나란히 */
+.stage[data-o-sdstep="flat"] .e-sd .e-sd__col{--step:0}
+/* 닿은 칸과 결과 막대의 색 — 틀 색(처음 값) / 보조 1 */
+.stage[data-o-sdtone="b"] .e-sd__col.is-on .e-sd__head,.stage[data-o-sdtone="b"] .e-sd__bar{background:linear-gradient(180deg,hsl(var(--e-b-h) var(--e-b-s) 34%) 0,hsl(var(--e-b-h) var(--e-b-s) 23%) 100%)}
+.stage[data-o-sdtone="b"] .e-sd__col.is-on .e-sd__head,.stage[data-o-sdtone="b"] .e-sd__col.is-on .e-sd__qs{border-color:hsl(var(--e-b-h) var(--e-b-s) 23%)}
+.stage[data-o-sdtone="b"] .e-sd__col.is-on .e-sd__head{border-top-color:var(--e-accent)}
+
+/* ── 흐름 ─────────────────────────────────────────── */
+/* 화살 칸의 꼴 — 진한 면과 흰 글(양식 A · 처음 값) / 옅은 면과 진한 글 */
+.stage[data-o-chev="soft"] .a-stepchev{background:linear-gradient(180deg,hsl(var(--e-b-h) calc(var(--e-b-s)*0.7) 93%),hsl(var(--e-b-h) calc(var(--e-b-s)*0.7) 86%)); color:hsl(var(--e-b-h) var(--e-b-s) 24%); text-shadow:none}
+/* 위의 묶음 화살 — 회색(양식 A · 처음 값) / 틀 색에서 보조 1 로 */
+.stage[data-o-flowhead="tone"] .a-headarrow{background:linear-gradient(90deg,hsl(var(--e-t-h) var(--e-t-s) 20%),hsl(var(--e-t-h) var(--e-t-s) 30%) 45%,hsl(var(--e-b-h) var(--e-b-s) 42%))}
+/* 맡는 곳 상자 — 테두리 상자(양식 A · 처음 값) / 옅은 면 */
+.stage[data-o-who="soft"] .a-stepbox{border-color:transparent; background:hsl(var(--e-b-h) calc(var(--e-b-s)*0.7) 92%); border-radius:calc(0.12*var(--uy))}
+
+/* ── 그림 ─────────────────────────────────────────── */
+/* 그림판의 바탕 — 흰 면(양식 A · 처음 값) / 옅은 면 */
+.stage[data-o-figmat="tint"] .a-shotframe{background:hsl(var(--e-c-h) var(--e-c-s) 96%); border-color:hsl(var(--e-c-h) var(--e-c-s) 84%)}
+/* 풀이 상자 — 옅은 면과 테두리(처음 값) / 바탕 없이 왼쪽 선만 */
+.stage[data-o-fignote="bare"] .e-note--wide{background:none; border-color:transparent}
+
+/* ── 기호 목록 ─────────────────────────────────────── */
+/* 첫 층의 기호 — o(양식 A · 처음 값) / ■ / ▸ */
+.stage[data-o-olmark="square"] .a-olist p.a-olist__1::before{content:"■ "; font-family:var(--ff); font-size:.62em; vertical-align:.22em; margin-right:.28em; color:hsl(var(--e-b-h) var(--e-b-s) 30%)}
+.stage[data-o-olmark="arrow"] .a-olist p.a-olist__1::before{content:"▸ "; font-family:var(--ff); color:var(--e-accent)}
+/* 둘째 층의 글꼴 — 명조(양식 A · 처음 값) / 고딕 */
+.stage[data-o-olsub="gothic"] .a-olist p.a-olist__2{font-family:var(--ff)}
+
+/* ── 정리 ─────────────────────────────────────────── */
+/* 카드 머리의 꼴 — 아래로 뾰족한 이름표(양식 A · 처음 값) / 직각 이름표 */
+.stage[data-o-sumhead="box"] .a-downlabel{clip-path:none; padding-bottom:0; height:calc(var(--h)*var(--uy) - var(--d))}
+/* 색 번호 목록의 꼴 — 색 면 이름표(양식 A · 처음 값) / 테두리 이름표 */
+.stage[data-o-sumtag="line"] .a-colortag{background:#fff; color:var(--c); font-weight:700; box-shadow:inset 0 0 0 calc(1.2*var(--pt)) var(--c)}
+
+/* ── 쉬는 시간 ─────────────────────────────────────── */
+/* 시계 숫자의 꼴 — 명조 숫자(처음 값) / 고딕 숫자 */
+.stage[data-o-brkdigits="gothic"] .e-brk__time{font-family:var(--ff)}
+/* 남은 분 막대 */
+.stage[data-o-brkscale="hide"] .e-brk__scale{visibility:hidden}
+
+/* ── 자막 낱말 순서대로 밝아지는 키워드 ─────────────────
+   쪽 파일은 낱말을 <span class="kw" data-kw="n"> 로 감싸기만 하고, 밝아진 꼴은 여기서 준다(글자 너비는 바뀌지 않게 — 바탕 · 밑줄 · 글 색만)
+   움직임 줄이기에서도 밝아지는 순서는 그대로이고 긋는 움직임만 뺀다 · 인쇄에는 모두 밝아진 모습 */
+/* 강조가 끝난 표시 — 다음 키워드가 밝아지면 앞 키워드(is-past)는 면 · 선의 짙기(--kw-a)만 은은하게 낮춤(글은 그대로) · 마지막 키워드는 밝은 채
+   --kw-a 는 숫자로 등록해 짙기가 부드럽게 바뀜 · 값을 바꾼 뒤 모두 밝힌 모습과 인쇄는 옅어진 것 없음 */
+@property --kw-a{syntax:"<number>"; inherits:false; initial-value:1}
+.stage .kw{--kw-a:1; background-repeat:no-repeat; -webkit-box-decoration-break:clone; box-decoration-break:clone; transition:background-size .55s cubic-bezier(.2,.65,.2,1),color .3s ease,--kw-a .8s ease}
+.stage .kw.is-past{--kw-a:.35}
+.stage[data-o-kw="color"] .kw.is-past{--kw-a:.45}
+.stage[data-o-kw="marker"] .kw{background-image:linear-gradient(hsl(var(--e-o-h) calc(var(--e-o-s)*1.5) 74% / calc(.9*var(--kw-a))),hsl(var(--e-o-h) calc(var(--e-o-s)*1.5) 74% / calc(.9*var(--kw-a)))); background-position:0 92%; background-size:0% 46%}
+.stage[data-o-kw="marker"] .kw.kw--light{background-image:linear-gradient(rgb(255 255 255 / calc(.32*var(--kw-a))),rgb(255 255 255 / calc(.32*var(--kw-a))))}
+.stage[data-o-kw="marker"] .kw.is-lit{background-size:100% 46%}
+.stage[data-o-kw="underline"] .kw{background-image:linear-gradient(color-mix(in srgb,var(--e-accent) calc(var(--kw-a)*100%),transparent),color-mix(in srgb,var(--e-accent) calc(var(--kw-a)*100%),transparent)); background-position:0 100%; background-size:0% calc(1.7*var(--pt))}
+.stage[data-o-kw="underline"] .kw.kw--light{background-image:linear-gradient(rgb(255 255 255 / var(--kw-a)),rgb(255 255 255 / var(--kw-a)))}
+.stage[data-o-kw="underline"] .kw.is-lit{background-size:100% calc(1.7*var(--pt))}
+/* 「강조 색 글」 — 면이 없으므로 글 색을 원래 글 색 쪽으로 조금 되돌림(글은 또렷한 채) */
+.stage[data-o-kw="color"] .kw:not(.kw--ink).is-lit{color:color-mix(in srgb,var(--e-accent) calc(var(--kw-a)*100%),currentColor)}
+.stage[data-o-kw="color"] .kw.kw--light.is-lit{color:color-mix(in srgb,hsl(var(--e-o-h) calc(var(--e-o-s)*1.5) 80%) calc(var(--kw-a)*100%),currentColor)}
+/* 이미 색이 든 글(강조 글 · 하늘빛 글) 위의 키워드 — 형광 면이나 글 색을 겹치지 않고 그 글 색의 밑줄 한 가지만 */
+.stage[data-o-kw] .kw.kw--ink{background-image:linear-gradient(color-mix(in srgb,currentColor calc(var(--kw-a)*100%),transparent),color-mix(in srgb,currentColor calc(var(--kw-a)*100%),transparent)); background-position:0 100%; background-size:0% calc(1.7*var(--pt))}
+.stage[data-o-kw] .kw.kw--ink.is-lit{background-size:100% calc(1.7*var(--pt))}
+.stage[data-o-fx="off"] .kw{transition:none}
+
+/* ── 꾸밈 효과(빛 · 번호 올라가기 · 장 넘김 — 「나타나는 효과」는 E_anim 모듈) ──────────────────────────────────────── */
+/* 표지의 빛(빛 반짝임) — 그림 위 몇 곳에 빛 점이 차례로 나타남. 은은하게 = 한 번 나타나 멈춤 / 보통 = 천천히 밝아졌다 어두워짐 / 화려하게 = 더 크게 + 빛살 */
+.e-glow{overflow:hidden}
+.e-glow__p{position:absolute; left:calc(var(--gx)*1px); top:calc(var(--gy)*1px); width:calc(var(--gr)*4.4px*var(--gs,1)); aspect-ratio:1; margin:calc(var(--gr)*-2.2px*var(--gs,1)) 0 0 calc(var(--gr)*-2.2px*var(--gs,1)); border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.96) 0,rgba(255,246,222,.72) 16%,rgba(255,230,178,.26) 46%,rgba(255,230,178,0) 100%); opacity:.9;
+  animation:e-glow-in 1.3s calc(var(--gd)*1s + .4s) ease-out both}
+.e-glow__p::before,.e-glow__p::after{content:""; position:absolute; left:50%; top:50%; background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.9) 50%,rgba(255,255,255,0)); display:none}
+.e-glow__p::before{width:230%; height:5%; margin:-2.5% 0 0 -115%}
+.e-glow__p::after{width:5%; height:230%; margin:-115% 0 0 -2.5%; background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.9) 50%,rgba(255,255,255,0))}
+.stage[data-o-fxlevel="normal"] .e-glow__p{animation:e-glow-in 1.3s calc(var(--gd)*1s + .4s) ease-out both,e-glow-breathe 5.2s calc(var(--gd)*1s + 1.7s) ease-in-out infinite alternate}
+.stage[data-o-fxlevel="rich"] .e-glow__p{--gs:1.3; animation:e-glow-in 1.3s calc(var(--gd)*1s + .4s) ease-out both,e-glow-breathe 3.8s calc(var(--gd)*1s + 1.7s) ease-in-out infinite alternate}
+.stage[data-o-fxlevel="rich"] .e-glow__p::before,.stage[data-o-fxlevel="rich"] .e-glow__p::after{display:block}
+.stage[data-o-fxglow="off"] .e-glow__p,.stage[data-o-fx="off"] .e-glow__p{display:none}
+@keyframes e-glow-in{from{opacity:0; transform:scale(.4)} to{opacity:.9; transform:scale(1)}}
+@keyframes e-glow-breathe{from{opacity:.9} to{opacity:.45}}
+
+/* 제목 위를 지나는 빛(빛 훑기) — 쪽이 열릴 때 한 번 지나가고 사라짐 */
+.stage[data-o-fxsweep="on"] .a-cover-band::after,.stage[data-o-fxsweep="on"] .a-part-title::after{content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(105deg,rgba(255,255,255,0) 43%,rgba(255,255,255,var(--sw,.38)) 50%,rgba(255,255,255,0) 57%) no-repeat; background-size:260% 100%; background-position:170% 0;
+  animation:e-sweep 1.4s .6s cubic-bezier(.3,.6,.3,1) 1 both}
+.stage[data-o-fxlevel="normal"]{--sw:.55}
+.stage[data-o-fxlevel="rich"]{--sw:.8}
+.stage[data-o-fx="off"] .a-cover-band::after,.stage[data-o-fx="off"] .a-part-title::after{display:none}
+@keyframes e-sweep{from{background-position:170% 0} to{background-position:-70% 0}}
+
+/* 장 넘김 — 바로 / 서서히 / 옆으로 밀기 */
+/* 새 쪽이 나타남 — 앞 쪽이 사라지는 동안(--turn-delay — 화면 틀이 넣음) 기다렸다가 나타남 */
+.pg[data-turn="fade"].is-on .stage-fit{animation:e-turn-fade .4s ease var(--turn-delay,0s) both}
+.pg[data-turn="slide"].is-on .stage-fit{animation:e-turn-slide .45s cubic-bezier(.2,.65,.2,1) var(--turn-delay,0s) both}
+/* 앞 쪽이 사라짐 — 화면 틀이 그 자리에 붙잡아 둔 앞 쪽(is-leaving)이 0.2초 동안 옅어짐(자리 이동 없음 · 움직임 줄이기에서도 같음) */
+.pg.is-leaving{display:block; position:fixed; z-index:6; margin:0; pointer-events:none; animation:e-turn-leave .2s ease both}
+.pg.is-leaving .stage-fit{animation:none; opacity:var(--sf,1)}
+.pg.is-leaving .cap{visibility:hidden}
+@keyframes e-turn-fade{from{opacity:0} to{opacity:1}}
+@keyframes e-turn-slide{from{opacity:0; transform:translateX(28px)} to{opacity:1; transform:none}}
+@keyframes e-turn-leave{from{opacity:1} to{opacity:0}}
+
+/* 움직임 줄이기 — 미끄러짐 · 번짐 · 되풀이를 뺀다(키워드와 자막 낱말이 나오는 순서는 화면 틀의 시간표가 그대로 지킨다) */
+@media (prefers-reduced-motion: reduce){
+  .stage .kw{transition:none}
+  .e-glow__p{animation:none !important}
+  .stage .a-cover-band::after,.stage .a-part-title::after{display:none !important}
+  .pg .stage-fit{animation:none !important}
+}
+/* 인쇄 — 모든 효과가 끝난 마지막 모습 · 키워드는 모두 밝아진 모습 */
+@media print{
+  .stage .kw{transition:none}
+  .stage[data-o-kw="marker"] .kw{background-size:100% 46%}
+  .stage[data-o-kw="underline"] .kw{background-size:100% calc(1.7*var(--pt))}
+  .stage[data-o-kw="color"] .kw:not(.kw--ink){color:var(--e-accent)}
+  .stage[data-o-kw="color"] .kw.kw--light{color:hsl(var(--e-o-h) calc(var(--e-o-s)*1.5) 80%)}
+  .stage[data-o-kw] .kw.kw--ink{background-size:100% calc(1.7*var(--pt))}
+  .stage .kw{--kw-a:1 !important}
+  .pg.is-leaving{position:static !important; animation:none !important}
+  .e-glow__p{animation:none !important}
+  .stage .a-cover-band::after,.stage .a-part-title::after{display:none !important}
+  .pg .stage-fit{animation:none !important}
+}

@@ -1,0 +1,97 @@
+/* 양식 B — 무대(1920 x 1080)와 공통 틀 · 표지 · 목차 · 대주제 표지의 꼴
+   원본 27.52 x 19.05 cm 의 값을 그대로 쓰고, 두 배율로 16:9 무대에 옮긴다
+   --ux 가로 자리 배율 69.7674 px/cm (= 1920 / 27.52)  ·  --uy 세로 · 크기 배율 56.6929 px/cm (= 1080 / 19.05)  ·  --pt 글자 1pt = 2 px */
+.stage{
+  --ux:69.7674px; --uy:56.6929px; --pt:2px;
+  --ff:"Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;
+  --ff-nanum:"NanumGothic","나눔고딕","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;
+  --ff-deco:"Algerian","Noto Serif KR",serif;
+  --ff-abbr:"Georgia Pro Semibold","Georgia Pro","Georgia","Noto Serif KR",serif;
+  --b-green:#008000; --b-lime:#99CC00; --b-amber:#FFC000; --b-navy:#203864; --b-leaf:#A9D18E; --b-leaf-ink:#548235; --b-mid:#009242; --b-light:#83C937;
+  position:relative; width:1920px; height:1080px; overflow:hidden;
+  background:linear-gradient(to bottom right,#BDD7EE 0,#fff 41.3%,#E2F0D9 90.8%);
+  font-family:var(--ff); color:#000; line-height:1.33; transform-origin:0 0;
+  font-size:calc(18*var(--pt)); text-align:left; word-break:keep-all;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+}
+.stage[data-page="B03"]{background:#fff}
+.stage *,.stage *::before,.stage *::after{box-sizing:border-box}
+.stage p,.stage b,.stage span,.stage div{margin:0}
+.stage b{font-weight:700}
+
+/* 자리 잡기 — data-b="x y w h"(원본 cm)를 빌드가 --x --y --w --h 로 풀어 준다 */
+.abs{position:absolute; left:calc(var(--x)*var(--ux)); top:calc(var(--y)*var(--uy)); width:calc(var(--w)*var(--ux)); height:calc(var(--h)*var(--uy))}
+.abs.v{left:calc((var(--x) + var(--w)/2)*var(--ux) - var(--w)*var(--uy)/2); width:calc(var(--w)*var(--uy))}   /* 물체: 크기는 세로 배율, 가운데 자리는 가로 배율 */
+.abs.vl{width:calc(var(--w)*var(--uy))}                                                                      /* 물체: 왼쪽 끝 자리는 가로 배율 */
+.abs.vr{left:calc((var(--x) + var(--w))*var(--ux) - var(--w)*var(--uy)); width:calc(var(--w)*var(--uy))}        /* 물체: 오른쪽 끝 자리는 가로 배율 */
+.abs.vv{left:calc(var(--x)*var(--uy)); width:calc(var(--w)*var(--uy))}                                       /* 장 왼쪽 끝에 붙은 머리 물체: 자리도 크기도 세로 배율 */
+.abs.g{left:calc(var(--gx)*var(--ux) + (var(--x) - var(--gx))*var(--uy)); width:calc(var(--w)*var(--uy))}    /* 한 덩어리로 움직이는 묶음: 묶음 가운데(--gx cm)만 가로 배율, 안쪽 간격은 세로 배율 */
+
+/* ── 그림 자리 · 장식 그림 자리(빌드가 넣는 이름은 두 양식이 같음) ───────── */
+.a-pic,.a-art--empty{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(0.06*var(--uy)); text-align:center; overflow:hidden;
+  border:2px dashed #8FA89A; color:#4F6658;
+  background:repeating-linear-gradient(135deg,rgba(0,128,0,.07) 0 16px,rgba(0,128,0,.02) 16px 32px),#F6FAF6}
+.a-pic__t{font-size:calc(11*var(--pt)); font-weight:700; line-height:1.2; letter-spacing:0; white-space:nowrap}
+.a-pic__s{font-size:calc(8*var(--pt)); font-weight:400; line-height:1.2; letter-spacing:0; white-space:nowrap}
+.a-pic--sm{border-width:1.5px; gap:0}
+.a-pic--sm .a-pic__t{font-size:calc(8*var(--pt))}
+.a-pic--xs{border-width:1.5px; gap:0}
+.a-pic--narrow .a-pic__s{white-space:normal; padding:0 4px}
+.a-art{pointer-events:none}
+.a-art--empty{border-color:#7FB58A; color:#2F6B3E;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.34) 0 18px,rgba(255,255,255,.12) 18px 36px),rgba(205,236,205,.5)}
+.a-art--img{background-repeat:no-repeat; background-size:100% 100%}
+.a-art--empty.b-art--tl{align-items:flex-start; justify-content:flex-start; padding:calc(0.5*var(--uy)) 0 0 calc(0.6*var(--uy))}
+.a-art--empty.b-art--bl{align-items:flex-start; justify-content:flex-end; padding:0 0 calc(0.3*var(--uy)) calc(0.3*var(--uy))}
+.a-art--empty.b-art--b{justify-content:flex-end; padding-bottom:calc(0.25*var(--uy))}
+
+/* ── 공통 틀(본문 장) ────────────────────────────── */
+.b-topband{background:linear-gradient(to bottom right,rgba(0,128,0,.9) 14%,#99CC00 74%,#FFC000 100%)}
+.b-arrow{filter:drop-shadow(calc(2.12*var(--pt)) calc(2.12*var(--pt)) calc(3*var(--pt)) rgba(0,0,0,.4))}
+.b-arrow i{position:absolute; inset:0; background:var(--b-green);
+  clip-path:polygon(0 0,calc(100% - 0.699*var(--uy)) 0,100% 50%,calc(100% - 0.699*var(--uy)) 100%,0 100%)}
+.b-no{display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:calc(32*var(--pt)); line-height:1; white-space:nowrap}
+.b-title{display:flex; align-items:center; padding:0 calc(0.254*var(--uy)); color:#fff; font-weight:700; font-size:calc(40*var(--pt)); line-height:1; white-space:nowrap}
+.b-title__t{line-height:1.3}
+.b-title__ref{margin-left:calc(0.35*var(--uy)); font-size:calc(20*var(--pt)); line-height:1}
+.b-title__ref:empty{display:none}
+.b-logo{z-index:2}
+.b-pageno{display:flex; align-items:center; justify-content:flex-end; padding-right:calc(0.254*var(--ux)); color:#000; font-size:calc(9.75*var(--pt)); line-height:1; white-space:nowrap}
+/* 본문 테두리 틀 + 소제목 알약(본문 54장 가운데 47장) */
+.b-box{border:calc(2*var(--pt)) solid var(--b-leaf)}
+.b-pill{display:flex; align-items:center; justify-content:center; box-shadow:inset 0 0 0 calc(3*var(--pt)) var(--b-leaf); border-radius:calc(0.375*var(--uy));
+  background:linear-gradient(90deg,#CBFEAE 0,#FCFFFA 100%); color:var(--b-leaf-ink); font-weight:700; font-size:calc(14*var(--pt)); line-height:1; white-space:nowrap}
+.b-bodyzone{display:flex; align-items:center; justify-content:center; border:2px dashed #9DB7A4; color:#4F6658; font-size:calc(14*var(--pt)); font-weight:700; text-align:center}
+
+/* ── B-01 표지 ─────────────────────────────────── */
+.b-cover-art{position:absolute; inset:0}
+.b-cover-art--empty::after{content:"표지 그림 자리"; position:absolute; left:calc(16.195*var(--ux) - 5.575*var(--uy)); top:calc(3.4*var(--uy)); width:calc(11.15*var(--uy)); height:calc(11.7*var(--uy));
+  display:flex; align-items:flex-start; justify-content:center; padding-top:calc(0.5*var(--uy)); border:2px dashed #7FB58A; color:#2F6B3E; font-weight:700; font-size:calc(11*var(--pt));
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.34) 0 18px,rgba(255,255,255,.12) 18px 36px),rgba(205,236,205,.5)}
+.b-cover-tag{display:flex; align-items:center; justify-content:center; background:var(--b-navy); color:#fff; font-weight:700; font-size:calc(13.5*var(--pt)); line-height:1; white-space:nowrap;
+  box-shadow:calc(2.1*var(--pt)) calc(2.1*var(--pt)) calc(4*var(--pt)) rgba(0,0,0,.4)}
+.b-cover-band{background:rgba(32,56,100,.65)}
+.b-cover-title{display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:calc(24*var(--pt)); line-height:1.2; text-align:center; white-space:nowrap}
+.b-cover-abbr{display:flex; align-items:center; justify-content:center; font-family:var(--ff-abbr); font-weight:700; font-size:calc(45*var(--pt)); line-height:1; color:#1B1B1B; white-space:nowrap;
+  text-shadow:calc(2.1*var(--pt)) calc(2.1*var(--pt)) calc(3*var(--pt)) rgba(0,0,0,.43)}
+.b-cover-lead{display:flex; align-items:center; padding-left:calc(0.254*var(--uy)); color:var(--b-navy); font-weight:700; font-size:calc(18*var(--pt)); line-height:1; white-space:nowrap}
+.b-cover-lead i{font-style:normal; letter-spacing:calc(-1.13*var(--pt))}
+.b-cover-org{display:flex; align-items:center; padding-left:calc(0.254*var(--uy)); color:#404040; font-weight:700; font-size:calc(15*var(--pt)); letter-spacing:calc(-1.13*var(--pt)); line-height:1; white-space:nowrap}
+
+/* ── B-02 목차 ─────────────────────────────────── */
+.b-contents{display:flex; align-items:center; padding-left:calc(0.254*var(--uy)); font-family:var(--ff-deco); font-weight:400; font-size:calc(49.5*var(--pt)); line-height:1; color:#141414; white-space:nowrap}
+.b-strip-tint{background:linear-gradient(90deg,rgba(120,180,40,.30) 0,rgba(80,160,30,.36) 60%,rgba(150,200,90,.30) 100%); pointer-events:none}
+.b-toc-bar{border-radius:calc(0.65*var(--uy)); background:linear-gradient(180deg,#fff 0,#E7E6E6 100%); box-shadow:calc(0.7*var(--pt)) calc(1*var(--pt)) 0 #ADABAB}
+.b-toc-ball{border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 40% 30%,#F2F2F2 0,#DADADA 42%,#A9A9A9 100%); box-shadow:calc(-3*var(--pt)) calc(3.4*var(--pt)) calc(2.4*var(--pt)) rgba(120,116,116,.55);
+  color:#000; font-weight:700; font-size:calc(18*var(--pt)); line-height:1; white-space:nowrap;
+  text-shadow:calc(1.06*var(--pt)) calc(1.06*var(--pt)) calc(1.5*var(--pt)) rgba(0,0,0,.6)}
+.b-toc-name{display:flex; align-items:center; padding-left:calc(0.254*var(--uy)); color:#000; font-weight:700; font-size:calc(18*var(--pt)); line-height:1; white-space:nowrap;
+  text-shadow:calc(1.06*var(--pt)) calc(1.06*var(--pt)) calc(1.5*var(--pt)) rgba(0,0,0,.45)}
+
+/* ── B-03 대주제 표지 ───────────────────────────── */
+.b-sec-proj,.b-sec-eng{font-family:var(--ff-nanum); font-weight:700; line-height:1.2; white-space:nowrap; padding:calc(0.127*var(--uy)) calc(0.254*var(--uy))}
+.b-gt{display:block; width:100%; height:100%; overflow:visible}
+.b-sec-proj{font-size:calc(13*var(--pt))}
+.b-sec-eng{font-size:calc(11*var(--pt))}
+.b-sec-title{display:flex; align-items:center; justify-content:center; text-align:center; color:var(--b-navy); font-weight:700; font-size:calc(36*var(--pt)); letter-spacing:calc(-0.6*var(--pt)); line-height:1.2}

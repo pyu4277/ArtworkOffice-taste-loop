@@ -1,0 +1,17 @@
+{
+  "name": "ArtworkOffice-deck-kit",
+  "description": "발표자료 양식 키트 — 받은 PPT 를 내용 없는 HTML 양식으로 옮기는 도구와 과정, 그 양식으로 만든 HTML 발표자료를 브라우저에서 바로 고치는 편집 화면, 편집본에서 발표용 최종본을 만드는 변환.",
+  "version": "1.0.0",
+  "author": {
+    "name": "pyu4277"
+  },
+  "homepage": "https://github.com/pyu4277/ArtworkOffice-taste-loop",
+  "keywords": [
+    "slides",
+    "pptx",
+    "html",
+    "editor",
+    "korean"
+  ],
+  "repository": "https://github.com/pyu4277/ArtworkOffice-taste-loop"
+}

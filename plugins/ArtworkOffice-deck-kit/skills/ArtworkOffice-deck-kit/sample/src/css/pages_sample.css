@@ -1,0 +1,13 @@
+/* 견본 덱의 쪽 꼴 — 끝 쪽(묻고 답하기) · 라벨 칸 */
+.e-end-thanks{display:flex; align-items:center; justify-content:center; font-family:var(--ff-title); font-weight:700; font-size:62px; line-height:1; letter-spacing:-1px; color:var(--e-tone-deep); white-space:nowrap;
+  text-shadow:0 0 14px #fff, 0 0 6px #fff, 2px 2px 0 rgba(255,255,255,.8)}
+.e-end-qah{display:flex; align-items:center; gap:14px}
+.e-end-qah::before,.e-end-qah::after{content:""; flex:1 1 0; height:2px; background:var(--e-tone-soft)}
+.e-end-qah span{display:inline-flex; align-items:center; height:100%; padding:0 24px; border-radius:99px; background:var(--e-tone-deep); font-weight:700; font-size:22px; color:#fff; white-space:nowrap}
+.e-end-qa{display:grid; grid-template-columns:74px 444px 1fr; background:rgba(255,255,255,.95); border:1.5px solid #C6CBD3; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,.2); overflow:hidden}
+.e-end-qa__n{display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%),var(--c); font-family:var(--ff-title); font-weight:700; font-size:28px; color:#fff}
+.e-end-qa__q{display:flex; align-items:center; padding:0 10px 0 14px; font-weight:700; font-size:22px; letter-spacing:-.4px; line-height:1.22; color:var(--e-tone-deep); word-break:keep-all}
+.e-end-qa__a{display:flex; align-items:center; padding:0 14px; border-left:1.5px dotted #8C8C8C; font-size:20px; line-height:1.28; color:#262626; word-break:keep-all}
+.stage .a-label.e-lab{flex-direction:column; gap:calc(0.22*var(--uy)); line-height:1.22}
+.stage .a-label.e-lab b{position:relative; z-index:1; font-size:calc(14*var(--pt)); letter-spacing:calc(-0.6*var(--pt))}
+.stage .a-label.e-lab i{position:relative; z-index:1; font-style:normal; font-weight:400; font-size:calc(11*var(--pt)); letter-spacing:0; color:rgba(255,255,255,.82)}

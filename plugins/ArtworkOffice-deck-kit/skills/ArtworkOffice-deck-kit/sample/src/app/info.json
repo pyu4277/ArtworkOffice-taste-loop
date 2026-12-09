@@ -1,0 +1,250 @@
+{
+ "about": "정보 항목 목록과 처음 값 — 조립이 표지(data-info)와 위 띠 · 아래 칸(data-slot)을 이 값으로 채우고 화면 틀에는 data.info 로 들어감 · kind = 처음 보이는 꼴(text 글 / logo CI / both 둘 다) · logo 가 있는 항목만 글과 CI 를 바꿀 수 있음 · on = 표지에 처음 켬 · tag = 글 앞의 짧은 머리 글 · places = 둘 수 있는 자리 · logo_scale = 위 띠 칸에서 CI 그림마다 곱하는 눈맞춤 배율",
+ "places": {
+  "cover": "표지(00-1) — 항목마다 정해 둔 자리",
+  "band-l": "본문 쪽 위 띠의 오른쪽 끝 칸",
+  "band-r": "본문 쪽 아래 오른쪽 칸"
+ },
+ "slots": {
+  "band-l": "company",
+  "band-r": "org"
+ },
+ "logo_scale": {
+  "company": 1.0,
+  "company_w": 1.0,
+  "org": 1.0,
+  "org_w": 1.0
+ },
+ "items": [
+  {
+   "key": "band",
+   "label": "과정 이름 띠",
+   "kind": "text",
+   "on": true,
+   "text": "과정 이름 띠",
+   "logo": null,
+   "places": [
+    "cover"
+   ]
+  },
+  {
+   "key": "title",
+   "label": "큰 제목",
+   "kind": "text",
+   "on": true,
+   "text": "큰 제목 첫 줄\n큰 제목 둘째 줄",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-r"
+   ]
+  },
+  {
+   "key": "subtitle",
+   "label": "부제",
+   "kind": "text",
+   "on": true,
+   "text": "부제 한 줄",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-r"
+   ]
+  },
+  {
+   "key": "company",
+   "label": "기업명",
+   "kind": "logo",
+   "on": true,
+   "text": "기관 이름",
+   "logo": "company",
+   "logo_dark": "company_w",
+   "places": [
+    "cover",
+    "band-l",
+    "band-r"
+   ]
+  },
+  {
+   "key": "fields",
+   "label": "사업 분야",
+   "kind": "text",
+   "on": true,
+   "tag": "사업 분야",
+   "text": "분야 낱말 · 분야 낱말",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-r"
+   ]
+  },
+  {
+   "key": "audience",
+   "label": "청중 대상",
+   "kind": "text",
+   "on": false,
+   "tag": "대상",
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-r"
+   ]
+  },
+  {
+   "key": "org",
+   "label": "발표자 소속",
+   "kind": "logo",
+   "on": true,
+   "text": "발표자 소속",
+   "logo": "org",
+   "logo_dark": "org_w",
+   "places": [
+    "cover",
+    "band-l",
+    "band-r"
+   ]
+  },
+  {
+   "key": "name",
+   "label": "발표자 이름",
+   "kind": "text",
+   "on": false,
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-l",
+    "band-r"
+   ]
+  },
+  {
+   "key": "position",
+   "label": "발표자 직함",
+   "kind": "text",
+   "on": false,
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-l"
+   ]
+  },
+  {
+   "key": "date",
+   "label": "발표 일자",
+   "kind": "text",
+   "on": false,
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-l",
+    "band-r"
+   ]
+  },
+  {
+   "key": "place",
+   "label": "장소",
+   "kind": "text",
+   "on": false,
+   "tag": "장소",
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-r"
+   ]
+  },
+  {
+   "key": "session",
+   "label": "회차와 시간",
+   "kind": "text",
+   "on": false,
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-l",
+    "band-r"
+   ]
+  },
+  {
+   "key": "project",
+   "label": "사업 이름",
+   "kind": "text",
+   "on": false,
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-r"
+   ]
+  },
+  {
+   "key": "host",
+   "label": "주최",
+   "kind": "logo",
+   "on": false,
+   "tag": "주최",
+   "text": "주최 기관",
+   "logo": "org",
+   "places": [
+    "band-l",
+    "band-r",
+    "cover"
+   ],
+   "logo_dark": "org_w"
+  },
+  {
+   "key": "organizer",
+   "label": "주관 기관",
+   "kind": "text",
+   "on": false,
+   "tag": "주관",
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-r"
+   ]
+  },
+  {
+   "key": "version",
+   "label": "문서 판 번호",
+   "kind": "text",
+   "on": false,
+   "text": "",
+   "logo": null,
+   "places": [
+    "cover",
+    "band-l"
+   ]
+  },
+  {
+   "key": "course",
+   "label": "과정 전체 이름",
+   "kind": "text",
+   "on": false,
+   "text": "과정 전체 이름",
+   "logo": null,
+   "places": [
+    "band-r"
+   ]
+  },
+  {
+   "key": "partners",
+   "label": "세 기관 CI",
+   "kind": "logo",
+   "on": false,
+   "text": "협력 기관 이름",
+   "logo": "company",
+   "logo_dark": "company_w",
+   "places": [
+    "cover",
+    "band-l",
+    "band-r"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+/* 양식 B 둘째 파일 — 본문 쪽 종류(라벨 칸 · 기관 소개 · 3단 비교 · 목표 · 실적 표 · 연차 실적)의 꼴
+   값은 모두 원본(27.52 x 19.05 cm)의 cm · pt 를 --ux · --uy · --pt 로 옮긴 것 */
+
+/* ── 초록 라벨 칸 · 옅은 판(B-04 · B-05 가 함께 씀) ─────────── */
+.b-lab{display:flex; align-items:center; justify-content:center; background:rgba(0,146,66,.9); color:#fff; font-weight:700; font-size:calc(16*var(--pt)); line-height:1; white-space:nowrap;
+  box-shadow:calc(2.12*var(--pt)) calc(2.12*var(--pt)) calc(4*var(--pt)) rgba(0,0,0,.4);
+  text-shadow:calc(2.8*var(--pt)) calc(2.8*var(--pt)) calc(5*var(--pt)) rgba(0,0,0,.43)}
+.b-lab--light{background:#83C937}
+.b-lab--wide{letter-spacing:calc(3*var(--pt)); text-indent:calc(3*var(--pt))}
+.b-plate{display:flex; align-items:center; padding:0 calc(0.254*var(--uy)); font-weight:700; font-size:calc(14*var(--pt)); line-height:1.2; color:#000;
+  background:linear-gradient(to bottom right,rgba(197,224,180,.65) 0,rgba(255,255,255,.4) 41.3%,rgba(222,235,247,.1) 90.8%)}
+.b-plate--head{font-size:calc(16*var(--pt)); letter-spacing:calc(-1.5*var(--pt)); color:#FFE699;
+  text-shadow:calc(1.06*var(--pt)) calc(1.06*var(--pt)) calc(1.5*var(--pt)) rgba(0,0,0,.55)}
+.b-plate--two{flex-direction:column; align-items:flex-start; justify-content:center; letter-spacing:calc(-1.5*var(--pt)); line-height:1.83}
+.b-plate--list{flex-direction:column; align-items:flex-start; justify-content:flex-start; padding-top:calc(0.127*var(--uy)); line-height:1.83; white-space:nowrap}
+.b-plate--list p + p{padding-left:calc(0.25*var(--uy))}
+
+/* ── B-05 기관 소개 ─────────────────────────────── */
+.b-lab--spread > span{flex:1; padding:0 calc(0.45*var(--uy)); text-align:justify; text-align-last:justify}
+.b-val{display:flex; align-items:center; padding:0 calc(0.254*var(--uy)); font-weight:700; font-size:calc(14*var(--pt)); line-height:calc(20*var(--pt)); color:#000; white-space:nowrap;
+  background:linear-gradient(to bottom right,rgba(197,224,180,.65) 0,rgba(255,255,255,.4) 41.3%,rgba(222,235,247,.1) 90.8%)}
+.b-bluepill{padding:calc(0.085*var(--uy)); border:calc(0.5*var(--pt)) solid #BFBFBF; border-radius:calc(0.48*var(--uy)); background:#fff}
+.b-bluepill > span{display:flex; align-items:center; justify-content:center; width:100%; height:100%; border:calc(0.5*var(--pt)) solid #fff; border-radius:calc(0.4*var(--uy)); background:#0070C0;
+  box-shadow:inset 0 calc(1.5*var(--pt)) calc(2.5*var(--pt)) rgba(0,0,0,.45); color:#fff; font-weight:700; font-size:calc(16*var(--pt)); letter-spacing:calc(-1.5*var(--pt)); line-height:1; white-space:nowrap;
+  text-shadow:calc(1.06*var(--pt)) calc(1.06*var(--pt)) calc(1.5*var(--pt)) rgba(0,0,0,.45)}
+.b-graybox{background:#F9F9F9; border:calc(1.5*var(--pt)) solid #D9D9D9}
+.b-sq{display:flex; align-items:center; padding-left:calc(0.254*var(--uy) + 0.503*var(--uy)); font-size:calc(11*var(--pt)); letter-spacing:calc(-0.6*var(--pt)); line-height:1.2; color:#000; white-space:nowrap}
+.b-sq::before{content:""; flex:0 0 auto; width:calc(3.6*var(--pt)); height:calc(3.6*var(--pt)); margin-left:calc(-0.503*var(--uy)); margin-right:calc(0.503*var(--uy) - 3.6*var(--pt)); background:#17365D}
+
+/* ── B-06 3단 비교 ─────────────────────────────── */
+.b-col-body{background:#fff; border-radius:calc(0.18*var(--uy)) calc(0.18*var(--uy)) calc(0.21*var(--uy)) calc(0.21*var(--uy))}
+.b-col-head{display:flex; align-items:center; justify-content:center; border-radius:calc(0.17*var(--uy)) calc(0.17*var(--uy)) 0 0; background:#7F7F7F; color:#fff; font-weight:700;
+  font-size:calc(24*var(--pt)); letter-spacing:calc(-0.8*var(--pt)); line-height:1; white-space:nowrap; text-shadow:calc(1.4*var(--pt)) calc(1.4*var(--pt)) calc(2*var(--pt)) rgba(0,0,0,.45)}
+.b-col-head--navy{background:#1F4E79}
+.b-col-sub{display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-weight:700; font-size:calc(17*var(--pt)); line-height:1.2; color:#000; white-space:nowrap}
+.b-col-listbox{border-radius:calc(0.133*var(--uy)); background:#D9D9D9}
+.b-col-listbox--navy{background:#1F4E79}
+.b-col-list{display:flex; flex-direction:column; justify-content:center; padding:0 calc(0.254*var(--uy)); font-weight:700; font-size:calc(12*var(--pt)); line-height:1.83; color:#000}
+.b-col-list--white{color:#fff}
+.b-col-list p{position:relative; padding-left:calc(0.794*var(--uy))}
+.b-col-list p::before{content:""; position:absolute; left:calc(0.06*var(--uy)); top:calc(0.915em - 2*var(--pt)); width:calc(4*var(--pt)); height:calc(4*var(--pt)); background:currentColor}
+.b-mid{border:calc(1.5*var(--pt)) solid #FFA914; border-radius:calc(0.206*var(--uy)); background:#fff; overflow:hidden; display:flex; flex-direction:column}
+.b-mid__head{flex:0 0 calc(1.06*var(--uy)); display:flex; align-items:center; justify-content:center; background:#FFA914; color:#F2F2F2; font-weight:700; font-size:calc(16*var(--pt)); letter-spacing:calc(-0.8*var(--pt)); line-height:1;
+  text-shadow:calc(1.06*var(--pt)) calc(1.06*var(--pt)) calc(1.5*var(--pt)) rgba(0,0,0,.4)}
+.b-mid__body{flex:1; display:flex; flex-direction:column; justify-content:center; padding:0 calc(0.3*var(--uy)); font-weight:700; font-size:calc(14*var(--pt)); letter-spacing:calc(-1*var(--pt)); line-height:2.44; color:#000; white-space:nowrap}
+.b-downarrow{background:linear-gradient(to top,#8497B0 0,#D5D5D5 50%,#fff 100%); clip-path:polygon(16.4% 0,83.6% 0,83.6% 38%,100% 38%,50% 100%,0 38%,16.4% 38%)}
+.b-mini table{width:100%; height:100%; border-collapse:collapse; table-layout:fixed; font-size:calc(10.5*var(--pt)); line-height:1.2; color:#000}
+.b-mini td,.b-mini th{padding:0 calc(0.254*var(--uy)); text-align:left; font-weight:400; vertical-align:top; border-top:calc(1*var(--pt)) solid #7F7F7F; white-space:nowrap; overflow:hidden}
+.b-mini tr:first-child th{border-top:0; background:#DEEBF7; font-weight:700}
+.b-mini td + td,.b-mini th + th{border-left:calc(1*var(--pt)) solid #7F7F7F}
+.b-mini b{font-weight:700}
+.b-note{display:flex; align-items:center; padding:0 calc(0.254*var(--uy)); font-weight:700; font-size:calc(12*var(--pt)); letter-spacing:calc(-0.6*var(--pt)); line-height:1; color:#222A35; white-space:nowrap}
+
+/* ── B-12 목표 · 실적 표 ───────────────────────────── */
+.b-goal table{width:100%; height:100%; border-collapse:collapse; table-layout:fixed; font-weight:700; letter-spacing:calc(-0.53*var(--pt)); line-height:1.2; color:#000}
+.b-goal th,.b-goal td{padding:calc(0.04*var(--uy)); border:calc(1*var(--pt)) solid #7F7F7F; text-align:center; vertical-align:middle; overflow:hidden}
+.b-goal th{background:#5B9BD5; color:#fff; font-weight:700; font-size:calc(11*var(--pt))}
+.b-goal th.s15{font-size:calc(15*var(--pt))}
+.b-goal th.s12{font-size:calc(12*var(--pt))}
+.b-goal td{font-size:calc(10*var(--pt)); line-height:1.56}
+.b-goal td:first-child{text-align:left; color:#262626; line-height:1.2}
+.b-goal td:first-child span{display:block; padding-left:calc(0.38*var(--uy))}
+.b-goal td.r{line-height:1.12}
+.b-goal tr > :first-child{border-left:0}
+.b-goal tr > :last-child{border-right:0}
+.b-goal tr:first-child th{border-top:0}
+.b-goal tr:last-child td{border-bottom-color:#767171}
+.b-goal .k{border-right-color:#000}
+.b-goal .kl{border-left-color:#000}
+
+/* ── B-13 연차 실적 첫 장 ───────────────────────────── */
+.b-panel{border:calc(0.5*var(--pt)) solid #A6A6A6; box-shadow:inset 0 0 calc(5*var(--pt)) rgba(0,0,0,.16)}
+.b-ribbon{--tip:calc(0.563*var(--uy))}
+.b-ribbon i{position:absolute; left:0; top:0; height:80.4%}
+.b-ribbon .b-ribbon__w{width:100%; background:#fff; clip-path:polygon(0 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,0 100%); filter:none}
+.b-ribbon .b-ribbon__r{width:calc(100% - 0.17*var(--uy)); background:linear-gradient(135deg,rgba(255,255,255,.38) 0,rgba(255,255,255,0) 42%),#CB4848;
+  clip-path:polygon(0 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,0 100%)}
+.b-ribbon .b-ribbon__f{top:80.4%; height:19.6%; width:calc(0.551*var(--uy)); background:#404040; clip-path:polygon(0 0,100% 0,100% 100%)}
+.b-ribbon span{position:absolute; left:0; top:0; width:calc(100% - 0.17*var(--uy) - var(--tip)); height:80.4%; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700;
+  font-size:calc(14*var(--pt)); letter-spacing:calc(-1.5*var(--pt)); line-height:1; white-space:nowrap; text-shadow:calc(1.4*var(--pt)) calc(1.4*var(--pt)) calc(2*var(--pt)) rgba(0,0,0,.5)}
+.b-ribbon-wrap{filter:drop-shadow(calc(1*var(--pt)) calc(1*var(--pt)) calc(1.5*var(--pt)) rgba(0,0,0,.3))}
+.b-greenhead{padding:calc(0.127*var(--uy)) calc(0.254*var(--ux)); color:#00B050; font-weight:700; font-size:calc(12*var(--pt)); line-height:1.3; white-space:nowrap}
+.b-greenhead p:first-child{padding-left:calc(1.27*var(--ux))}
+.b-greenhead p + p{text-align:right}
+.b-bead{border-radius:50%; border:calc(0.5*var(--pt)) solid #fff; background:radial-gradient(circle at 40% 28%,#C9F2DA 0,#00B050 46%,#008E40 100%); box-shadow:calc(0.7*var(--pt)) calc(0.7*var(--pt)) calc(1.2*var(--pt)) rgba(0,0,0,.4)}
+.b-grp{border:calc(0.5*var(--pt)) solid #BFBFBF; box-shadow:calc(1*var(--pt)) calc(1*var(--pt)) calc(2*var(--pt)) rgba(0,0,0,.22)}
+.b-bar{display:flex; align-items:center; padding-left:calc(0.35*var(--uy)); border:calc(0.5*var(--pt)) solid #595959; background:linear-gradient(180deg,rgba(255,255,255,.21) 0,rgba(255,255,255,0) 50%),#7F7F7F;
+  box-shadow:inset 0 0 calc(3*var(--pt)) rgba(0,0,0,.35); color:#111; font-weight:700; font-size:calc(12*var(--pt)); letter-spacing:calc(-1*var(--pt)); line-height:1; white-space:nowrap;
+  text-shadow:0 0 calc(5*var(--pt)) rgba(0,0,0,.4)}
+.b-dia{background:conic-gradient(#262626 0 25%,#00BBFE 0 50%,#404040 0 75%,#404040 0); clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.b-yt{font-size:calc(10.5*var(--pt)); letter-spacing:calc(-0.7*var(--pt)); line-height:1.2; color:#000}
+.b-yt b{display:block; font-size:calc(11*var(--pt)); font-weight:700}
+.b-yt p{padding-left:.6em; text-indent:-.6em}
+.b-cap{display:flex; align-items:center; justify-content:center; border-radius:calc(0.365*var(--uy)); background:linear-gradient(90deg,#2C663E 0,#1E5230 35%,#2F6B42 70%,#215634 100%);
+  color:#fff; font-weight:700; font-size:calc(12*var(--pt)); letter-spacing:calc(-1*var(--pt)); line-height:1; white-space:nowrap}

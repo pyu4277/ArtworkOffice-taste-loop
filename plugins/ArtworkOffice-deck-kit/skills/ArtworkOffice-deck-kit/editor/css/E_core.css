@@ -1,0 +1,23 @@
+/* 발표자료 편집 화면 — 조립이 늘 넣는 바탕 규칙(무대 맞춤 · 양식 B 구간 · 인쇄)
+   화면 틀(쪽 목록 · 바꾸기 패널 · 자막)의 꼴은 app/E_shell.css 가 맡는다 */
+*{box-sizing:border-box}
+html,body{margin:0; padding:0}
+body{background:#ECEEF1; color:#1F2226; font-family:"Noto Sans KR","Malgun Gothic","맑은 고딕",sans-serif; font-size:16px; line-height:1.5}
+.pg{display:none}
+.pg.is-on{display:block}
+.stage-fit{position:relative; width:100%; aspect-ratio:16 / 9; overflow:hidden; background:#fff}
+.stage-fit > .stage{position:absolute; left:0; top:0; transform:scale(var(--k,1))}
+/* 양식 B 의 부품을 양식 A 무대 안에 쓰는 구간 — 양식 B 의 배율(.fB 의 --ux --uy --pt)만 물려주고 바탕 · 크기는 지움 */
+.fB.fB--in{position:absolute; inset:0; width:auto; height:auto; background:none; overflow:visible; transform:none}
+/* 그림 자리(아직 그림이 없는 곳) */
+.a-art--empty,.a-pic{font-size:calc(9*var(--pt))}
+@media print{
+  @page{size:1280px 720px; margin:0}
+  html,body{background:#fff}
+  .app-head,.app-toc,.app-panel,.cap{display:none !important}
+  .app,.app-view{display:block !important; margin:0 !important; padding:0 !important; width:auto !important; max-width:none !important}
+  .pg{display:block !important; margin:0 !important; padding:0 !important}
+  .stage-fit{width:1280px; height:720px; aspect-ratio:auto; break-after:page; page-break-after:always; break-inside:avoid; box-shadow:none; border:0; border-radius:0}
+  .pg:last-of-type .stage-fit{break-after:auto; page-break-after:auto}
+  .stage-fit > .stage{position:relative; transform:none !important; zoom:0.666667}
+}

@@ -52,7 +52,7 @@ sys.dont_write_bytecode = True  # 설치 폴더(플러그인 캐시)에 __pycach
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-LATEST_DIMS = 3
+LATEST_DIMS = 4
 LATEST_QS = 5
 LATEST = LATEST_DIMS  # 옛 이름(dimensions.json 기준) — 밖에서 쓰던 코드를 위해 남긴다
 MOTION_FF = ['html', 'mp4', 'other']  # 움직임이 있는 파일 형식(HTML · 영상) + 기타(모름 → 물음). MP4 · 기타는 사용자 확인 2026-11-09
@@ -64,6 +64,9 @@ NOTES = {  # 올린 버전마다 변경이력 한 줄에 적을 말
     ('questions.json', 4): '질문 은행 v4(엔진 1.4.0): P2.6 움직임 질문의 파일 형식 조건을 뺌 — 파일 형식과 상관없이 묻는다(사용자 결정 2026-11-09 「숨기지 않음으로 되돌리기」)',
     ('dimensions.json', 3): '구조 v3(엔진 1.9.0): 여러 개 고르기 인터록 — 함께 못 고르는 선택지(없음 · 알아서는 혼자, 생성 허용 셋 중 하나 등), '
                             '방향 · 크기는 그 질문이 적용되는 파일 형식이 하나면 하나만, 길이는 자료 종류(영상 · 발표 · 문서)마다 하나씩',
+    ('dimensions.json', 4): '구조 v4(엔진 1.14.0): 1부 「HTML 화면 구성」에 편집 화면 질문 둘 — 「편집 화면(편집 양식)」 '
+                            '(편집 화면 넣기 · 발표용 화면만 · 보통 HTML) · 「편집 화면에 넣을 기능」(정보 항목 · 고른 항목 꾸미기 · 나타나는 효과 · 용어 풀이 · 발표용 최종 변환) — '
+                            '고르면 발표자료 양식 키트(ArtworkOffice-deck-kit)로 만든다',
     ('questions.json', 5): '질문 은행 v5(엔진 1.9.0): 인터록(교육 장치 · 사람 표시 · 금지 목록의 「없음」 혼자, 전달 방식 여러 개 · 「모두」 혼자), '
                            '문서 제작 방법 여러 개(형식마다), 출처 「각주 + 끝에 참고문헌」 · 화면 글 「키워드 + 하단 자막」 짝 선택지, '
                            '말투에 개조식 · 개조식 기호 층 질문(P1.2.outline_marks)',
@@ -267,7 +270,9 @@ def migrate_dims(dims):
         return d, False
     if v < 2:
         d, _ = _dims_1_to_2(d)
-    _dims_2_to_3(d)
+    if v < 3:
+        _dims_2_to_3(d)
+    _dims_3_to_4(d)
     d['version'] = LATEST_DIMS
     return d, True
 
@@ -297,6 +302,58 @@ def _apply_lock(x, rule, opt_key):
         if k in rule:
             x[k] = copy.deepcopy(rule[k])
     x['lock_source'] = LOCK_SRC
+
+
+EDITOR_SRC = '사용자 2026-12-10(지난 발표자료에서 만든 편집 양식을 상세 인터뷰에서 넣을지 고르게)'
+EDITOR_DIMS = [
+    {'id': 'html_editor', 'name': '편집 화면(편집 양식)', 'type': 'single', 'source': EDITOR_SRC,
+     'desc': '만든 HTML 을 브라우저에서 바로 고치는 편집 화면을 함께 넣을지. 넣으면 발표자료 양식 키트(ArtworkOffice-deck-kit)의 화면 틀로 만들고, '
+             '다 고친 뒤 「발표용 최종 변환」으로 발표용 파일을 만든다.',
+     'values': [
+         {'id': 'editor', 'label': '편집 화면 넣기 (양옆 사이드바 · 글 상자 바로 고치기 · 정보 항목과 CI · 발표용 최종 변환)'},
+         {'id': 'present_only', 'label': '발표용 화면만 (발표 보기 · 전체 화면 · PDF 인쇄 · 특수효과 없이 넘기기)', 'source': INF},
+         {'id': 'plain', 'label': '보통 HTML (읽기 화면만)', 'source': INF},
+         {'id': 'other', 'label': '기타 (직접 입력)', 'free': True},
+     ]},
+    {'id': 'html_editor_mods', 'name': '편집 화면에 넣을 기능', 'type': 'multi', 'source': EDITOR_SRC, 'when': {'html_editor': ['editor']},
+     'desc': '편집 화면의 모듈. 고른 것만 넣는다(조립 build_deck.py --mods). 화면 틀(쪽 목록 · 설정 항목 나무 · 값 패널 · 색 묶음 · 글꼴 · Ctrl+Z)은 늘 들어간다.',
+     'values': [
+         {'id': 'info', 'label': '정보 항목 (기관명 · 발표자 소속 · 발표일 · 청중 대상 · 분야를 글 · CI 로 켜고 끄기)'},
+         {'id': 'pick', 'label': '고른 항목 꾸미기 (눌러서 옮기기 · 그 항목만 글자색 · 글꼴 · 크기 · 줄 수 · 글 고치기)'},
+         {'id': 'anim', 'label': '나타나는 효과 (시간에 따라 은은하게 차례로)'},
+         {'id': 'term', 'label': '용어 풀이 (낱말에 풀이 말풍선)'},
+         {'id': 'present', 'label': '발표용 최종 변환 단추 (지금 값을 담은 발표용 파일 내려받기)'},
+         {'id': 'all', 'label': '모두', 'solo': True},
+     ]},
+]
+
+
+def _dims_3_to_4(d):
+    """1부 「HTML 화면 구성」에 편집 화면 질문 둘을 html_features 뒤에 더한다(이미 있으면 그대로)."""
+    dims = d.setdefault('dimensions', [])
+    at = next((i + 1 for i, x in enumerate(dims) if x.get('id') == 'html_features'), len(dims))
+    for x in EDITOR_DIMS:  # 이미 있는 것을 만나면 그 다음 자리부터 — 부모 질문(html_editor) 뒤에 하위 질문이 온다
+        pos = next((i for i, y in enumerate(dims) if y.get('id') == x['id']), None)
+        if pos is None:
+            dims.insert(at, copy.deepcopy(x))
+            at += 1
+        else:
+            at = max(at, pos + 1)
+    scr = d.setdefault('screens', [])
+    sh = next((s_ for s_ in scr if s_.get('id') == 'SH'), None)
+    if sh is None:  # 화면 묶음이 없으면 만든다(질문만 있고 화면에 안 걸리는 일이 없게)
+        sh = {'id': 'SH', 'title': 'HTML 화면 구성', 'when': {'file_format': ['html']},
+              'dimensions': [k for k in ('view_mode', 'frame', 'nav', 'html_features') if any(y.get('id') == k for y in dims)]}
+        ids_ = [s_.get('id') for s_ in scr]
+        scr.insert(ids_.index('SF') + 1 if 'SF' in ids_ else len(scr), sh)
+    ids = sh.setdefault('dimensions', [])
+    pos = ids.index('html_features') + 1 if 'html_features' in ids else len(ids)
+    for x in EDITOR_DIMS:
+        if x['id'] in ids:
+            pos = max(pos, ids.index(x['id']) + 1)
+        else:
+            ids.insert(pos, x['id'])
+            pos += 1
 
 
 def _dims_2_to_3(d):

@@ -1,0 +1,32 @@
+/* 발표자료 편집 화면 — 정보 항목 모듈(E_info.js)의 꼴: 값 패널의 글 칸 · CI 목록의 작은 그림 · 넣은 그림 줄 · 무대에 넣은 CI 맞춤
+   패널 부품(fieldset.pn-opt · .pn-vals · .pn-note · .pn-why · 목록 .lb)은 화면 틀(E_shell.css)의 꼴을 그대로 씀 */
+.app-panel .ei-text{display:block; box-sizing:border-box; width:100%; min-height:44px; margin:0; padding:9px 11px; font:inherit; font-size:var(--sh-fs); line-height:1.45; color:var(--sh-ink); background:var(--sh-face); border:1px solid var(--sh-line); border-radius:6px; resize:vertical}
+.app-panel textarea.ei-text{min-height:calc(3 * 1.45em + 20px)}
+.app-panel .ei-text:hover{border-color:var(--sh-sub)}
+.app-panel .ei-text:focus-visible{outline:3px solid var(--sh-focus); outline-offset:1px}
+.app-panel .ei-text::placeholder{color:var(--sh-sub); opacity:.85}
+.app-panel .pn-opt legend label{cursor:pointer}
+.app-panel .ei-hint{margin:6px 0 0}
+.app-panel [data-inote]{margin:6px 0 0}
+.app-panel [data-inote][hidden]{display:none}
+.app-panel .ei-go{margin:0 0 14px}
+.app-panel .ei-cis .pn-use{margin:10px 0 5px}
+.app-panel .ei-cis .pn-use:first-of-type{margin-top:0}
+.app-panel .ei-cis .pn-vals{margin:6px 0 0}
+.app-panel .ei-cis .pn-note{margin:10px 0 0}
+.app-panel .ei-reset{margin-top:4px}
+/* CI 목록 줄과 넣은 그림 줄의 작은 그림 — 비례 그대로 · 어두운 바탕용은 어두운 바탕 위에 */
+.app-panel [data-ilb] .lb-name{white-space:normal; overflow-wrap:anywhere; font-size:var(--sh-fs)}
+.app-panel .ei-th{flex:0 0 auto; box-sizing:content-box; width:56px; height:24px; padding:4px 5px; object-fit:contain; border-radius:4px; background:#fff; box-shadow:inset 0 0 0 1px var(--sh-line)}
+.app-panel .ei-th--dark{background:#2B3440}
+.app-panel .lb-opt[aria-selected="true"] .ei-th{box-shadow:0 0 0 1px rgba(255,255,255,.6)}
+.app-panel .ei-imgs{display:grid; gap:6px}
+.app-panel .ei-img{display:flex; align-items:center; gap:10px; min-width:0}
+.app-panel .ei-img span{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--sh-fs2); color:var(--sh-sub)}
+.app-panel .ei-img button{flex:0 0 auto}
+/* 무대 — 넣은 그림은 비례를 지켜 상자 안에 맞춤(들어 있는 CI 의 크기는 조립 · E_theme.css 그대로) */
+.stage .e-info__logo--own{max-width:100%; min-width:0; object-fit:contain; object-position:left center}
+.stage .e-slot--l .e-info__logo--own{object-position:center}
+@media (max-width:899px){
+  .app-panel .ei-text{font-size:max(16px, var(--sh-fs))}
+}

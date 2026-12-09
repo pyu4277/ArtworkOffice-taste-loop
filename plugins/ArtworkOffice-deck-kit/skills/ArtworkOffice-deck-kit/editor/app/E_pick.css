@@ -1,0 +1,88 @@
+/* 고른 항목(E_pick) — 무대의 글 상자를 눌러 고르고 옮기고 꾸민 꼴 · 고른 표시(테두리 · 이름 꼬리표 · 안내선)
+   자리는 translate 속성만(나타나는 효과가 쓰는 transform · opacity · clip-path 와 따로 놂) · 꼴은 요소 자체에 검 */
+
+/* 옮긴 자리 — 무대 단위 px(무대가 화면에 맞춰 줄어도 같은 자리 · PDF 도 같음) */
+.stage [data-pk-mv]{translate:calc(var(--pk-dx, 0) * 1px) calc(var(--pk-dy, 0) * 1px)}
+
+/* 글자색 — 상자 안의 글 모두(그림 svg 는 그대로) */
+.stage [data-pk-c],.stage [data-pk-c] *:not(svg):not(svg *):not(img){color:var(--pk-c) !important}
+
+/* CI 크기 — 정보 항목 상자의 CI 그림 높이에 같은 배율(상자의 정렬 기준에서 자람 · 넣은 그림은 폭 한도도 같은 배율) */
+.stage [data-pk-ci] .e-info__logo{height:calc(100% * var(--pk-ci, 1))}
+.stage .e-slot[data-pk-ci] .e-info__logo{height:calc(0.64 * var(--uy) * var(--pk-ci, 1))}
+.stage [data-pk-ci] .e-info__logo--own{max-width:calc(100% * var(--pk-ci, 1))}
+
+/* 겹침 차례 — 「맨 앞으로」는 같은 쪽의 다른 글 상자보다 위(쪽 꼴의 z-index 는 6 까지) */
+.stage [data-pk-z="f"]{z-index:20}
+
+/* 굵기 · 정렬 */
+.stage [data-pk-w="n"],.stage [data-pk-w="n"] *{font-weight:400 !important}
+.stage [data-pk-w="b"],.stage [data-pk-w="b"] *{font-weight:700 !important}
+.stage [data-pk-a="l"],.stage [data-pk-a="l"] *{text-align:left !important}
+.stage [data-pk-a="c"],.stage [data-pk-a="c"] *{text-align:center !important}
+.stage [data-pk-a="r"],.stage [data-pk-a="r"] *{text-align:right !important}
+.stage [data-pk-a="l"][data-pk-fx="row"]{justify-content:flex-start !important}
+.stage [data-pk-a="c"][data-pk-fx="row"]{justify-content:center !important}
+.stage [data-pk-a="r"][data-pk-fx="row"]{justify-content:flex-end !important}
+.stage [data-pk-a="l"][data-pk-fx="col"]{align-items:flex-start !important}
+.stage [data-pk-a="c"][data-pk-fx="col"]{align-items:center !important}
+.stage [data-pk-a="r"][data-pk-fx="col"]{align-items:flex-end !important}
+
+/* 줄 수 — 한 줄: 줄바꿈 없이 · 두 줄: 글 폭을 좁혀(안쪽 여백) 두 줄로 고르게 · 줄 나눔(<br>) 자리에는 빈칸 */
+.pk-sp{display:none}
+.stage [data-pk-l] br{display:none}
+.stage [data-pk-l] .pk-sp{display:inline}
+.stage [data-pk-l] p{display:inline; margin:0}
+.stage [data-pk-l] p + p::before{content:" "}
+.stage [data-pk-l="1"],.stage [data-pk-l="1"] *{white-space:nowrap !important}
+.stage [data-pk-l="2"],.stage [data-pk-l="2"] *{white-space:normal !important; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance}
+.stage [data-pk-l][data-pk-fx]{flex-direction:row !important; column-gap:0}
+.stage [data-pk-l="1"][data-pk-fx]{flex-wrap:nowrap !important}
+.stage [data-pk-l="2"][data-pk-fx]{flex-wrap:wrap !important; align-content:center}
+
+/* 만드는 화면에서만 — 올리면 옅은 점선 · 고른 상자는 강조색 테두리와 이름 꼬리표 */
+.app:not(.is-full) .stage .pk-c{cursor:move}
+.app:not(.is-full) .stage .pk-c:hover:not(:has(.pk-c:hover)):not(.pk-sel){outline:calc(1px / var(--k, 1)) dashed color-mix(in srgb, var(--e-accent, #C00000) 55%, transparent); outline-offset:calc(1px / var(--k, 1))}
+.app:not(.is-full) .stage .pk-sel{touch-action:none}
+.app.pk-press .stage,.app.pk-dragging,.app.pk-dragging *{-webkit-user-select:none; user-select:none}
+.app.pk-dragging,.app.pk-dragging *{cursor:grabbing !important}
+.pk-box{position:absolute; z-index:40; pointer-events:none; border:2px solid var(--e-accent, #C00000); border-radius:2px; box-shadow:0 0 0 1px rgba(255,255,255,.75)}
+.pk-tag{position:absolute; left:-2px; bottom:100%; margin-bottom:3px; overflow:hidden; text-overflow:ellipsis; padding:2px 8px; border-radius:3px; background:var(--e-accent, #C00000); color:#fff; font:700 14px/1.35 "Noto Sans KR","Malgun Gothic",sans-serif; white-space:nowrap}
+.pk-box--below .pk-tag{bottom:auto; top:100%; margin:3px 0 0}
+.pk-box--r .pk-tag{left:auto; right:-2px}
+.pk-guide{position:absolute; z-index:39; pointer-events:none; background:var(--e-accent, #C00000); opacity:.75}
+.pk-guide--v{top:0; bottom:0; width:1px}
+.pk-guide--h{left:0; right:0; height:1px}
+.app.is-full .pk-box,.app.is-full .pk-guide{display:none}
+.app.is-full .stage .pk-c{cursor:auto}
+
+/* 값 패널 */
+.pk-name{margin:0 0 4px; font-weight:700; color:var(--sh-ink); overflow-wrap:anywhere}
+.pk-own{display:flex; align-items:center; gap:10px; margin-top:8px; font-size:var(--sh-fs2); color:var(--sh-sub)}
+.pk-own input{width:56px; min-height:40px; padding:2px; border:1px solid var(--sh-line); border-radius:6px; background:var(--sh-face); cursor:pointer}
+.pk-size{align-items:center}
+.pk-pct{min-width:4.2em; text-align:center; font-weight:700; font-size:var(--sh-fs2); color:var(--sh-ink); font-variant-numeric:tabular-nums}
+.pk-acts{margin:4px 0 14px}
+.pk-list{margin-top:6px; padding-top:10px; border-top:1px solid var(--sh-line)}
+.pk-list h3{margin:0 0 8px; font-size:var(--sh-fs2); color:var(--sh-ink)}
+.pk-list ul{list-style:none; margin:0; padding:0; display:grid; gap:10px}
+.pk-list li{display:grid; gap:5px}
+.pk-li-n{font-size:var(--sh-fs2); color:var(--sh-ink); overflow-wrap:anywhere}
+.pk-warn{font-style:normal; font-weight:700; color:var(--sh-mark)}
+
+.pk-undo{margin-left:8px; vertical-align:middle}
+
+/* 글 편집 — 고치는 글에는 글 커서 · 끌어 고르기(상자는 옮겨지지 않음) · 가는 점선(인쇄 · 발표 보기에는 없음) */
+.stage [data-pk-edit]{cursor:text; -webkit-user-select:text; user-select:text; outline:calc(1px / var(--k, 1)) dashed var(--e-accent, #C00000); outline-offset:calc(2px / var(--k, 1)); caret-color:var(--e-accent, #C00000)}
+/* 고치는 글 자리는 글을 모두 지워도 사라지지 않음 — 빈 정보 항목 글(.e-info__text:empty 는 숨김)이 숨으면 초점을 잃어 타자가 끊김 */
+.stage [data-pk-edit]{min-width:1ch; min-height:1em}
+.stage span[data-pk-edit]:empty,.stage .e-info__text[data-pk-edit]:empty{display:inline-block !important; vertical-align:top}
+.stage [data-pk-edit] *{cursor:text !important; -webkit-user-select:text; user-select:text}
+.app:not(.is-full) .stage .pk-editing{cursor:text}
+.pk-first{font-weight:700; color:var(--sh-ink)}
+
+/* 인쇄 · PDF — 고른 표시 없이 옮기고 꾸민 결과만(도구의 인쇄는 beforeprint 를 부르지 않으므로 여기서도 감춤) */
+@media print{
+  .pk-box,.pk-guide{display:none !important}
+  .stage .pk-c,.stage [data-pk-edit]{outline:none !important; cursor:auto; caret-color:transparent}
+}

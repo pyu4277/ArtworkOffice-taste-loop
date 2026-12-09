@@ -400,6 +400,18 @@ def main(argv):
         L.append(f'| {tcell(d["name"])} | {tcell(txt)} | {tcell(cell)} |')
     L += ['', '## 실행 모드 (스킬 2절)', '', '- ' + (label_dim(dims, "exec_mode", dv["exec_mode"]) if dv.get("exec_mode") else '현재 세션에서 확인')
           + (f' · 함께 쓸 에이전트: {label_dim(dims, "other_agents", dv.get("other_agents"))}' if dv.get('other_agents') else '')]
+    editor = dv.get('html_editor')  # 1.14.0: 편집 화면(편집 양식)을 넣기로 했으면 발표자료 양식 키트로 만드는 순서를 붙인다
+    if editor in ('editor', 'present_only'):
+        mods = dv.get('html_editor_mods') or []
+        mods = [m for m in (mods if isinstance(mods, list) else [mods]) if m and m != 'all']
+        mod_arg = '' if editor == 'present_only' else ('' if not mods or dv.get('html_editor_mods') in ('all', ['all']) else ' --mods=' + ','.join(mods))
+        L += ['', '## 편집 화면 — 발표자료 양식 키트(ArtworkOffice-deck-kit)로 만든다', '',
+              '- 시작: `python -X utf8 -I .claude/skills/ArtworkOffice-deck-kit/editor/new_deck.py <작업폴더>/slides/src` (견본 덱을 복사 — 쪽 문법은 키트 SKILL.md)',
+              f'- 조립: `python -X utf8 -I .claude/skills/ArtworkOffice-deck-kit/editor/build_deck.py <작업폴더>/slides/src{mod_arg}`',
+              '- 발표용: 화면의 「발표용 최종 변환」 단추, 또는 `editor/tools/present_only.py <편집본.html> <발표용.html>`',
+              '- 레퍼런스 PPT 를 양식으로 옮길 때: 키트 SKILL.md ① 순서(장 그림 → XML 값 → 16:9 규칙 → 배경부터 레이어 → 나란히 견주기 · 대조표 → 다른 눈의 검증 → 판단 기록)',
+              '- 확인: `editor/kit_selftest.py` 통과 · `editor/tools/check_deck.mjs`(쪽마다 넘친 글 · 360 · 768 · 1280px) · 쪽 그림을 직접 본다'
+              + (' · 발표용 화면만 — 편집 틀 없이 발표용 파일을 최종본으로 둔다' if editor == 'present_only' else '')]
     # 환경 점검
     L += ['', '## 환경 점검 (스킬 1절 ③ — 이 세션에서 실행)', '']
     try:

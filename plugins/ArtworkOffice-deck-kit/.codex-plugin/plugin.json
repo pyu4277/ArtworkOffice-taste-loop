@@ -1,0 +1,6 @@
+{
+  "name": "artworkoffice-deck-kit",
+  "version": "1.0.0",
+  "description": "PPT to HTML slide templates, an in-browser slide editor and presentation export",
+  "skills": "./skills/"
+}

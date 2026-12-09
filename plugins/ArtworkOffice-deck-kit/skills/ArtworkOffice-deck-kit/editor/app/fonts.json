@@ -1,0 +1,819 @@
+{
+ "note": "글꼴 후보 — 양식 01 의 fonts.json(조사 2026-11-21: 한글 = 눈누 인기순 · 영문과 숫자 = 구글 폰트 인기순)에서 고른 것. 주소는 모두 버전을 고정한 것이고 쓰이는 순간 인터넷에서 불러온다. 못 불러오면 무대의 원래 글꼴 줄(맑은 고딕 …)로 보인다. 만든 도구 = 작업자료/S_make_fonts.py",
+ "cdn": "https://cdn.jsdelivr.net",
+ "fontsourcePattern": "/npm/@fontsource/{name}@{version}/files/{name}-{subset}-{weight}-normal.woff2",
+ "classes": [
+  {
+   "key": "hangul",
+   "label": "한글",
+   "range": "U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7AF, U+D7B0-D7FF"
+  },
+  {
+   "key": "latin",
+   "label": "영문",
+   "range": "U+0041-005A, U+0061-007A, U+00C0-024F"
+  },
+  {
+   "key": "digit",
+   "label": "숫자",
+   "range": "U+0030-0039"
+  },
+  {
+   "key": "symbol",
+   "label": "기호(특수문자)",
+   "range": "U+0021-002F, U+003A-0040, U+005B-0060, U+007B-007E, U+00A1-00BF, U+00D7, U+00F7, U+2000-2BFF, U+3000-303F, U+3200-33FF, U+FF00-FFEF"
+  }
+ ],
+ "initial": {
+  "fHangul": "base",
+  "fLatin": "same",
+  "fDigit": "same",
+  "fSymbol": "same",
+  "fTitle": "same",
+  "fSerif": "base",
+  "fWeight": "normal"
+ },
+ "fonts": [
+  {
+   "id": "pretendard",
+   "name": "프리텐다드",
+   "kind": "web",
+   "rank": "눈누 인기 1위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "files": {
+    "100": "/gh/projectnoonnu/pretendard@1.0/Pretendard-Thin.woff2",
+    "200": "/gh/projectnoonnu/pretendard@1.0/Pretendard-ExtraLight.woff2",
+    "300": "/gh/projectnoonnu/pretendard@1.0/Pretendard-Light.woff2",
+    "400": "/gh/projectnoonnu/pretendard@1.0/Pretendard-Regular.woff2",
+    "500": "/gh/projectnoonnu/pretendard@1.0/Pretendard-Medium.woff2",
+    "600": "/gh/projectnoonnu/pretendard@1.0/Pretendard-SemiBold.woff2",
+    "700": "/gh/projectnoonnu/pretendard@1.0/Pretendard-Bold.woff2",
+    "800": "/gh/projectnoonnu/pretendard@1.0/Pretendard-ExtraBold.woff2",
+    "900": "/gh/projectnoonnu/pretendard@1.0/Pretendard-Black.woff2"
+   }
+  },
+  {
+   "id": "paperlogy",
+   "name": "페이퍼로지",
+   "kind": "web",
+   "rank": "눈누 인기 2위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "tabular": true,
+   "files": {
+    "100": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-1Thin.woff2",
+    "200": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-2ExtraLight.woff2",
+    "300": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-3Light.woff2",
+    "400": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-4Regular.woff2",
+    "500": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-5Medium.woff2",
+    "600": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-6SemiBold.woff2",
+    "700": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-7Bold.woff2",
+    "800": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-8ExtraBold.woff2",
+    "900": "/gh/projectnoonnu/2408-3@1.0/Paperlogy-9Black.woff2"
+   }
+  },
+  {
+   "id": "gmarket",
+   "name": "G마켓 산스",
+   "kind": "web",
+   "rank": "눈누 인기 3위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    300,
+    500,
+    700
+   ],
+   "files": {
+    "300": "/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansLight.woff",
+    "500": "/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff",
+    "700": "/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff"
+   }
+  },
+  {
+   "id": "nn223",
+   "name": "에스코어드림",
+   "kind": "web",
+   "rank": "눈누 인기 6위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "tabular": true,
+   "files": {
+    "100": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-1Thin.woff",
+    "200": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-2ExtraLight.woff",
+    "300": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-3Light.woff",
+    "400": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-4Regular.woff",
+    "500": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-5Medium.woff",
+    "600": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-6Bold.woff",
+    "700": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-7ExtraBold.woff",
+    "800": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-8Heavy.woff",
+    "900": "/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-9Black.woff"
+   }
+  },
+  {
+   "id": "freesentation",
+   "name": "프리젠테이션",
+   "kind": "web",
+   "rank": "눈누 인기 9위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "tabular": true,
+   "files": {
+    "100": "/gh/projectnoonnu/2404@1.0/Freesentation-1Thin.woff2",
+    "200": "/gh/projectnoonnu/2404@1.0/Freesentation-2ExtraLight.woff2",
+    "300": "/gh/projectnoonnu/2404@1.0/Freesentation-3Light.woff2",
+    "400": "/gh/projectnoonnu/2404@1.0/Freesentation-4Regular.woff2",
+    "500": "/gh/projectnoonnu/2404@1.0/Freesentation-5Medium.woff2",
+    "600": "/gh/projectnoonnu/2404@1.0/Freesentation-6SemiBold.woff2",
+    "700": "/gh/projectnoonnu/2404@1.0/Freesentation-7Bold.woff2",
+    "800": "/gh/projectnoonnu/2404@1.0/Freesentation-8ExtraBold.woff2",
+    "900": "/gh/projectnoonnu/2404@1.0/Freesentation-9Black.woff2"
+   }
+  },
+  {
+   "id": "nn845",
+   "name": "수트",
+   "kind": "web",
+   "rank": "눈누 인기 12위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "files": {
+    "100": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-Thin.woff2",
+    "200": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-ExtraLight.woff2",
+    "300": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-Light.woff2",
+    "400": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-Regular.woff2",
+    "500": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-Medium.woff2",
+    "600": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-SemiBold.woff2",
+    "700": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-Bold.woff2",
+    "800": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-ExtraBold.woff2",
+    "900": "/gh/projectnoonnu/noonfonts_suit@1.0/SUIT-Heavy.woff2"
+   }
+  },
+  {
+   "id": "nn37",
+   "name": "나눔스퀘어",
+   "kind": "web",
+   "rank": "눈누 인기 18위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    300,
+    400,
+    700,
+    800
+   ],
+   "tabular": true,
+   "files": {
+    "300": "/npm/@kfonts/nanum-square@0.2.0/NanumSquareL.woff2",
+    "400": "/npm/@kfonts/nanum-square@0.2.0/NanumSquareR.woff2",
+    "700": "/npm/@kfonts/nanum-square@0.2.0/NanumSquareB.woff2",
+    "800": "/npm/@kfonts/nanum-square@0.2.0/NanumSquareEB.woff2"
+   }
+  },
+  {
+   "id": "nsround",
+   "name": "나눔스퀘어라운드",
+   "kind": "web",
+   "rank": "나눔스퀘어 계열",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    300,
+    400,
+    700,
+    800
+   ],
+   "files": {
+    "300": "/npm/@kfonts/nanum-square-round@0.2.0/NanumSquareRoundL.woff2",
+    "400": "/npm/@kfonts/nanum-square-round@0.2.0/NanumSquareRoundR.woff2",
+    "700": "/npm/@kfonts/nanum-square-round@0.2.0/NanumSquareRoundB.woff2",
+    "800": "/npm/@kfonts/nanum-square-round@0.2.0/NanumSquareRoundEB.woff2"
+   }
+  },
+  {
+   "id": "nn34",
+   "name": "본고딕 (Source Han Sans)",
+   "kind": "web",
+   "rank": "눈누 인기 22위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "tabular": true,
+   "fontsource": "noto-sans-kr",
+   "version": "5.3.1",
+   "subsets": {
+    "hangul": "korean"
+   }
+  },
+  {
+   "id": "nn39",
+   "name": "나눔고딕",
+   "kind": "web",
+   "rank": "눈누 인기 26위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    400,
+    700,
+    800
+   ],
+   "tabular": true,
+   "fontsource": "nanum-gothic",
+   "version": "5.3.0",
+   "subsets": {
+    "hangul": "korean"
+   }
+  },
+  {
+   "id": "nn463",
+   "name": "이사만루",
+   "kind": "web",
+   "rank": "눈누 인기 28위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    300,
+    400,
+    700
+   ],
+   "files": {
+    "300": "/gh/projectnoonnu/noonfonts_20-10@1.0/GongGothicLight.woff",
+    "400": "/gh/projectnoonnu/noonfonts_20-10@1.0/GongGothicMedium.woff",
+    "700": "/gh/projectnoonnu/noonfonts_20-10@1.0/GongGothicBold.woff"
+   }
+  },
+  {
+   "id": "nn1084",
+   "name": "부크크 명조",
+   "kind": "web",
+   "rank": "눈누 인기 13위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "serif": true,
+   "tabular": true,
+   "files": {
+    "400": "/gh/projectnoonnu/noonfonts_2302@1.0/BookkMyungjo-Lt.woff2",
+    "700": "/gh/projectnoonnu/noonfonts_2302@1.0/BookkMyungjo-Bd.woff2"
+   }
+  },
+  {
+   "id": "maruburi",
+   "name": "마루 부리",
+   "kind": "web",
+   "rank": "눈누 인기 19위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    200,
+    300,
+    400,
+    600,
+    700
+   ],
+   "serif": true,
+   "files": {
+    "200": "https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-ExtraLight.woff2",
+    "300": "https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Light.woff2",
+    "400": "https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Regular.woff2",
+    "600": "https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-SemiBold.woff2",
+    "700": "https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Bold.woff2"
+   }
+  },
+  {
+   "id": "nn733",
+   "name": "고운바탕",
+   "kind": "web",
+   "rank": "눈누 인기 38위",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "serif": true,
+   "files": {
+    "400": "/gh/projectnoonnu/noonfonts_2108@1.1/GowunBatang-Regular.woff",
+    "700": "/gh/projectnoonnu/noonfonts_2108@1.1/GowunBatang-Bold.woff"
+   }
+  },
+  {
+   "id": "tenada",
+   "name": "태나다체",
+   "kind": "web",
+   "rank": "레퍼런스 템플릿의 제목 글꼴",
+   "for": [
+    "hangul",
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    700
+   ],
+   "titleOnly": true,
+   "files": {
+    "700": "/gh/projectnoonnu/noonfonts_2210-2@1.0/Tenada.woff2"
+   }
+  },
+  {
+   "id": "roboto",
+   "name": "Roboto",
+   "kind": "web",
+   "rank": "구글 폰트 인기 2위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "tabular": true,
+   "fontsource": "roboto",
+   "version": "5.3.0"
+  },
+  {
+   "id": "open-sans",
+   "name": "Open Sans",
+   "kind": "web",
+   "rank": "구글 폰트 인기 3위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    600,
+    700,
+    800
+   ],
+   "tabular": true,
+   "fontsource": "open-sans",
+   "version": "5.3.0"
+  },
+  {
+   "id": "inter",
+   "name": "Inter",
+   "kind": "web",
+   "rank": "구글 폰트 인기 5위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "fontsource": "inter",
+   "version": "5.3.0"
+  },
+  {
+   "id": "montserrat",
+   "name": "Montserrat",
+   "kind": "web",
+   "rank": "구글 폰트 인기 7위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "fontsource": "montserrat",
+   "version": "5.3.0"
+  },
+  {
+   "id": "poppins",
+   "name": "Poppins",
+   "kind": "web",
+   "rank": "구글 폰트 인기 8위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "fontsource": "poppins",
+   "version": "5.3.0"
+  },
+  {
+   "id": "lato",
+   "name": "Lato",
+   "kind": "web",
+   "rank": "구글 폰트 인기 9위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    300,
+    400,
+    700,
+    900
+   ],
+   "tabular": true,
+   "fontsource": "lato",
+   "version": "5.3.0"
+  },
+  {
+   "id": "roboto-condensed",
+   "name": "Roboto Condensed",
+   "kind": "web",
+   "rank": "구글 폰트 인기 15위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "tabular": true,
+   "fontsource": "roboto-condensed",
+   "version": "5.3.0"
+  },
+  {
+   "id": "oswald",
+   "name": "Oswald",
+   "kind": "web",
+   "rank": "구글 폰트 인기 19위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    200,
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "fontsource": "oswald",
+   "version": "5.3.0"
+  },
+  {
+   "id": "noto-sans",
+   "name": "Noto Sans",
+   "kind": "web",
+   "rank": "구글 폰트 인기 20위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "tabular": true,
+   "fontsource": "noto-sans",
+   "version": "5.3.0"
+  },
+  {
+   "id": "playfair-display",
+   "name": "Playfair Display",
+   "kind": "web",
+   "rank": "구글 폰트 인기 22위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "serif": true,
+   "fontsource": "playfair-display",
+   "version": "5.3.0"
+  },
+  {
+   "id": "roboto-slab",
+   "name": "Roboto Slab",
+   "kind": "web",
+   "rank": "구글 폰트 인기 28위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "serif": true,
+   "fontsource": "roboto-slab",
+   "version": "5.3.0"
+  },
+  {
+   "id": "roboto-mono",
+   "name": "Roboto Mono",
+   "kind": "web",
+   "rank": "구글 폰트 인기 17위",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "tabular": true,
+   "fontsource": "roboto-mono",
+   "version": "5.3.0"
+  },
+  {
+   "id": "malgun",
+   "name": "맑은 고딕",
+   "kind": "system",
+   "rank": "PC 글꼴",
+   "for": [
+    "hangul",
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "local": [
+    "Malgun Gothic",
+    "맑은 고딕"
+   ]
+  },
+  {
+   "id": "segoe",
+   "name": "Segoe UI",
+   "kind": "system",
+   "rank": "PC 글꼴",
+   "for": [
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    300,
+    400,
+    600,
+    700
+   ],
+   "local": [
+    "Segoe UI"
+   ]
+  },
+  {
+   "id": "segoesym",
+   "name": "Segoe UI Symbol",
+   "kind": "system",
+   "rank": "PC 글꼴",
+   "for": [
+    "symbol"
+   ],
+   "weights": [
+    400
+   ],
+   "local": [
+    "Segoe UI Symbol"
+   ]
+  },
+  {
+   "id": "georgia",
+   "name": "Georgia",
+   "kind": "system",
+   "rank": "PC 글꼴",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "local": [
+    "Georgia"
+   ]
+  },
+  {
+   "id": "arial",
+   "name": "Arial",
+   "kind": "system",
+   "rank": "PC 글꼴",
+   "for": [
+    "latin",
+    "digit",
+    "symbol"
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "local": [
+    "Arial"
+   ]
+  },
+  {
+   "id": "times",
+   "name": "Times New Roman",
+   "kind": "system",
+   "rank": "PC 글꼴",
+   "for": [
+    "latin",
+    "digit"
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "serif": true,
+   "local": [
+    "Times New Roman"
+   ]
+  }
+ ]
+}

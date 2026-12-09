@@ -45,7 +45,7 @@ let SHELL_KIND = "posix";
 // The resumed session reads the same project settings (CLAUDE_CODE_DISABLE_FAST_MODE=1, fastMode false), so it
 // stays at Standard speed. Any other text, another session id or an unnamed terminal is still refused.
 let SESSION_ID = "";
-const SELF_RESUME = /^claude --resume ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: --dangerously-skip-permissions)?$/;
+const SELF_RESUME = /^claude --resume ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: --dangerously-skip-permissions)?$/i;
 
 function programName(word) {
   return path.win32.basename(word).replace(/\.(?:exe|cmd|bat|ps1|com)$/i, "").toLowerCase();
@@ -235,6 +235,7 @@ function startsSession(words, depth = 0, whole = "", called = false, quoted = nu
     if (args[0] === "terminal" && ["send", "paste"].includes(args[1])) {
       const text = optionValue(args, "--text");
       const self = text !== null ? SELF_RESUME.exec(text.trim()) : null;
+      if (self) self[1] = self[1].toLowerCase();  // 세션 id 는 대소문자를 가리지 않는다(이벤트 쪽도 소문자로 맞춤)
       if (self && SESSION_ID && self[1] === SESSION_ID && args[1] === "send" && optionValue(args, "--terminal")) {
         return false;
       }
@@ -554,6 +555,14 @@ function substitutionSpans(text) {
   return spans;
 }
 
+const SHELL_KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", "!", "time"]);
+// Known limit (cross review 261210 R02-6 / R03-3, R03-4): a word inside a shell comment ("echo ok # ; claude") is still read as a command.
+// Telling a comment from ${#x}, ""#tag and the like needs a full shell parser; refusing such a line is the safe side.
+// Known limits found in cross review 261210 R04 (written forms that dodge the parser, recorded under the 2026-11-29
+// "mistake-prevention level" decision, not chased here): a multi-line quote that opens inside a comment, a backtick
+// substitution outside quotes (echo `claude -p hi`), a redirection before the program (>/dev/null claude), bash -s with a
+// positional argument reading a here-document, and node --eval=<code> / --print=<code>. The user decides whether to close them.
+
 function containsSessionStart(command, depth = 0) {
   command = cutHeredocs(command);
   // R04 item 2: each $( ... ) is read on its own first, then left out of the outer text, so that a quote or a ) inside
@@ -572,6 +581,7 @@ function containsSessionStart(command, depth = 0) {
   let called = false;      // the segment follows the call operator "&"
   let lastEnd = -1;        // where the previous word token ended, to see NAME="value" as one word
   let lastOpen = false;    // the previous word ended with "=" (an assignment waiting for its quoted value)
+  let lastKeyword = "";    // the keyword skipped just before (time takes an optional -p)
   for (const match of command.matchAll(pattern)) {
     const token = match[0];
     if (/^[\r\n;&|(){}]$/.test(token)) {
@@ -581,10 +591,14 @@ function containsSessionStart(command, depth = 0) {
       called = token === "&";
       lastEnd = -1;
       lastOpen = false;
+      lastKeyword = "";
       continue;
     }
     const quoted = /^["']/.test(token);
     const value = quoted ? token.slice(1, -1) : token;
+    // cross review 261210 R02-5 / R03-5: a shell keyword or the bash `time [-p]` prefix before the command does not take the command position
+    if (!quoted && !words.length && (SHELL_KEYWORDS.has(value) || (value === "-p" && lastKeyword === "time"))) { lastKeyword = value; continue; }
+    lastKeyword = "";
     if (token.startsWith('"') && depth < 4
         && quotedSubstitutions(value).some(inner => containsSessionStart(inner, depth + 1))) return true;
     if (quoted && lastOpen && match.index === lastEnd && words.length) {

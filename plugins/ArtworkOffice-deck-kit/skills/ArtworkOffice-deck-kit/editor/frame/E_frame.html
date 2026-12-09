@@ -1,0 +1,16 @@
+<!-- 본문 쪽의 공통 틀 — 양식 A 의 틀과 같은 자리 · 같은 부품
+     조립이 넣는 값: {{no}} 장 안 번호 · {{title}} 쪽 제목 · {{course}} 과정 이름 · {{tabs}} 장 탭(지금 장만 「I. 제목」으로 넓게) · {{pageno}} 전체 쪽 번호
+     정보 자리 두 곳: data-slot="band-l"(위 띠 오른쪽 끝 칸) · "band-r"(쪽 아래 오른쪽 칸) — 조립이 app/info.json 의 slots 값으로 {{slot}} 을 채움
+     정보 자리는 쪽 제목 뒤에 둠(쪽 제목 상자가 넓어 그 위에 놓여야 눌러 고를 수 있음) -->
+<div class="abs a-topband" data-b="0 0 29.7 2.19"></div>
+<div class="abs vv a-project-rule" data-b="0 0.47 0.59 0"></div>
+<div class="abs vv a-project" data-b="0.51 -0.05 15.71 1.05">{{course}}</div>
+<div class="a-tabs">
+{{tabs}}
+</div>
+<div class="abs vv a-numbox" data-b="0 0.82 1.99 1.06"><span>{{no}}</span></div>
+<div class="abs vv a-title" data-b="1.94 0.99 22.0 1.05">{{title}}</div>
+<div class="abs e-slot e-info e-slot--l" data-slot="band-l" data-b="25.60 0.84 3.80 1.16">{{slot}}</div>
+<div class="abs e-slot e-info e-slot--r e-slot--foot" data-slot="band-r" data-b="20.90 19.96 8.50 1.00">{{slot}}</div>
+<div class="abs v a-pageno-tab" data-b="14.54 20.29 0.62 0.71"></div>
+<div class="abs v a-pageno" data-b="13.98 20.28 1.73 0.89">{{pageno}}</div>

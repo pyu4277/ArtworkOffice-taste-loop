@@ -1,0 +1,8 @@
+/* 전문용어 → 사전 부록(E_term.js) — 사전에 풀이가 있는 용어만 옅은 점선 밑줄 · 발표 보기에서는 누르는 손 모양 · 인쇄에는 밑줄 없음 */
+.stage .e-term.is-linked{text-decoration:underline dotted; text-decoration-thickness:calc(0.9*var(--pt)); text-underline-offset:0.18em; text-decoration-color:hsl(var(--e-b-h) calc(var(--e-b-s)*0.6) 55% / .7)}
+.app.is-full .stage .e-term.is-linked{cursor:pointer}
+.stage .is-term-hit{outline:calc(2.2*var(--pt)) solid var(--e-accent); outline-offset:calc(2*var(--pt)); border-radius:calc(2*var(--pt))}
+.tm-back{position:fixed; left:50%; bottom:74px; transform:translateX(-50%); z-index:60; min-height:44px; padding:0 20px; border:0; border-radius:22px; background:#1F2226; color:#fff; font:600 16px/1 var(--ff, sans-serif); box-shadow:0 6px 18px rgb(0 0 0 / .28); cursor:pointer}
+.tm-back[hidden]{display:none}
+.tm-back:focus-visible{outline:3px solid var(--e-accent); outline-offset:2px}
+@media print{ .stage .e-term.is-linked{text-decoration:none} .stage .is-term-hit{outline:0} .tm-back{display:none !important} }
