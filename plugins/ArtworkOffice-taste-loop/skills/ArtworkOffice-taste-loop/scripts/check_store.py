@@ -600,6 +600,10 @@ def main(argv):
                 method_cards = JR.load_cards(mp)
                 errors += JR.validate_cards(method_cards, dim_values)
                 info.append(f"방법 카드 {len(method_cards.get('cards') or {})}개 (knowledge/{JR.CARDS_NAME})")
+            # 활성 취향 문장도 되는 말로(1.13.0 — 경고: 옛 저장소를 막지 않고 고쳐 쓸 곳을 알린다. 원문은 statement_was 에 남긴다)
+            for e in entries:
+                if e.get('status') in ACTIVE and JR.phrase(e.get('statement')):
+                    warnings.append(f"preferences[{e.get('id')}]: 문장에 부정 꼴({' · '.join(JR.phrase(e.get('statement')))}) — 되는 말로 고쳐 쓰고 원문은 statement_was 에 둔다(SKILL.md 4-1 의 5)")
         except Exception as e:  # noqa: BLE001
             errors.append(f'knowledge/methods.json 읽기 실패: {e}')
         if not errors and '--no-summary' not in argv and ST.STORE_WRITABLE:
