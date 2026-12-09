@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -144,6 +145,22 @@ class RoleLifecycle(unittest.TestCase):
             return {"runId": self.run_id, "tasks": tasks + getattr(self, "extra_tasks", [])}
         if second == "worker-show":
             return copy.deepcopy(self.workers[value])
+        if second == "worker-list":
+            # As Orca does (2026-11-30): the concise view leaves the terminal empty; only --full names it.
+            rows = [{"dispatchId": key, "agentTerminalHandle":
+                     item["worker"]["agentTerminalHandle"] if "--full" in args else None}
+                    for key, item in self.workers.items() if item["observation"]["status"] != "exited"]
+            return {"scope": {"source": "flag", "run": self.run_id}, "workers": rows,
+                    "page": {"hasMore": False, "nextCursor": None}}
+        if (first, second) == ("terminal", "read"):
+            return {"terminal": {"handle": value, "tail": list(getattr(self, "screens", {}).get(value, []))}}
+        if second == "worker-stop":
+            self.stops = [*getattr(self, "stops", []), value]
+            self.exited(value)
+            return {"processAction": "closed_agent_terminal"}
+        if (first, second) == ("terminal", "send"):
+            self.enters = [*getattr(self, "enters", []), value]
+            return {"sent": True}
         if second == "worker-release":
             self.releases.append(value)
             self.exited(value, released=True)
@@ -741,6 +758,200 @@ class RoleLifecycle(unittest.TestCase):
         self.assertEqual(third["dispatches"], [first["dispatch"], "ctx_next1", "ctx_next2"])
         self.assertEqual([item["dispatch"] for item in third["previous"]], [first["dispatch"], "ctx_next1"])
 
+    def codex_followup_query(self, *, lost=False, staged=True, preamble_brief=True):
+        """A Codex follow-up as measured on 2026-11-30: Orca pastes the full new preamble (with the brief) into the
+        composer and leaves the turn unstarted; the send receipt may be lost to the 8-second query limit."""
+        inner = self.followup_query()
+
+        def query(*args):
+            if args[:2] != ("orchestration", "send"):
+                return inner(*args)
+            receipt = inner(*args)
+            new = receipt["dispatchId"]
+            item = self.workers[new]
+            brief = args[args.index("--body") + 1]
+            item["preamble"] = chr(10) + "=== TASK ===" + chr(10) + (brief if preamble_brief else "Another brief")
+            if staged:
+                item["worker"].update(stage="turn_start_unobserved", state="start_unknown", effects=[])
+                tail = item["preamble"].rstrip().splitlines()[-1]
+                self.screens = {item["terminal"]["handle"]: ["› " + tail[: len(tail) // 2], tail[len(tail) // 2:]]}
+            if lost:
+                raise ValueError("orchestration send: inspection failed (TimeoutExpired)")
+            return receipt
+        return query
+
+    def test_r20_lost_send_receipt_registers_the_follow_up_orca_created(self):
+        # 2026-11-30: the send outlived the 8-second limit; Orca had made the follow-up but nothing was registered.
+        first = self.finished_role()
+        entry = self.next(self.codex_followup_query(lost=True))
+        self.assertEqual((entry["dispatch"], entry["dispatches"]), ("ctx_next1", [first["dispatch"], "ctx_next1"]))
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(roles.read_registry(self.project)["roles"]["situation"]["dispatch"], "ctx_next1")
+
+    def test_r20_next_adopts_an_existing_follow_up_instead_of_sending_again(self):
+        first = self.finished_role()
+        with self.assertRaises(ValueError):
+            with patch.object(roles, "unregistered_followups", return_value=[]):
+                self.next(self.codex_followup_query(lost=True))
+        self.assertEqual(roles.read_registry(self.project)["roles"]["situation"]["dispatch"], first["dispatch"])
+        entry = self.next(self.codex_followup_query())
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(entry["dispatch"], "ctx_next1")
+
+    def test_r20_an_existing_follow_up_of_another_brief_is_refused(self):
+        first = self.finished_role()
+        with self.assertRaises(ValueError):
+            with patch.object(roles, "unregistered_followups", return_value=[]):
+                self.next(self.codex_followup_query(lost=True, preamble_brief=False))
+        with self.assertRaisesRegex(ValueError, "brief"):
+            self.next(self.codex_followup_query())
+        self.assertEqual(roles.read_registry(self.project)["roles"]["situation"]["dispatch"], first["dispatch"])
+
+    def test_r20_codex_follow_up_gets_one_enter_only(self):
+        first = self.finished_role()
+        self.next(self.codex_followup_query())
+        self.assertEqual(self.enters, [first["terminal"]])
+        snapshot = roles.read_registry(self.project)
+        roles.submit_followup_once(self.project, snapshot["roles"]["situation"], self.query)
+        self.assertEqual(self.enters, [first["terminal"]])
+
+    def test_r20_no_enter_when_the_screen_does_not_hold_the_issued_text(self):
+        self.finished_role()
+        query = self.codex_followup_query()
+
+        def blank_screen(*args):
+            result = query(*args)
+            if args[:2] == ("orchestration", "send"):
+                self.screens = {}
+            return result
+        with self.assertRaisesRegex(ValueError, "Enter"):
+            self.next(blank_screen)
+        self.assertEqual(getattr(self, "enters", []), [])
+        snapshot = roles.read_registry(self.project)
+        self.assertEqual(snapshot["roles"]["situation"]["dispatch"], "ctx_next1")
+        # Once the tab shows the issued text, the role's submit command presses Enter once.
+        item = self.workers["ctx_next1"]
+        tail = item["preamble"].rstrip().splitlines()[-1]
+        self.screens = {item["terminal"]["handle"]: [tail]}
+        options = roles.command_parser().parse_args(["submit", "--role", "situation", "--lecture", "work"])
+        self.assertEqual(roles.submit_role(self.project, self.path, snapshot, options, self.query)["status"],
+                         "submitted")
+        self.assertEqual(self.enters, [item["terminal"]["handle"]])
+
+    def test_r21_scrolled_composer_with_a_paste_placeholder_gets_one_enter(self):
+        # 2026-12-01: a long follow-up left the Codex composer scrolled, a word split by the screen wrap and the
+        # last paste folded into a placeholder, so the issued last line was not on screen.
+        self.finished_role()
+        query = self.codex_followup_query()
+
+        def blank_screen(*args):
+            result = query(*args)
+            if args[:2] == ("orchestration", "send"):
+                self.screens = {}
+            return result
+        with self.assertRaisesRegex(ValueError, "Enter"):
+            self.next(blank_screen)
+        snapshot = roles.read_registry(self.project)
+        item = self.workers["ctx_next1"]
+        head = chr(10).join("Line %02d of the assignment brief, written long enough to wrap on screen." % n
+                            for n in range(40))
+        tail = chr(10).join("Hidden line %02d" % n for n in range(30))
+        item["preamble"] = head + chr(10) + tail + chr(10)
+        rest = len(item["preamble"].rstrip()) - len(head)
+        lines = head[-300:].split(chr(10))
+        lines[1:1] = [lines[0][20:]]
+        lines[0] = lines[0][:20]
+        handle = item["terminal"]["handle"]
+        options = roles.command_parser().parse_args(["submit", "--role", "situation", "--lecture", "work"])
+
+        def show(count, *, after=""):
+            body = ["  " + line for line in lines]
+            body[0] = "› " + lines[0] + "   ↑"
+            body[-1] += "[Pasted Content %d chars]" % count + after
+            self.screens = {handle: ["› an earlier message", "  its answer"] + body
+                                    + ["  model-x high · folder"]}
+        for wrong in (rest - 1, rest + 1):
+            show(wrong)
+            with self.assertRaisesRegex(ValueError, "Enter"):
+                roles.submit_role(self.project, self.path, snapshot, options, self.query)
+        # Text typed after the paste on the composer line is not the issued text.
+        show(rest, after=" typed after the paste")
+        with self.assertRaisesRegex(ValueError, "Enter"):
+            roles.submit_role(self.project, self.path, snapshot, options, self.query)
+        self.assertEqual(getattr(self, "enters", []), [])
+        show(rest)
+        self.assertEqual(roles.submit_role(self.project, self.path, snapshot, options, self.query)["status"],
+                         "submitted")
+        self.assertEqual(self.enters, [handle])
+
+    def test_r21_scrolled_draft_must_name_one_place_of_the_issued_text(self):
+        from start_standard_worker import scrolled_draft_matches
+        part = "a visible part of the issued brief that is long enough"
+        issued = "start " + part + " and the hidden rest"
+        rest = len(" and the hidden rest")
+        self.assertTrue(scrolled_draft_matches(part + "[Pasted Content %d chars]" % rest, issued))
+        # The same part twice in the issued text does not say where the composer stands.
+        self.assertFalse(scrolled_draft_matches(part + "[Pasted Content %d chars]" % rest, part + " x " + issued))
+        # A short visible part is too weak to place the composer.
+        self.assertFalse(scrolled_draft_matches("hidden[Pasted Content 5 chars]", "the hidden rest"))
+
+    def test_r20_close_stops_an_unregistered_follow_up_and_closes_the_role(self):
+        # 2026-11-30: the stuck follow-up owned the tab, so close could read neither assignment and kept the role.
+        first = self.finished_role()
+        with self.assertRaises(ValueError):
+            with patch.object(roles, "unregistered_followups", return_value=[]):
+                self.next(self.codex_followup_query(lost=True))
+        self.workers[first["dispatch"]]["terminalResource"] = None
+        self.off()
+        result, code = self.call("close")
+        self.assertEqual((code, result["situation"]["status"]), (0, "closed"))
+        self.assertEqual(self.stops, ["ctx_next1"])
+        saved = roles.read_registry(self.project)
+        self.assertEqual(saved["roles"], {})
+        self.assertEqual([(item["dispatch"], item["status"]) for item in saved["history"]], [("ctx_next1", "stopped")])
+
+    def test_r20_close_keeps_a_role_whose_old_assignment_has_no_archive(self):
+        first = self.finished_role()
+        with self.assertRaises(ValueError):
+            with patch.object(roles, "unregistered_followups", return_value=[]):
+                self.next(self.codex_followup_query(lost=True))
+        shutil.rmtree(self.vault / "000_Raw" / "ArtworkOffice" / first["dispatch"])
+        self.off()
+        result, code = self.call("close")
+        self.assertEqual((code, result["situation"]["status"]), (1, "kept"))
+        self.assertEqual(getattr(self, "stops", []), [])
+
+    def test_w03i_continued_role_whose_tab_exited_can_be_closed(self):
+        # 2026-11-30: Orca records no requested agent for a follow-up, so the exited-tab provider check refused
+        # every continued role and close kept all three entries. The first opening named the agent.
+        first = self.finished_role()
+        self.next(self.followup_query())
+        self.archive_continued("ctx_next1", first["dispatch"])
+        self.exited("ctx_next1")
+        self.off()
+        result, code = self.call("close")
+        self.assertEqual((code, result["situation"]["status"]), (0, "closed"))
+        self.assertNotIn("situation", (roles.read_registry(self.project) or {"roles": {}})["roles"])
+
+    def test_w03i_exited_follow_up_naming_another_program_is_refused(self):
+        first = self.finished_role()
+        self.next(self.followup_query())
+        self.archive_continued("ctx_next1", first["dispatch"])
+        self.exited("ctx_next1")
+        self.workers["ctx_next1"]["worker"]["startOptions"]["launch"]["requested"]["agent"] = "claude"
+        self.off()
+        result, code = self.call("close")
+        self.assertEqual((code, result["situation"]["status"]), (1, "kept"))
+
+    def test_exited_first_opening_without_a_requested_program_is_refused(self):
+        # Only a follow-up may lack the requested program; the first opening always names it.
+        first = self.finished_role()
+        self.exited(first["dispatch"])
+        self.workers[first["dispatch"]]["worker"]["startOptions"]["launch"]["requested"]["agent"] = None
+        self.off()
+        result, code = self.call("close")
+        self.assertEqual((code, result["situation"]["status"]), (1, "kept"))
+
     def test_w03i_next_refuses_without_a_finished_archived_tab_or_the_approved_plan(self):
         with self.assertRaisesRegex(ValueError, "is off"):
             self.next(self.followup_query())
@@ -948,8 +1159,9 @@ class RoleLifecycle(unittest.TestCase):
         self.terminals["term_new"] = self.native_terminal("term_new", agent="claude")
         with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_new"):
             self.run_coordinator = "term_new"
-            with self.assertRaisesRegex(ValueError, "does not coordinate|another coordinator"):
-                self.call("close")
+            # 1.12.0: a tab of its own holds no set yet, so close has nothing of its own to close.
+            self.assertEqual(self.call("close"), ({}, 0))
+            self.assertEqual(roles.read_registry(self.project, "term_main")["coordinator"], "term_main")
             with self.assertRaisesRegex(ValueError, "이전 메인 탭이 아직 살아"):
                 self.call("adopt", "--lecture", "work")
             del self.terminals["term_main"]
@@ -1003,6 +1215,16 @@ class RoleLifecycle(unittest.TestCase):
                                                ("four_team_roles.py", "adopt", ["--lecture", "other"])))
         self.assertFalse(roles.allow_operation(self.project, snapshot, "execution", None, self.project,
                                                ("four_team_roles.py", "adopt", ["--lecture", "work"])))
+
+    def test_r22_new_main_tab_without_a_set_may_run_adopt_through_the_hook(self):
+        # 2026-12-02: after a restart the new main tab holds no set, so the hook passes no snapshot.
+        self.assertTrue(roles.allow_operation(self.project, None, "main", None, self.project,
+                                              ("four_team_roles.py", "adopt", ["--lecture", "work"])))
+        self.assertFalse(roles.allow_operation(self.project, None, "execution", None, self.project,
+                                               ("four_team_roles.py", "adopt", ["--lecture", "work"])))
+        self.assertFalse(roles.allow_operation(self.project, None, "main", None, self.project,
+                                               ("four_team_roles.py", "submit", ["--role", "execution",
+                                                                                 "--lecture", "work"])))
 
     def test_r5_role_output_must_lie_inside_the_ledger_approved_paths(self):
         self.on()

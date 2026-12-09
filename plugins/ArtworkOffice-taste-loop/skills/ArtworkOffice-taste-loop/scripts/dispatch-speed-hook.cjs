@@ -40,6 +40,12 @@ const SCRIPT_FILE = /\.(?:py|js|cjs|mjs|ps1|sh)$/i;
 const INTERPRETER_VALUE_OPTIONS = ["-X", "-W"];
 // K-B1: which shell reads the text. In PowerShell a backtick inside double quotes is an escape, not a command.
 let SHELL_KIND = "posix";
+// Exception (user decision 2026-12-09, Gwangyang report R29): the main session may reopen itself in an Orca shell
+// tab by sending exactly "claude --resume <its own session id>" to a named terminal with `orca terminal send`.
+// The resumed session reads the same project settings (CLAUDE_CODE_DISABLE_FAST_MODE=1, fastMode false), so it
+// stays at Standard speed. Any other text, another session id or an unnamed terminal is still refused.
+let SESSION_ID = "";
+const SELF_RESUME = /^claude --resume ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: --dangerously-skip-permissions)?$/;
 
 function programName(word) {
   return path.win32.basename(word).replace(/\.(?:exe|cmd|bat|ps1|com)$/i, "").toLowerCase();
@@ -228,6 +234,10 @@ function startsSession(words, depth = 0, whole = "", called = false, quoted = nu
     }
     if (args[0] === "terminal" && ["send", "paste"].includes(args[1])) {
       const text = optionValue(args, "--text");
+      const self = text !== null ? SELF_RESUME.exec(text.trim()) : null;
+      if (self && SESSION_ID && self[1] === SESSION_ID && args[1] === "send" && optionValue(args, "--terminal")) {
+        return false;
+      }
       return text !== null && depth < 4 && containsSessionStart(text, depth + 1);
     }
     return (args[0] === "agent" && ["launch", "start"].includes(args[1])) ||
@@ -620,6 +630,7 @@ try {
     throw new Error("Set CLAUDE_CODE_DISABLE_FAST_MODE=1 before using the skill.");
   }
   checkOptions(event);
+  SESSION_ID = typeof event.session_id === "string" ? event.session_id.toLowerCase() : "";
   const tool = toolName(event.tool_name);
   const input = event.tool_input || {};
   // E1: a tool whose input holds a command to run is a shell tool whatever its name (Monitor, MCP runners).

@@ -13,6 +13,8 @@
   - 같은 aspect에서 범위가 겹치는데 값이 다른 항목(충돌): 구체성이 같으면 오류, 다르면 정보
   - knowledge/recommend_log.json · recommend_rules.json(대화 추천 기록·규칙, 1.4.0): 키·신호·가중치 형식, 같은 제출 두 번, 규칙 파일이 기록보다 옛것인지
   - knowledge/choices.json(선택별 진화 기록): 키 '<aspect>|<option>'이 질문 은행과 맞는지, version·how·history·source
+  - knowledge/methods.json(방법 카드, 1.13.0): 되는 말(부정 꼴 없음) · 순서 · 근거 원문 · version/history · when 의 차원 값.
+    검증하면 knowledge/07_작업방법_요약.md 도 다시 만든다(journal.py)
 종료 코드: 0 문제 없음(경고 가능) · 1 오류 있음
 """
 import datetime
@@ -590,9 +592,21 @@ def main(argv):
         entries, info = check_preferences(data['preferences'], dim_values, extra, subs, aspects, errors, warnings)
         info += pre_info
         choices = check_choices(aspects, errors)
+        method_cards = None
+        try:  # 1.13.0: 방법 카드(작업 진화 일지에서 올린 것 — 되는 말 · 근거 원문 · version/history)
+            import journal as JR
+            mp = ST.KNOW / JR.CARDS_NAME
+            if mp.exists():
+                method_cards = JR.load_cards(mp)
+                errors += JR.validate_cards(method_cards, dim_values)
+                info.append(f"방법 카드 {len(method_cards.get('cards') or {})}개 (knowledge/{JR.CARDS_NAME})")
+        except Exception as e:  # noqa: BLE001
+            errors.append(f'knowledge/methods.json 읽기 실패: {e}')
         if not errors and '--no-summary' not in argv and ST.STORE_WRITABLE:
             changed = write_summary(data, subs, entries, info, choices)
             info.append(f'00_취향_요약.md {"갱신함" if changed else "변경 없음"}')
+            if method_cards is not None:
+                info.append(f'{JR.SUMMARY_NAME} {"갱신함" if JR.write_summary(ST.STORE, method_cards) else "변경 없음"}')
     info.insert(0, f'데이터: {ST.STORE} ({ST.STORE_HOW})')
     warnings.extend(UPGRADE_NOTE)
     if as_json:

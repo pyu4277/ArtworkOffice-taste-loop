@@ -7,6 +7,7 @@
   python3 upgrade_store.py --to <폴더>  그 폴더를 올린다
 
 1.11.0: 4team1set 메인 경로 예시 four_team.example.json 이 없으면 starter 에서 복사한다(four_team.json 은 만들지도 바꾸지도 않는다).
+1.13.0: 방법 카드 knowledge/methods.json 이 없으면 starter 의 빈 카드 파일을 복사한다(있으면 그대로 — 작업 진화 일지 journal.py).
 
 버전 기록(dimensions.json · questions.json 의 "version"):
   1 → 2 (2026-11-07, 사용자 요청)
@@ -562,6 +563,13 @@ def upgrade(store, check_only=False):
         notes.append('템플릿 저장소(knowledge/template_store.json) 새로 — 「기존 템플릿 활용」 목차')
         if not check_only:
             ts.write_bytes(st_ts.read_bytes())
+    mc = store / 'knowledge' / 'methods.json'  # 1.13.0: 방법 카드가 없으면 빈 카드 파일(작업 진화 일지 journal.py promote 가 채운다)
+    st_mc = HERE.parent / 'starter' / 'knowledge' / 'methods.json'
+    if not mc.exists() and st_mc.exists() and mc.parent.exists():
+        changed.append('knowledge/methods.json')
+        notes.append('방법 카드(knowledge/methods.json) 새로 — 작업 진화 일지에서 원하는 결과가 나온 방법을 올리는 자리')
+        if not check_only:
+            mc.write_bytes(st_mc.read_bytes())
     ft = store / 'four_team.example.json'  # 1.11.0: example policy for 4team1set main paths. four_team.json itself is never written
     st_ft = HERE.parent / 'starter' / 'four_team.example.json'
     if not ft.exists() and st_ft.exists():

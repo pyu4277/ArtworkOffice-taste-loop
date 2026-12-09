@@ -289,6 +289,64 @@ def placeholder_draft_matches(draft, issued):
     return issued[position:].strip() == ""
 
 
+SCROLL_MARK = re.compile(r"\s*[↑↓]\s*$")
+
+
+def composer_draft(tail):
+    """The visible composer of a Codex screen whose last paste is folded into a placeholder: from the last prompt
+    line before that placeholder to the placeholder itself, with the scroll arrows Codex adds removed. None when the
+    screen does not end its composer with a placeholder."""
+    lines = [str(line) for line in tail or []]
+    folded = [index for index, line in enumerate(lines) if PLACEHOLDER.search(line)]
+    if not folded:
+        return None
+    starts = [index for index in range(folded[-1] + 1) if lines[index].lstrip().startswith("›")]
+    if not starts:
+        return None
+    part = lines[starts[-1]:folded[-1] + 1]
+    part[0] = part[0].lstrip()[1:]
+    text = chr(10).join(SCROLL_MARK.sub("", line) for line in part)
+    last = list(PLACEHOLDER.finditer(text))[-1]
+    return text[:last.end()] if not text[last.end():].strip() else None
+
+
+def scrolled_draft_matches(draft, issued):
+    """True when a scrolled Codex composer shows a unique part of the issued text and its paste placeholders
+    account for the rest exactly (measured 2026-12-01). Screen wrapping can split a word, so visible parts are
+    compared with all whitespace removed; placeholder lengths count the issued characters as they are."""
+    if not isinstance(draft, str) or not isinstance(issued, str):
+        return False
+    pieces = PLACEHOLDER.split(draft)
+    if len(pieces) < 3:
+        return False
+    keep = [index for index, char in enumerate(issued) if not char.isspace()]
+    dense = "".join(issued[index] for index in keep)
+    position = None
+    for index, piece in enumerate(pieces):
+        if index % 2:
+            if position is None:
+                return False
+            position += int(piece)
+            if position > len(issued):
+                return False
+            continue
+        bare = "".join(piece.split())
+        if not bare:
+            continue
+        hits = [found.start() for found in re.finditer(re.escape(bare), dense)]
+        if position is None:
+            # The first visible part may begin anywhere (the composer is scrolled) but must name one place.
+            if len(bare) < 40 or len(hits) != 1:
+                return False
+            start = hits[0]
+        else:
+            start = next((count for count, at in enumerate(keep) if at >= position), len(keep))
+            if dense[start:start + len(bare)] != bare or (len(bare) >= 8 and len(hits) != 1):
+                return False
+        position = keep[start + len(bare) - 1] + 1
+    return position is not None and issued[position:].strip() == ""
+
+
 def submit_staged(dispatch_id, terminal, run, worktree, agent, query=orca_query, *, selection=None,
                   reservation_root=None):
     """Submit the staged draft of a pending Codex start once, under the launcher's submit-once reservation."""
@@ -878,7 +936,7 @@ def opening_opener(args, root):
     creator = getattr(args, "from", None) or os.environ.get("ORCA_TERMINAL_HANDLE")
     if not isinstance(creator, str) or not re.fullmatch(r"term_[\w-]+", creator):
         raise ValueError("A fresh launch needs the exact issuing Orca terminal")
-    snapshot = four_team_roles.read_registry(root)
+    snapshot = four_team_roles.read_registry(root, creator, run=getattr(args, "run", None))
     rows = managed_worker_rows() if os.environ.get("ORCA_AGENT_LAUNCH_TOKEN") else []
     return four_team_roles.opener_of(root, snapshot, creator, opener_provider(), rows)
 
@@ -1310,7 +1368,7 @@ def submit_worker_draft(args, root):
     if (args.agent != "codex" or not evidence.DISPATCH.fullmatch(dispatch) or not args.worktree.startswith("id:")
             or any((args.evidence_role, args.attempt_id, args.exclude_agent, args.exclude_code, args.exclude_reason))):
         raise ValueError("초안을 한 번 보내려면 Codex 배정 · 실행 · 작업공간만 정확히 지정해 주세요.")
-    registry = four_team_roles.read_registry(root)
+    registry = four_team_roles.read_registry(root, run=args.run)
     if registry and any(item.get("dispatch") == dispatch for item in registry["pending"].values()):
         raise ValueError("역할 탭의 초안은 four_team_roles.py submit --role <역할> --lecture <작업 폴더>로 보내 주세요.")
     proof = usage.issued_proof(root, dispatch)
@@ -1357,7 +1415,7 @@ def reconcile_approved_plan(root, ledger, work, dispatch, decision):
     opener = record["opener"]
     inherited = None
     if opener["role"] == "worker" and opener.get("dispatch"):
-        chain = opening_chain(root, read_registry(root), opener["dispatch"])
+        chain = opening_chain(root, read_registry(root, run=record.get("run")), opener["dispatch"])
         if chain is not None:
             inherited = {"root": chain[0]}
     return sub_worker_plan(ledger, work, opener, inherited)

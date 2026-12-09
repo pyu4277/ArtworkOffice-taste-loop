@@ -27,6 +27,7 @@ Keep project-specific wording, institutions, schedules, image counts, pupil or s
 - **데이터** `<store>`: 사용자마다 다르다(차원·질문 은행·취향 항목·선택별 진화 기록·교훈·실수·프로젝트 기록). 스크립트가 찾는 순서는 `TASTE_LOOP_STORE` 환경 변수 → `<프로젝트 루트>/.claude/ArtworkOffice-taste-loop-data/` → `~/.claude/ArtworkOffice-taste-loop-data/` → 없으면 `<skill>/starter/`(빈 저장소, 읽기만). 지금 어디를 쓰는지는 `python3 -I <skill>/scripts/store.py`가 알려 준다.
 - **처음 쓸 때**: `python3 -I <skill>/scripts/init_store.py`(프로젝트용) 또는 `--personal`(여러 프로젝트에서 같은 취향). starter를 데이터 폴더로 복사하고, 이미 있는 파일은 덮어쓰지 않는다.
 - **1.10.0 에서 1.11.0 으로 올릴 때**: 플러그인이나 스킬 폴더를 새 버전으로 바꾼 뒤 `python3 -I <skill>/scripts/upgrade_store.py` 를 한 번 실행한다. 새로 생기는 것은 4team1set 메인 경로 예시 `four_team.example.json` 하나이고, 이미 있는 파일과 `four_team.json` 은 바꾸지 않는다. 4team1set 은 올린 뒤에도 꺼져 있고, 4팀 훅을 등록하기 전에는 아무것도 막지 않는다. 등록과 되돌리기는 배포본 안내(README)의 「1.11.0 으로 올리기」를 따른다.
+- **1.13.0 으로 올릴 때**: 같은 `upgrade_store.py` 가 방법 카드 `knowledge/methods.json`(빈 파일)을 만든다. 이미 있으면 그대로 둔다. 그 뒤 `check_store.py` 가 시작할 때 읽는 `knowledge/07_작업방법_요약.md` 를 만든다. 작업 진화 일지는 작업 폴더마다 처음 갈래를 열 때 생긴다(4-1).
 - 이 문서에서 `dimensions.json`·`questions.json`·`preferences.json`·`knowledge/…`라고 쓴 것은 **모두 `<store>` 안의 파일**이다. 갱신(6절)도 `<store>`에만 한다. 엔진 폴더(특히 플러그인 설치 폴더)에는 쓰지 않는다.
 - **프로젝트별 절차** `<store>/PROJECT.md`(있으면 1절에서 반드시 읽는다): 그 프로젝트의 규칙 파일과 절 번호, 작업 폴더 구조, 파일 이름 규칙, 공유본(단일 파일) 만드는 명령, 쓰는 에이전트·브라우저·생성 도구, 커밋 메시지 형식, 규칙을 고치는 곳. 이 문서와 PROJECT.md가 다르면 **PROJECT.md와 프로젝트 규칙이 이긴다.** 취향은 규칙과 충돌하면 규칙이 이긴다.
 - 작업 폴더: 자료 하나를 만드는 폴더(프로젝트 루트 기준). 스크립트의 `--lecture <작업폴더>`가 이것이다. 그 안의 `materials/`에 계획·피드백·인터뷰 파일을 둔다.
@@ -48,7 +49,7 @@ Keep project-specific wording, institutions, schedules, image counts, pupil or s
 4. 규칙 여부: 이미 프로젝트 규칙이면 entry는 그 규칙을 가리키는 참조(`source.kind: rule`)로만 둔다.
 5. 근거 세기와 반복: 1 직접 말함 > 2 여러 안 중 고름 > 3 고치라고 함 > 4 말없이 받아들임 > 5 Claude 추론. 세기 4는 항목을 만들지 않고 프로젝트 기록에 count만 올린다. 세기 5는 `proposed`로 두되 **확인 질문 없이** 기본값으로 쓴다 — 사용자가 바꾸지 않고 두 프로젝트를 지나면 `confirmed`, 바꾸면 그 기록이 보정이다(자율 진화 — 6절).
 
-판정 결과는 여덟 가지 중 하나다: 취향 등록 / 프로젝트 기록만 / 차원 값 추가(`dimensions.json`) / 질문·선택지 추가(`questions.json`) / **선택별 진화 기록 갱신**(`knowledge/choices.json` — 그 선택을 고르면 지금 어떻게 만드는지: 방법·점검·예시·이력. 방법이 나아졌으면 version을 올린다) / 템플릿 등록(`knowledge/04_템플릿_목록.md`) / 규칙 승격 제안(프로젝트 규칙 파일 — 고치는 곳은 PROJECT.md) / 폐기. 같은 차원 값에서 **3회 반복**되거나 사용자가 "항상/앞으로도"라고 말하면 취향·템플릿 승격 후보다.
+판정 결과는 아홉 가지 중 하나다: 취향 등록 / 프로젝트 기록만 / 차원 값 추가(`dimensions.json`) / 질문·선택지 추가(`questions.json`) / **선택별 진화 기록 갱신**(`knowledge/choices.json` — 그 선택을 고르면 지금 어떻게 만드는지: 방법·점검·예시·이력. 방법이 나아졌으면 version을 올린다) / **방법 카드 등록**(`knowledge/methods.json` — 질문 은행의 선택지에 매이지 않는 「이 일은 이렇게 하면 원하는 결과가 나온다」: 원하는 결과 · 도구 · 순서 · 확인 · 근거 원문. 작업 진화 일지(4-1)에서 올린다) / 템플릿 등록(`knowledge/04_템플릿_목록.md`) / 규칙 승격 제안(프로젝트 규칙 파일 — 고치는 곳은 PROJECT.md) / 폐기. 같은 차원 값에서 **3회 반복**되거나 사용자가 "항상/앞으로도"라고 말하면 취향·템플릿 승격 후보다.
 
 **진화의 뜻**: 참고 서랍에 지난 프로젝트를 쌓는 것으로 끝나지 않는다. 마무리 갱신은 트리의 **위쪽 구분까지** 올라간다 — 새 대상·환경·형식이 나왔으면 1부 값에, 새 질문·선택지가 필요했으면 2부에, 방법이 나아졌으면 선택별 진화 기록에. 그래서 **같은 선택을 또 골라도 다음 프로젝트는 진화한 방법으로 만들어진다.**
 
@@ -58,7 +59,7 @@ Keep project-specific wording, institutions, schedules, image counts, pupil or s
 
 ## 1. 시작할 때 반드시
 
-1. **기록부터 읽는다.** `<store>/PROJECT.md`(있으면 전체), `knowledge/00_취향_요약.md` 전체, `knowledge/01_교훈_기록.md` 마지막 3건, `knowledge/05_실수_기록.md` 전체(같은 실수를 되풀이하지 않기 위해), `dimensions.json`의 차원 목록, `python3 -I <skill>/scripts/recommend.py stats`(대화 추천 적중률 · 배운 규칙 · 갈린 칸 — 같은 상황인데 다르게 끝난 것을 단서로 풀었는지 그때그때 취향으로 두었는지 · 최근 바뀐 판단). 이어서 하는 프로젝트면 그 작업 폴더의 `materials/00_제작계획.md`와 `01_피드백_기록.md`.
+1. **기록부터 읽는다.** `<store>/PROJECT.md`(있으면 전체), `knowledge/00_취향_요약.md` 전체, **`knowledge/07_작업방법_요약.md` 전체**(원하는 결과가 나온 방법 — 같은 종류의 일이면 그 카드의 순서대로 시작한다, 1.13.0), `knowledge/01_교훈_기록.md` 마지막 3건, `knowledge/05_실수_기록.md` 전체(같은 실수를 되풀이하지 않기 위해 — 읽을 때는 각 줄의 「바람직한 방법」 칸을 따른다), `dimensions.json`의 차원 목록, `python3 -I <skill>/scripts/recommend.py stats`(대화 추천 적중률 · 배운 규칙 · 갈린 칸 — 같은 상황인데 다르게 끝난 것을 단서로 풀었는지 그때그때 취향으로 두었는지 · 최근 바뀐 판단). 이어서 하는 프로젝트면 그 작업 폴더의 `materials/00_제작계획.md`와 `01_피드백_기록.md`.
 2. **저장소를 확인·검증한다.** `python3 -I <skill>/scripts/store.py`로 데이터 폴더를 확인한다. starter(읽기 전용)라고 나오면 사용자에게 알리고 `init_store.py`로 만든다. 그다음 `python3 -I <skill>/scripts/check_store.py` → `문제 없음`이어야 한다. 오류가 있으면 먼저 고친다(JSON이 깨진 채로 작업하지 않는다). 「옛 구조」 경고가 나오면 `python3 -I <skill>/scripts/upgrade_store.py`로 데이터 폴더를 새 구조로 올린다(기록은 지우지 않는다. 엔진을 업데이트한 뒤 한 번). 「반영 대기 구조 편집」 정보가 나오면 그 편집은 인터뷰에 이미 보이고, 파일 반영은 6절 마무리 때 한다.
 3. **환경을 점검한다.** Linux·macOS·클라우드: `python3 -I <skill>/scripts/check_env.py`. Windows도 파이썬이 있으면 `python -X utf8 -I <skill>\scripts\check_env.py`, 없으면 사용자에게 `powershell -ExecutionPolicy Bypass -File <skill>\scripts\check_env.ps1` 실행을 부탁하고 결과를 붙여 받는다. 프로젝트가 꼭 갖춰야 하는 도구는 `<store>/env_tools.json`에 적으면 두 점검이 함께 판정하고, 세션 시작 요약이 「필수 중 없음」으로 알린다 — 없으면 시작 전에 설치한다(형식은 `check_env.py` 머리말). 생성·디자인 커넥터(예: Higgsfield·Figma)는 스크립트가 못 본다 — Claude가 자기 도구 목록에서 찾아 표에 보탠다. 결과 표를 계획 문서의 「환경 점검」 절에 적는다. 기준은 `knowledge/06_환경_점검_기준.md`와 PROJECT.md.
 4. **실행 모드를 제안한다**(2절). 지난 프로젝트의 선택이 기본값이다. 사용자가 인터뷰 1부에서 고른다.
@@ -208,13 +209,19 @@ Use Standard speed (Codex service tier `default`) for the coordinator and every 
 
 Apply these steps in the current session. Four-team mode starts off. When the user enables 4team1set, the main session coordinates the situation analyst, prompt writer and executor in the same Orca workspace, including work that follows an autonomous interview. Send situation evidence to Meta, then deliver the approved task-specific instruction to Execution. Record the dispatch, receipt and result at every handoff. Independent assignments can run concurrently within the existing workpack rules. When the mode is off, the main session uses the ordinary workpack workflow and starts separate workers only as needed.
 
-### 4team1set: off until the user switches it on (엔진 1.11.0)
+### 4team1set: off until the user switches it on (엔진 1.12.0)
 
-The mode keeps the value the user set. No timer, session end, compaction or restart changes it. Only a prompt the user types changes it. The prompt hook trims outer spaces and line breaks; the rest must be one line made of a name, one or more spaces and a word, optionally ending in one period or one exclamation mark. Names: `4team1set`, `4팀1체제`. On: `켜`, `켜줘`, `켜 줘`, `켜주세요`, `켜 주세요`. Off: `꺼`, `꺼줘`, `꺼 줘`, `꺼주세요`, `꺼 주세요`. Status: `상태`. A switch word inside a longer sentence, a prompt with a line break between words, or any other ending changes and shows nothing. No command or tool switches the mode. An agent never types, pastes or sends a switch line; the hook refuses any shell or Orca command that would deliver text containing `4team1set` or `4팀1체제` to an agent's input, and allows the phrase in ordinary commands such as a search or a commit message.
+The mode keeps the value the user set. No timer, session end, compaction or restart changes it. Only what the user says changes it, in either of two ways (1.12.0 — 2026-11-30 user decision: 「언제 어디서든 제약없이 사용하되 사용하는 방법만 확실하면 돼 … 딱 맞아 떨어지는 단어나 문구만이 아닌 맥락을 통해 켜고 끌 수 있게」):
+- One-line switch. A prompt that is exactly one switch line (`4팀 켜줘`, `4팀 꺼줘`, `4팀 상태`, `/4team1set 켜`, `$4team1set 꺼` and the rest of `scripts/four_team_switch.json`) is applied by the prompt hook at once.
+- Context. A message that names the team anywhere (`4팀`, `4team1set`, `4팀1체제`, `사팀`, `four team`) gets a one-time token in the hook's context. Read the whole message: when the user clearly asks to turn the mode on or off, run `python -X utf8 <skill>/scripts/four_team_switch.py on --token <token>` (or `off`) and report the result in one line. When the user only asks about the mode, describes it or the meaning is unclear, do not switch (`four_team_switch.py status` shows the state). The token is valid for that one message and 30 minutes. The state records the user's words (`said`) next to the canonical line.
 
-Only the main session can switch: a live Orca terminal of this project that is not a registered role, was not started by the launcher and is not an Orca-dispatched worker. The same line arriving in a role tab or as an assignment changes nothing. Native prompt fields do not separate a typed prompt from an Orca assignment (Claude reported `promptSource=typed` and `turnOrigin=human` for an assignment), so the hook decides from the role registry and Orca's ownership of the terminal. A session without an Orca terminal handle can only switch off and never replaces an unreadable state file. Whether a one-shot `claude -p` or `codex exec` session can be told apart from an interactive one was not measured.
+An agent never types, pastes or sends a switch line into another session; the hook refuses any shell or Orca command that would deliver text containing `4team1set` or `4팀1체제` to an agent's input, and allows the phrase in ordinary commands such as a search or a commit message.
 
-The state is kept per PC, outside every project and synced folder: `~/.artworkoffice/four-team/<key>.json`, where `<key>` is the SHA-256 of the project root path; the role registry is `<key>.roles.json` beside it. Neither is stored in the repository, the data store, the plugin copy or an export. The override `ARTWORKOFFICE_FOUR_TEAM_STATE_TEST_DIR` is for tests only, is accepted only for a folder inside the system temporary folder, and every hook message then says so. Project settings must not set it.
+Any session the user types in can switch, with or without Orca: everything except a registered role tab, a session started by the launcher (`ORCA_AGENT_LAUNCH_TOKEN`) and a tab Orca lists as a dispatched worker. Their input is written by agents, so the same words there change nothing and they never receive a token. Native prompt fields do not separate a typed prompt from an Orca assignment (Claude reported `promptSource=typed` and `turnOrigin=human` for an assignment), so the hook decides from the role registry, the launch token and Orca's worker list; when Orca cannot answer, a session without a launch token counts as the user's.
+
+Each session that switches on runs its own set (2026-11-30: 「내가 4팀체제를 다른 프로젝트와 동시에 여러개를 부를 수도 있는데?」): the state lists those sessions (`owners`: session id and terminal), and each set has its own main tab, run, work folder and role registry. The mode holds those sessions, their role tabs, their pending tabs and every launched worker in the folder; every other session works as if the mode were off (the 2026-11-30 case: a period-change document in another tab was refused as "execution's write"), and a status line there says the mode belongs to other tabs. A one-line off turns off the speaking tab's own set and leaves the others running; a tab with no set changes nothing and is told so; `four_team_switch.py off --all` (when the user says 모두 · 전부) ends every set. A state written before 1.12.0 has no owners: it belongs to the main tabs named in the folder's role registries (no new switch line needed — 2026-11-30 「더 말 없이 풀리게 고쳐」), or to the whole folder when there is no registry.
+
+The state is kept per PC, outside every project and synced folder: `~/.artworkoffice/four-team/<key>.json`, where `<key>` is the SHA-256 of the project root path; the role registry of each set is `<key>.roles.<16 hex of its main tab>.json` beside it (a set registered before 1.12.0 keeps `<key>.roles.json`). A role tab or a main tab finds its set by its terminal; a launched worker by the run it was started for. Neither is stored in the repository, the data store, the plugin copy or an export. The override `ARTWORKOFFICE_FOUR_TEAM_STATE_TEST_DIR` is for tests only, is accepted only for a folder inside the system temporary folder, and every hook message then says so. Project settings must not set it.
 
 While the mode is on the hook enforces these rules:
 - Writes by role. Main writes the ledger, package summaries, boards, the interview record, handoff text, the paths of the project policy (`main_paths`) and the outputs of a package the ledger assigns to main; those outputs must lie inside the work folder. Situation writes `materials/상황정리/`. Meta writes `materials/작업지시문/`. Execution writes the outputs of its own package. A sub-worker opened through the launcher writes exactly what the session at the top of its chain (main or a role) may write, and an independent check writes only its report (see «Sub-workers and independent checks»). A managed worker without an opening record of the launcher may not write inside the project.
@@ -229,7 +236,7 @@ The project policy is `<project root>/.claude/ArtworkOffice-taste-loop-data/four
 
 When the tools themselves are broken the user can leave by hand. In an ordinary terminal outside any agent session, print the two file names with `python -X utf8 -B -c "import sys; sys.path.insert(0, '<skill>/scripts'); import four_team_state as s; p = s.state_path(s.project_root('.')); print(p); print(p.with_suffix('.roles.json'))"` run from the project root; a refusal for an unreadable state also names the state file. Close the agent sessions of this project, then delete both files. Without a state file the mode is off and nothing is refused. Deleting the registry does not close open role tabs; close them in Orca. Deleting the whole folder `~/.artworkoffice/four-team/` turns the mode off for every project on this PC.
 
-사용자 안내(한국어): 4team1set은 처음에 꺼져 있습니다. 메인 세션에 `4team1set 켜` 또는 `4팀1체제 켜`를 한 줄로 입력하면 켜지고, `4team1set 꺼` 또는 `4팀1체제 꺼`로 끕니다. `4team1set 상태`는 지금 상태를 보여 줍니다. 켜 둔 상태는 시간이 지나도, 세션을 새로 열어도, PC를 다시 켜도 그대로입니다. 문장 안에 섞인 말이나 여러 줄로 입력한 말은 아무것도 바꾸지 않습니다. 담당 탭이나 일꾼에게 전달된 말도 아무것도 바꾸지 않습니다.
+사용자 안내(한국어): 4팀(4team1set)은 처음에 꺼져 있습니다. 메인으로 쓸 탭에서 「4팀 켜줘」라고 말하면 켜지고, 「4팀 꺼줘」로 끄며, 「4팀 상태」로 지금 상태를 봅니다. 정해진 말이 아니어도 됩니다 — 「오늘은 4팀으로 돌려 보자」, 「4팀 이제 그만 쓰고 혼자 해 줘」처럼 문장 속에서 말해도 AI 가 앞뒤 뜻을 읽고 켜거나 끕니다(뜻이 애매하면 묻습니다). Orca 안이든 밖이든 어느 탭에서나 됩니다. 4팀은 켠 그 탭에만 걸립니다 — 같은 폴더의 다른 탭은 4팀 규칙 없이 평소대로 일합니다. 여러 프로젝트를 동시에 4팀으로 돌릴 수 있습니다: 탭마다 「4팀 켜줘」라고 하면 탭마다 따로 4팀이 돌고, 서로 끊지 않습니다. 「4팀 꺼줘」는 그 탭의 4팀만 끄고, 「4팀 모두 꺼줘」는 모두 끕니다. 켜 둔 상태는 시간이 지나도, 세션을 새로 열어도, PC를 다시 켜도 그대로입니다. 역할 탭이나 일꾼에게 전달된 글로는 바뀌지 않습니다.
 
 When Orca delegation is authorized, use the complete output of `dispatch-brief --lecture <folder> <id>` as the task specification. After the worker accepts input, run `verify-handoff --lecture <folder> <id> --dispatch <Orca dispatch ID>`. This checks the specific worker and delivered task body against the approved brief. Use `audit-handoffs --lecture <folder>` to inspect delegation coverage. A manual recipient entry alone is insufficient for actual delivery. If a worker is already settled, its accepted successful dispatch can still be checked. Keep a superseded approval pending until its updated brief has been reviewed.
 
@@ -363,7 +370,22 @@ For every leaf, the prompt writer runs `metaprompt --lecture <folder> <id>`, use
 - **움직임은 움직임으로 확인**: 평균 밝기 · 좌표 같은 수치 통과는 「움직임이 읽힌다」의 증거가 아니다. 사건보다 촘촘한 간격의 연속 화면과 화면 위치–시간 그래프로 직접 본다.
 - **검토 사본 이름**: 만드는 중에 보내는 검토 사본은 이름에 버전 · 내용을 넣는다. 같은 이름을 다른 버전에 다시 쓰지 않는다(사용자가 옛 것을 새 것으로 잘못 연다). 최종본의 이름 규칙은 프로젝트 규칙을 따른다.
 
-완료 기준: 모든 👎에 조치 또는 보류 이유가 적혀 있다. 각 검토의 버전 표식이 피드백 기록과 산출물 이름(게시 페이지 버전)에서 같다.
+완료 기준: 모든 👎에 조치 또는 보류 이유가 적혀 있다. 각 검토의 버전 표식이 피드백 기록과 산출물 이름(게시 페이지 버전)에서 같다. 평소와 다른 요청마다 작업 진화 일지에 갈래가 있다(4-1).
+
+### 4-1. 작업 진화 일지 — 평소와 다른 요청이 어떻게 끝났는지 쌓는다 (엔진 1.13.0)
+
+사용자 요구(2026-12-10): 그 작업에서만 얻을 수 있었던 교훈을 다음 일의 향상된 기능으로 쓰려면, 평소와 다르게 받은 요청마다 ① 사용자가 무엇을 요청했고 ② 결과를 어떻게 평가했으며(무엇을 좋아하고 무엇을 싫어했나) ③ 어떻게 다시 고치라고 했고 ④ 결국 어떤 결과를 원했던 것이며 ⑤ 마음에 들게 됐을 때 어떤 도구로 어떤 순서로 했는가가 남아야 한다. 그래야 다음에는 싫어했던 과정을 건너뛰고 원하는 결과로 곧장 가서 시간 · 품질 · 토큰을 아낀다.
+
+1. **갈래 열기**: 평소와 다른 요청(처음 보는 방식 · 지난번과 다른 방법 지정 · 고치는 방향을 바꾸라는 말 · 결과물의 새 기준)을 받으면 곧바로 갈래를 연다 — `python3 -I <skill>/scripts/journal.py open --lecture <작업폴더> --title "<무슨 일>" --said-file <원문 파일> --ref <요청 번호> --why "<평소와 다른 점>"`. 일지는 `<작업폴더>/materials/04_작업진화일지.json`(원문 그대로 — 그 프로젝트의 기록).
+2. **평가 · 고침을 그때그때 붙인다**: 결과를 본 사용자의 말은 `eval <갈래> --said-file … --liked "<좋아한 것>" --disliked "<싫어한 것>"`, 다시 고치라는 말은 `correct <갈래> --said-file …`. 원문을 고쳐 쓰지 않는다.
+3. **원하는 결과와 방법을 정리한다**: 사용자가 만족했거나(「좋아」 · 「확정」) 방향이 분명해지면 `settle <갈래> --wanted "<원하는 결과>" --tool … --step … --check …` — 원하는 결과가 나온 도구 · 순서 · 확인을 남이 그대로 따라 할 수 있게 적는다(쓴 스크립트는 레포에 남긴 자리의 경로로).
+4. **카드로 올린다**(6절 5): `promote <갈래> --rule "<다음 작업에 바로 적용할 규칙 1~2줄>" --scope <global|project> [--ff <파일 형식>] [--type <자료 종류>] [--keyword <낱말>]`. 데이터 폴더 `knowledge/methods.json` 에 방법 카드가 생기고, 시작할 때 읽는 `knowledge/07_작업방법_요약.md` 가 다시 만들어진다.
+   - **적용 범위**: 모든 프로젝트에 쓸 교훈은 `global`(전역 공통), 특정 프로젝트 · 분야에만 맞는 것은 `project`(프로젝트 한정, 기본값)로 올린다. 요약은 카드마다 적용 범위 · 다음 작업 적용 규칙 · 언제 · 원하는 결과 · 도구 · 순서 · 확인을 보인다.
+   - **합치고 최신 판으로**: 비슷한 교훈은 카드를 늘리지 않고 기존 카드를 고친다 — `--card <번호> --what "<무엇이 달라졌나>"` 로 version +1, `when` 은 준 조건만 바꾼다(통째로 바꿀 때 `--replace-when`). 없는 번호 · 은퇴 카드는 막는다. 사용자의 취향 · 방식이 바뀌면 그 카드의 규칙과 순서를 최신 기준으로 바꾼다(지난 판은 `history` 와 근거에 남는다).
+   - 싫어한 것 · 고침 원문은 카드의 근거(`evidence`)에만 남고 요약에는 들어가지 않는다. 같은 판을 두 번 올리면(멈춘 뒤 다시 실행) 카드는 그대로 두고 일지만 맞춘다. 올린 뒤 `eval` · `correct` · `settle` 로 갈래가 바뀌면 갈래가 `settled` 로 돌아가므로 다시 올린다.
+   - 카드 번호는 날짜 + 그 데이터 폴더 안 차례라, 다른 작업공간이 같은 날 같은 번호를 쓸 수 있다. main 에 합치기 직전에 main 의 `methods.json` 번호를 보고, 겹치면 이쪽 카드 번호와 일지의 `card` 를 다음 번호로 바꾼다(실수 번호 E 를 병합 때 매기는 것과 같은 방식 — 최상위 AGENTS.md 1절).
+5. **되는 말로 적는다**: 일지의 원하는 결과 · 방법과 카드는 하는 쪽 문장으로 쓴다 — 「A 하지 않는다」 대신 「B 로 한다」, 「넘지 않는지」 대신 「안에 드는지」. LLM 은 읽은 낱말을 다음 결과물에 끌어다 쓰기 쉬워서, 하지 말 것을 적어 두면 그 낱말이 섞일 수 있기 때문이다(사용자 지시 2026-12-10). `journal.py` 가 부정 꼴(「~않는다 · 말 것 · 금지 · 안 된다 · 지양 · 피한다」 등)을 찾아 막고 고쳐 쓰는 법을 알린다. 같은 원칙으로 취향 항목의 문장(`statement`) · 선택별 진화 기록의 방법 · 점검 · 교훈의 「다음에 바꿀 것」도 새로 쓰거나 고칠 때 되는 말로 쓴다.
+6. 갈래를 일로 이어 가지 않기로 했으면 `drop <갈래> --why "<까닭>"` 으로 닫는다. 이번 작업에만 쓴 일회성 요구는 카드로 올리지 않고 `drop <갈래> --once --why "<이번 작업에만 쓴 까닭>"` 으로 닫는다(목록에 「일회성」으로 보인다 — 앞으로 되풀이할 취향 · 원칙만 카드가 된다). 끝낼 때 `journal.py check --lecture <작업폴더> --final` 이 통과해야 한다(모든 갈래가 카드로 올라갔거나 까닭과 함께 닫힘).
 
 ## 5. 결과물 뒤 — 공유본과 비교 분석
 
@@ -375,8 +397,8 @@ For every leaf, the prompt writer runs `metaprompt --lecture <folder> <id>`, use
 
 ## 6. 마무리·업데이트 — 기록하고 진화한다
 
-1. **교훈·실수 분석**: 피드백 기록 전체와 버전비교를 읽고, 항목마다 0절의 판단 기준 5개로 분류한다.
-2. **`materials/03_취향_업데이트_제안.md`**를 쓴다. 항목마다: 제안 문장("이렇게 한다") · 분류(0절의 여덟 가지) · 범위(scope) · 세기 · 근거(피드백 번호·원문 인용) · **회귀 확인**(같은 범위의 지난 프로젝트 결과물 중 사용자가 만족이라 한 것이 이 제안을 어기는가 → 어기면 범위 축소 또는 보류) · 판정(반영 / 범위 축소 반영 / 보류 / 미반영 + 이유).
+1. **교훈·실수 분석**: 피드백 기록 전체 · 버전비교 · **작업 진화 일지**(4-1)를 읽고, 항목마다 0절의 판단 기준 5개로 분류한다. 일지에서 아직 열려 있는 갈래는 사용자의 마지막 평가로 원하는 결과와 방법을 정리(`settle`)한 뒤 카드로 올린다(`promote`).
+2. **`materials/03_취향_업데이트_제안.md`**를 쓴다. 항목마다: 제안 문장("이렇게 한다" — 되는 말, 4-1의 5) · 분류(0절의 아홉 가지) · 범위(scope) · 세기 · 근거(피드백 번호·원문 인용) · **회귀 확인**(같은 범위의 지난 프로젝트 결과물 중 사용자가 만족이라 한 것이 이 제안을 어기는가 → 어기면 범위 축소 또는 보류) · 판정(반영 / 범위 축소 반영 / 보류 / 미반영 + 이유).
 3. 판정 규칙:
 
 | 입력 | 판정 |
@@ -397,7 +419,7 @@ For every leaf, the prompt writer runs `metaprompt --lecture <folder> <id>`, use
 5. **반영 절차**(모두 `<store>` 안): 버전 관리를 쓰면 먼저 최신에 맞춤 → **반영 대기 구조 편집**이 있으면 `python3 -I <skill>/scripts/structure_edits.py preview` 결과(편집 문장 목록 + 검사)를 제안 문서에 넣고 판정표대로 → `structure_edits.py apply --yes`(dimensions.json·questions.json 반영, 변경이력 표 끝에 자동 기록 — 확인자 칸은 `--by <확인자>`, 없으면 「Claude 판정(자율 반영)」. 반영하지 않을 묶음은 `reject <묶음 id> <이유>`) → `preferences.json`·`dimensions.json`·`questions.json` 수정(새 항목은 끝에, id는 `<sub>-<YYMMDD>-<nn>`, 출처 필수). **`preferences.json`·`knowledge/choices.json`은 손 정렬 형식(항목마다 6줄)이라 `json.load → json.dump`로 다시 쓰지 않는다** — `python3 -I <skill>/scripts/store_write.py entry-add <항목.json>` · `entry-set <id> '{"status": "confirmed"}'` · `choice-add` · `choice-set <키> … --history "<무엇이 달라졌나>" --project <작업폴더>`로 고친 항목만 쓴다(이미 풀렸으면 `store_write.py fmt`, 확인은 `fmt --check`) → `python3 -I <skill>/scripts/check_store.py` 오류 0(요약 자동 갱신) → `knowledge/02_변경이력.md`에 한 줄 → `knowledge/01_교훈_기록.md` 맨 아래에 한 건(양식은 파일 안) → 새 실수는 `knowledge/05_실수_기록.md`(이미 있으면 확인 횟수. 번호 칸은 `E12`. 여러 작업 공간이 한 저장소를 함께 쓰면 `E?-<작업 공간>-<순번>`으로 적었다가 합칠 때 다음 번호로 바꾸고 `E12 (옛 E?-<작업 공간>-1)`처럼 옛 표기를 괄호에 남긴다 — 인터뷰 페이지는 세 형식을 모두 읽는다) → `knowledge/projects/<작업폴더>.json`(차원 값·적용 항목·결정·피드백 통계·결과·산출물·비용·PC 할 일) → 커밋(메시지 형식은 PROJECT.md, 없으면 `taste-loop: <무엇을 배웠나>`). **미반영도 이유와 함께 기록한다.** 사용자가 "항상 바꾸기"를 고른 항목도 이 절차로만 반영한다. **대화 추천 기록**: 인터뷰 답을 아직 기록하지 않았으면 `recommend.py record`, 제작 중 수정 요청은 `recommend.py correct`로 남기고 `recommend.py learn` → `check_store.py`가 기록·규칙을 함께 검사한다.
 6. 새 템플릿을 만들었으면 `knowledge/04_템플릿_목록.md`에 등록한다.
 7. **서랍에 쌓기**: 답변 JSON의 `new_refs`와 제작 중 새로 쓴 레퍼런스를 종류별로 등록한다 — 디자인 서비스·사이트는 `knowledge/03_디자인_레퍼런스_서비스.md` 표, 재사용 틀은 `04_템플릿_목록.md`, 좋았던·싫었던 작품 예시는 해당 entry의 `examples.liked / disliked`(경로·URL), 프로젝트 기록에는 `references`(이번에 쓴 참고 목록)와 `outcome`(사용자가 말한 만족 여부). 답변 JSON은 `materials/인터뷰/`에 그대로 둔다(다음 인터뷰의 「내역」이 읽는다). 등록하지 않기로 한 메모도 이유와 함께 교훈 기록에 남긴다.
-8. **진화 점검표 — 트리의 위쪽까지 고친다.** 제안 문서 끝에 아래 일곱 줄을 두고 각각 「추가함 / 올림 / 해당 없음」을 적는다.
+8. **진화 점검표 — 트리의 위쪽까지 고친다.** 제안 문서 끝에 아래 여덟 줄을 두고 각각 「추가함 / 올림 / 해당 없음」을 적는다.
    1. 1부 큰 구분(`dimensions.json`): 이번에 새 대상·환경·형식·원자료·제약 값이 나왔나 → 값을 끝에 추가(「추론」 아님, 실제 나온 것만). 특정 선택에서만 필요한 질문·선택지면 `when`을 단다(모두에게 필요하면 달지 않는다).
    2. 2부 질문·선택지(`questions.json`): 묻지 못한 취향, 고를 수 없던 선택지가 있었나 → aspect·option 추가(필요하면 `when`).
    3. 선택별 진화 기록(`knowledge/choices.json`): 이번에 고른 선택지마다 — 기록이 없으면 이번 방법·점검·예시로 **처음 기록**(version 1), 있는데 방법이 나아졌으면 **version +1**과 history 한 줄(날짜·프로젝트·무엇이 달라졌나), 같으면 learned_from에 프로젝트만 추가. 다음 프로젝트가 같은 선택을 해도 이 버전으로 만든다.
@@ -405,10 +427,11 @@ For every leaf, the prompt writer runs `metaprompt --lecture <folder> <id>`, use
    5. 참고 서랍: 7항(레퍼런스 서비스·템플릿·examples·프로젝트 기록·새 메모).
    6. 프로젝트 기록(`knowledge/projects/<작업폴더>.json`): `applied_entries`·`choices_used`(고른 `<aspect>|<option>@v<version>`)·`outcome`·`deliverables`.
    7. 선택지 예시(`knowledge/demos`): 이번에 고른 선택지 가운데 **실제로 만든 모습이 예시보다 나아졌거나 달라진 것**(예: 이번 프로젝트의 위쪽 메뉴 줄·목차 트리·자막 모양)이 있으면, 결과물에서 그 부분을 16KB 이하 조각으로 줄여(개인 정보·실제 이름은 빼고) `python3 -I <skill>/scripts/demos.py add <키> <조각.html> --from <작업폴더> --what "<무엇이 달라졌나>"`로 새 판을 올린다 → `node <skill>/scripts/check_demos.js <store>/knowledge/demos` 통과. 다음 인터뷰에서는 그 모습이 예시로 나온다.
-   `check_store.py`가 choices.json도 검증한다(키·version·history·출처). 점검표는 일곱 줄이다.
+   8. 방법 카드(`knowledge/methods.json`, 1.13.0): 작업 진화 일지의 갈래마다 카드로 올렸나(`journal.py promote`) — 같은 일의 카드가 있으면 새로 만들지 않고 `--card <번호>` 로 version 을 올린다. 쓴 스크립트는 레포에 남긴 자리의 경로를 카드의 도구 칸에 적는다(작업 중 임시 자리 · 레포에서 뺀 자리에만 있으면 옮겨 둔다).
+   `check_store.py`가 choices.json · methods.json 도 검증한다(키·version·history·출처, 카드는 되는 말 · 근거 원문). 점검표는 여덟 줄이다.
 9. **「마무리」의 범위**: 사용자가 「마무리」라고 하면 이 절의 저장소 갱신에 더해 프로젝트 규칙(PROJECT.md가 가리키는 규칙 파일)의 마무리 정의를 따른다. 정의가 없으면 기본은 셋이다(사용자 정의 2026-11-10): ① 버전 관리 반영 — 커밋 · push · PR · 병합까지 하고, 커밋 안 한 변경 · 열린 PR이 남지 않게 한다. ② 열린 세션 — 세션마다 다음 할 일을 계획 문서 「작업현황」에 남기고 대화 기록을 보관한 뒤 닫는다. ③ 에이전트 제어 프로그램(Orca 등)으로 띄운 세션 · 터미널을 닫는다. 질문 창이 떠 있거나 일하는 중인 세션은 닫지 않고 기다리거나 묻는다. 지금 대화하는 세션은 보고를 남긴 뒤 사용자가 닫는다.
 
-완료 기준: 작업 분할 장부가 있으면 `workpacks.py check --final` 이 통과하고(끝나지 않은 묶음마다 미완료 사유 — 3.2-2), 제안 문서에 모든 항목의 판정과 이유가 있고, 저장소 검증(choices.json 포함)이 통과하고, 변경이력·교훈·프로젝트 기록이 추가됐고, 새 레퍼런스가 서랍에 등록됐고, 진화 점검표 일곱 줄이 채워졌다.
+완료 기준: 작업 분할 장부가 있으면 `workpacks.py check --final` 이 통과하고(끝나지 않은 묶음마다 미완료 사유 — 3.2-2), 작업 진화 일지가 있으면 `journal.py check --final` 이 통과하고(4-1), 제안 문서에 모든 항목의 판정과 이유가 있고, 저장소 검증(choices.json 포함)이 통과하고, 변경이력·교훈·프로젝트 기록이 추가됐고, 새 레퍼런스가 서랍에 등록됐고, 진화 점검표 여덟 줄이 채워졌다.
 
 ## 7. 통합·정리
 
@@ -457,6 +480,7 @@ For every leaf, the prompt writer runs `metaprompt --lecture <folder> <id>`, use
 │   ├── recommend.py              대화 추천: listen(사전 인터뷰 듣기 모드) · check · suggest(지난 기록의 규칙으로 채우기) · record(추천과 최종 답의 차이) · correct(수정 요청, 가중치 5) · learn · stats · selftest
 │   ├── answers_to_plan.py        답변 JSON → materials/00_제작계획.md 뼈대(준비 완료 점검표가 통과하지 못하면 멈춤)
 │   ├── check_ready.py            준비 완료 점검표 검사(받은 자료 전부 · 하나하나(폴더 속 파일) · 자료마다 분석 노트 · 처음부터 끝까지(분량) · 새로움(sha256) · 리더가 직접 읽음 · 레퍼런스 대조표 · 위 문서 소주제 · 사용자 확인): init · add · index · template · selftest
+│   ├── journal.py                작업 진화 일지 · 방법 카드(1.13.0): open · eval · correct · settle · drop · promote · list · check [--final] · cards · phrase(부정 꼴 찾기) · selftest
 │   ├── workpacks.py              작업 분할 장부(1.10.0): 요청 원문 → 작업 묶음 → 묶음별 지시문 · 작업별 정리본 · 빠짐 검사 — init · sync · adopt [--summaries · --prompts] · add · place · skip · set · topology · handoff [--ready] · summary · check [--final] · status · selftest
 │   ├── check_interview.js        jsdom 검사(질문 유형·앱 셸·트리·예시·기본 양식·끌어 놓기·보이는 조건·제출 JSON)
 │   ├── check_structure.js        jsdom 검사(구조 편집기 · JS/파이썬 적용 결과 대조 · 기록 모음 반영 · 반영 뒤 인터뷰 조건)
@@ -487,6 +511,8 @@ For every leaf, the prompt writer runs `metaprompt --lecture <folder> <id>`, use
 └── knowledge/
     ├── 00_취향_요약.md            check_store.py가 만든다(손으로 고치지 않는다)
     ├── 01_교훈_기록.md · 02_변경이력.md · 03_디자인_레퍼런스_서비스.md · 04_템플릿_목록.md · 05_실수_기록.md · 06_환경_점검_기준.md
+    ├── methods.json               방법 카드(1.13.0 — 원하는 결과 · 도구 · 순서 · 확인 · 근거 원문 · version · history). journal.py promote 로만 더한다
+    ├── 07_작업방법_요약.md         방법 카드의 되는 말만 모은 요약 — journal.py · check_store.py 가 만든다(손으로 고치지 않는다), 시작할 때 읽는다
     ├── choices.json               선택별 진화 기록(<aspect>|<option> → version·방법·점검·예시·배운 곳·이력)
     ├── recommend_log.json         대화 추천 기록(한 줄에 한 건 — recommend.py 로만 쓴다) · recommend_rules.json(배운 규칙 · 갈린 칸(단서 / 그때그때) · 적중률 · 바뀐 판단 history — learn 이 다시 만든다)
     ├── structure_edits.json       구조 편집 기록 모음(묶음마다 반영 대기·반영됨·반영 안 함 + 편집 목록). structure_edits.py 로만 고친다
@@ -494,6 +520,7 @@ For every leaf, the prompt writer runs `metaprompt --lecture <folder> <id>`, use
 
 <작업폴더>/materials/
 ├── 00_준비점검표.json(받은 자료가 있을 때) · 00_제작계획.md · 01_피드백_기록.md · 02_버전비교.md · 03_취향_업데이트_제안.md
+├── 04_작업진화일지.json(평소와 다른 요청의 갈래 — journal.py 로만 고친다, 4-1)
 ├── 00_작업분할.json(작업 분할 장부 — workpacks.py 로만 고친다) · 작업별_정리/NN_<이름>.md · 00_작업별_목록.md · 작업지시문/<번호>_<이름>.md
 └── 인터뷰/          00_대화요약.md·00_추천.json, 01_제작인터뷰.html·_답변.json(·_답변_레퍼런스.json), 00_레퍼런스_기준표.md·00_레퍼런스_채움.json, 02_구성확인…, 03_검토_v1…, 05_구조편집.html·.json, 레퍼런스보드_v1…
 ```

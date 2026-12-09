@@ -2,6 +2,7 @@
 
 
 from concurrent.futures import ThreadPoolExecutor
+import datetime
 from fnmatch import fnmatch
 import hashlib
 import importlib
@@ -24,7 +25,21 @@ ENGINE = pathlib.Path(__file__).resolve().parent
 ON_NOTICE = "4team1set 켜짐"
 OFF_NOTICE = "4team1set 꺼짐"
 STATE_NOTICE = "4team1set 상태를 읽지 못했습니다. 전환 결과를 확인하지 못했습니다."
-ORIGIN_NOTICE = "4team1set 입력 출처를 확인할 수 없습니다. Orca 메인 세션에서 한 줄로 입력해 주세요."
+ORIGIN_NOTICE = ("4team1set은 대표님이 말하는 탭에서만 켜고 끕니다. 역할 탭이나 하위 일꾼에 들어온 글로는 바꾸지 "
+                 "않았습니다. 메인으로 쓸 탭에서 「4팀 켜줘」나 「4팀 꺼줘」라고 말해 주세요.")
+# 1.12.0: a message that names the team without being a one-line switch. English: the session's model reads it.
+ASK_CONTEXT = ("The user's message mentions the four-team mode (4팀 / 4team1set); the mode is now {state}. Read the "
+               "whole message. If the user clearly asks to turn it on, run: python -X utf8 \"{tool}\" on --token {token} "
+               "-- to turn off this tab's set: python -X utf8 \"{tool}\" off --token {token} -- add --all only when the user asks "
+               "to turn off every set (모두 / 전부 / 다). Each tab that switches on runs its own set; other tabs keep "
+               "theirs. Report the result in one line. "
+               "If the user only asks about the mode, describes it, or the meaning is unclear, do not switch; for its "
+               "state run: python -X utf8 \"{tool}\" status. The token is valid for this message only.")
+MINE_OFF_NOTICE = "4team1set 꺼짐 — 이 탭의 4팀을 껐습니다. 다른 탭 {count}곳의 4팀은 그대로 돕니다."
+NOT_MINE_NOTICE = ("이 탭에서 켠 4팀은 없습니다. 다른 탭 {count}곳에서 각자의 4팀이 돌고 있어 그대로 두었습니다. "
+                   "그 탭에서 「4팀 꺼줘」라고 하거나, 모두 끄려면 「4팀 모두 꺼줘」라고 말해 주세요.")
+OTHER_TAB_NOTICE = ("4team1set은 이 폴더의 다른 탭에서 켜져 있습니다. 이 탭은 4팀 규칙 없이 평소대로 일합니다. "
+                    "이 탭에서도 따로 4팀을 돌리려면 「4팀 켜줘」라고 말해 주세요(다른 탭의 4팀은 그대로 갑니다).")
 LEDGER = "materials/00_작업분할.json"
 DEFAULT_SUMMARIES = ("materials/작업별_정리", "materials/인터뷰/작업별_정리")
 INTERVIEW_DIR = "materials/인터뷰"
@@ -145,7 +160,11 @@ def _worker_pages(terminal_state, run):
     while True:
         data = _orca(*options, *cursor, unbound=run is None)
         scope = data["scope"]
-        if (run is None and scope["source"] != "all") or (run is not None and scope.get("run") != run):
+        # Without --run Orca lists every Run, or only the Run bound to the calling terminal ("bound"); main binds
+        # one with run-create or run-use and Orca has no unbind (2026-11-30). A bound listing must name its Run.
+        whole = scope["source"] == "all" or (scope["source"] == "bound" and isinstance(scope.get("run"), str)
+                                             and scope["run"].startswith("run_"))
+        if (run is None and not whole) or (run is not None and scope.get("run") != run):
             raise ValueError("Orca returned a different dispatch scope")
         for row in data["workers"]:
             if row.get("agentTerminalHandle") is None and row.get("resource") is not None:
@@ -179,6 +198,15 @@ def _registry(project):
             raise
         return None, None
     snapshot = module.read_registry(project)
+    handle = os.environ.get("ORCA_TERMINAL_HANDLE", "")
+    if snapshot is None and handle and os.environ.get("ORCA_AGENT_LAUNCH_TOKEN") and hasattr(module, "registries"):
+        # 1.12.0: with several four-team sets in the folder, a launched worker belongs to the set whose run lists it.
+        for _, candidate in module.registries(project):
+            run = candidate["run"]
+            rows = _cached_orca(project, handle, ["workers", run], lambda run=run: _worker_rows(run))
+            if any(row["agentTerminalHandle"] == handle for row in rows):
+                snapshot = candidate
+                break
     if snapshot is not None:
         roles = snapshot["roles"]
         if not isinstance(roles, dict) or roles.keys() - (ROLE_NAMES.keys() - {"main"}):
@@ -205,23 +233,71 @@ def _is_coordinator(project, handle):
 
 
 def _switch_origin(project, provider, handle, action, registry_error, snapshot, *, verified_only=False):
+    """Whether the message came from a session the user types in (1.12.0: anywhere, with or without Orca).
+
+    Refused: a registered role tab and a launched worker, whose input is written by agents. A tab Orca lists as a
+    worker is refused too; when Orca cannot answer, a session without a launch token is the user's own."""
     if _role(snapshot, handle)[0] or os.environ.get("ORCA_AGENT_LAUNCH_TOKEN"):
         return False
-    # Replacing an unreadable state file needs a verified main tab, never the offline route.
-    offline_off = action == "off" and not registry_error and not verified_only
-    if not handle:
-        return offline_off
-    try:
-        if not _live_terminal(project, handle, provider, fresh=True):
-            return False
-    except (OSError, subprocess.SubprocessError):
-        return offline_off
-    if any(row["agentTerminalHandle"] == handle for row in _worker_rows()):
-        return False
+    if handle:
+        try:
+            if any(row["agentTerminalHandle"] == handle for row in _worker_rows()):
+                return False
+        except (*REGISTRY_ERRORS, subprocess.SubprocessError):
+            pass
     if registry_error:
-        # An independent coordinator binding permits recovery from a damaged role registry.
-        return action == "off" and _is_coordinator(project, handle)
+        # With the role list unreadable a role tab cannot be told apart: only off, and only from the coordinator.
+        try:
+            return action == "off" and bool(handle) and _is_coordinator(project, handle)
+        except (*REGISTRY_ERRORS, subprocess.SubprocessError):
+            return False
     return True
+
+
+def _owner_of(event, handle, provider):
+    return {"session": event.get("session_id") or None, "terminal": handle or None, "provider": provider,
+            "since": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+
+
+def _owner_matches(owner, event, handle):
+    session = event.get("session_id")
+    return bool((owner.get("session") and session == owner["session"])
+                or (owner.get("terminal") and handle and handle == owner["terminal"]))
+
+
+def _belongs(event, project, data, handle):
+    """1.12.0: whether this session works under the four-team rules while the mode is on.
+
+    The session that switched on, the role tabs, their pending tabs and the workers of the four-team run do; every
+    other session in the same folder works as if the mode were off. A state written before 1.12.0 has no owner: it
+    belongs to the main tabs of the folder's role registries, or to the whole folder when there is none.
+
+    Every launched worker in the folder keeps the rules: its input is written by agents, and one whose chain cannot
+    be read must not write freely (fail closed)."""
+    held = state.owners(data)
+    if any(_owner_matches(owner, event, handle) for owner in held):
+        return True
+    if os.environ.get("ORCA_AGENT_LAUNCH_TOKEN"):
+        return True
+    try:
+        module, snapshot = _registry(project)
+    except REGISTRY_ERRORS:
+        return True  # Unreadable roles: keep the rules (fail closed).
+    if not held:
+        # 2026-11-30 「더 말 없이 풀리게 고쳐」: a state from before 1.12.0 belongs to the main tabs of the role
+        # registries, without the user switching on again. With no registry it keeps the whole folder.
+        try:
+            mains = {item.get("coordinator") for _, item in module.registries(project)} if module else set()
+        except REGISTRY_ERRORS:
+            return True
+        mains.discard(None)
+        if not mains or (handle and handle in mains):
+            return True
+    if snapshot and handle:
+        pending = {row.get("terminal") for row in (snapshot.get("pending") or {}).values() if isinstance(row, dict)}
+        if handle == snapshot.get("coordinator") or _role(snapshot, handle)[0] or handle in pending:
+            return True
+    return False
 
 
 def _test_tag(message):
@@ -1754,10 +1830,12 @@ def _path_owner(path, project, lecture, ledger):
     return "execution"
 
 
-def _actor(project, handle, provider, snapshot, module, rows=None):
+def _actor(project, handle, provider, snapshot, module, rows=None, *, owner=False):
     role, assignment = _role(snapshot, handle)
     if role and module is None:
         return None, None  # A registered role needs the role tool; without it the session is no one, never main.
+    if owner and not role and not os.environ.get("ORCA_AGENT_LAUNCH_TOKEN"):
+        return "main", None  # 1.12.0: the session that switched on is main, in Orca or not.
     if not _live_terminal(project, handle, provider):
         return None, None
     if role:
@@ -2040,7 +2118,9 @@ def _command_input(data):
     return next((data[key] for key in COMMAND_INPUT_KEYS if isinstance(data.get(key), str)), None)
 
 
-SWITCH_PHRASE = re.compile(r"(?:4team1set|4팀1체제)[\s\"'`]*(?:켜|꺼)(?!짐|지)", re.IGNORECASE)
+def _names_switch(text):
+    """Text that names the feature or carries a switch line, which an agent never delivers to a session."""
+    return bool(text) and bool(KEYWORD.search(text) or state.carries_switch(text))
 
 
 def _prompt_texts(value, key="", depth=0):
@@ -2107,7 +2187,7 @@ def _active_registry(project):
     return module, snapshot
 
 
-def _tool(event, project, path, on, provider, handle):
+def _tool(event, project, path, on, provider, handle, owner=False):
     tool = _tool_name(event)
     data = event["tool_input"]
     known = tool in NATIVE_WRITES or tool in PATCH_TOOLS
@@ -2120,7 +2200,7 @@ def _tool(event, project, path, on, provider, handle):
             texts = list(_prompt_texts(data))
         except ValueError:
             texts = [json.dumps(data, ensure_ascii=False)]
-        if any(SWITCH_PHRASE.search(text) for text in texts):
+        if any(state.carries_switch(text) for text in texts):
             return _tool_denial(SWITCH_IN_TOOL)
     unknown = not shell and not known
     fields = None
@@ -2131,7 +2211,7 @@ def _tool(event, project, path, on, provider, handle):
         # C-B3: a tool that runs code it carries (python_repl: code) goes through the inline-code check.
         code_key = next((key for key in CODE_INPUT_KEYS if isinstance(data.get(key), str)), None)
         code_input = data[code_key] if code_key else None
-        if code_input is not None and SWITCH_PHRASE.search(code_input):
+        if code_input is not None and state.carries_switch(code_input):
             return _tool_denial(SWITCH_IN_TOOL)
         # source is also a path key (move_file); text that looks like code is code there, not a path.
         looks_like_code = code_input is not None and any(mark in code_input for mark in ("(", ";", chr(10)))
@@ -2147,7 +2227,7 @@ def _tool(event, project, path, on, provider, handle):
     raw = (next((data[key] for key in SHELL_INPUT_KEYS if key in data), None)
            if tool in SHELL_TOOLS or not shell else command_input)
     if shell and isinstance(raw, str):
-        if tool in STDIN_TOOLS and KEYWORD.search(raw):
+        if tool in STDIN_TOOLS and _names_switch(raw):
             return _tool_denial(SWITCH_DELIVERY)
         command = raw.replace(chr(92), "/").casefold()
         if any(target in command for target in ("/.artworkoffice/four-team", path.parent.as_posix().casefold(),
@@ -2175,9 +2255,9 @@ def _tool(event, project, path, on, provider, handle):
             return _tool_denial(f"{item}를 읽을 수 없습니다.")
         return {}
     targets, operations = plan.targets, plan.operations
-    if any(KEYWORD.search(text or "") for _, text, _, _ in plan.deliveries):
+    if any(_names_switch(text or "") for _, text, _, _ in plan.deliveries):
         return _tool_denial(SWITCH_DELIVERY)
-    if plan.opaque and (on or KEYWORD.search(raw or "")):
+    if plan.opaque and (on or _names_switch(raw or "")):
         # E2: off, such a segment is refused only when the command names the feature.
         return _tool_denial(OPAQUE_DETAIL if on else SWITCH_DELIVERY)
     if any(_protected(target, path) for target in targets):
@@ -2203,7 +2283,7 @@ def _tool(event, project, path, on, provider, handle):
                 if terminal not in role_terminals:
                     return _tool_denial("4team1set이 켜진 동안에는 등록된 역할 탭에만 orca terminal send로 글을 보낼 수 "
                                         "있습니다. 메인이나 다른 탭에 보낼 말은 orca orchestration 메시지로 보내 주세요.")
-            sender, _ = _actor(project, handle, provider, sent_snapshot, send_module)
+            sender, _ = _actor(project, handle, provider, sent_snapshot, send_module, owner=owner)
             if sender != "main":
                 return _tool_denial(SEND_FROM_MAIN)  # E4: roles talk through orchestration messages.
     orca_ops = [operation for _, operation in operations if operation[0] == "orca"]
@@ -2225,7 +2305,7 @@ def _tool(event, project, path, on, provider, handle):
     registered, _ = _role(snapshot, handle)
     rows = (_cached_orca(project, handle, ["workers", snapshot["run"]], lambda: _worker_rows(snapshot["run"]))
             if registered else None)
-    role, assignment = _actor(project, handle, provider, snapshot, module, rows)
+    role, assignment = _actor(project, handle, provider, snapshot, module, rows, owner=owner)
     if not targets and not operations and not (role == "worker" and assignment["kind"] == "independent"):
         return {}  # Writes outside the project are limited only for independent workers.
     if role is None:
@@ -2379,7 +2459,8 @@ def _replace_invalid(event, name, project, path, provider):
     if not permitted:
         return _notice(name, ORIGIN_NOTICE + " " + INVALID_NOTICE)
     try:
-        data, _ = state._apply_prompt(path, prompt, replace_invalid=True)
+        data, _ = state._apply_prompt(path, prompt, replace_invalid=True,
+                                      owner=_owner_of(event, terminal, provider))
     except (OSError, RuntimeError, ValueError):
         return _notice(name, STATE_NOTICE)
     if data["on"]:
@@ -2429,21 +2510,79 @@ def handle(event, provider, session_cwd=None):
             return _tool_denial(INVALID_STATE.format(path=path))
         return _replace_invalid(event, name, project, path, provider)
     terminal = os.environ.get("ORCA_TERMINAL_HANDLE", "")
-    if name == "PreToolUse":
+    belongs = owner = True
+    if data["on"]:
         try:
-            return _tool(event, project, path, data["on"], provider, terminal)
+            belongs = _belongs(event, project, data, terminal)
+            owner = any(_owner_matches(item, event, terminal) for item in state.owners(data))
+        except Exception:  # noqa: BLE001 - when membership cannot be decided the rules stay (fail closed)
+            belongs, owner = True, False
+    if name == "PreToolUse":
+        on = data["on"] and belongs
+        try:
+            return _tool(event, project, path, on, provider, terminal, owner)
         except (*REGISTRY_ERRORS, subprocess.SubprocessError):
-            if data["on"]:
+            if on:
                 return _deny("main", "역할 또는 쓰기 경로를 확인할 수 없습니다.")
             return _notice(name, STATE_NOTICE)
         except Exception:  # noqa: BLE001 - any other failure while on must end in a refusal, never in allow
-            if data["on"]:
+            if on:
                 return _tool_denial(HOOK_FAILURE)
             return _notice(name, STATE_NOTICE)
     prompt = event.get("prompt") if name == "UserPromptSubmit" else None
     action = state.switch_action(prompt) if isinstance(prompt, str) else None
-    if action is None and not data["on"]:
+    ask = None
+    if isinstance(prompt, str) and action is None:
+        ask = _ask_context(event, project, path, data, terminal, provider, prompt)
+    if action is None and (not data["on"] or not belongs):
+        if ask:
+            return _with_context(_notice(name, OTHER_TAB_NOTICE, show=False) if data["on"] else {}, name, ask)
+        if data["on"] and name == "SessionStart":
+            return _notice(name, OTHER_TAB_NOTICE, show=False)
         return {}
+    if ask:
+        return _with_context(_handle_switch(event, name, project, path, data, provider, terminal, None, prompt),
+                             name, ask)
+    if action == "status" and data["on"] and not belongs:
+        return _notice(name, OTHER_TAB_NOTICE)
+    if action == "off" and data["on"] and not owner and state.owners(data):
+        # 1.12.0: each tab turns off only its own set; the others keep running.
+        return _notice(name, NOT_MINE_NOTICE.format(count=len(state.owners(data))))
+    return _handle_switch(event, name, project, path, data, provider, terminal, action, prompt)
+
+
+def _with_context(response, name, extra):
+    response = dict(response)
+    output = dict(response.get("hookSpecificOutput") or {"hookEventName": name})
+    output["additionalContext"] = (output.get("additionalContext", "") + chr(10) * 2 + extra).strip()
+    response["hookSpecificOutput"] = output
+    return response
+
+
+def _ask_context(event, project, path, data, terminal, provider, prompt):
+    """1.12.0: a message that names the team gets a one-time token for four_team_switch.py; any other message from
+    the same session drops the token. Role tabs and launched workers get none (their input is written by agents)."""
+    session = event.get("session_id")
+    if not state.mentions_team(prompt):
+        try:
+            state.clear_ask(path, session=session, terminal=terminal)
+        except OSError:
+            pass
+        return None
+    if os.environ.get("ORCA_AGENT_LAUNCH_TOKEN"):
+        return None
+    try:
+        _, snapshot = _registry(project)
+        if _role(snapshot, terminal)[0]:
+            return None
+        record = state.write_ask(path, session=session, terminal=terminal, provider=provider, said=prompt)
+    except (*REGISTRY_ERRORS, OSError):
+        return None
+    return ASK_CONTEXT.format(state="on" if data["on"] else "off", token=record["token"],
+                              tool=(ENGINE / "four_team_switch.py").as_posix())
+
+
+def _handle_switch(event, name, project, path, data, provider, terminal, action, prompt):
     try:
         manager, snapshot = _registry(project)
         registry_error = False
@@ -2461,13 +2600,16 @@ def handle(event, provider, session_cwd=None):
             return _notice(name, ORIGIN_NOTICE)
         if action != "status":
             try:
-                data, _ = state._apply_prompt(path, prompt)
+                data, _ = state._apply_prompt(path, prompt, owner=_owner_of(event, terminal, provider))
+                state.clear_ask(path)
                 try:
                     os.utime(path.with_suffix(".lock"))
                 except OSError:
                     pass  # State changes also invalidate cached answers via the state file.
             except (OSError, RuntimeError, ValueError):
                 return _notice(name, STATE_NOTICE)
+        if action == "off" and data["on"]:
+            return _notice(name, MINE_OFF_NOTICE.format(count=len(state.owners(data))))
         if data["on"]:
             return _active_notice(name, project, provider, terminal, snapshot, registry_error,
                                   ON_NOTICE, verified_main=True, manager=manager)

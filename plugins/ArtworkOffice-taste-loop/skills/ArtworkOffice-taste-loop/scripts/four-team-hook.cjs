@@ -6,7 +6,15 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const OVERRIDE = "ARTWORKOFFICE_FOUR_TEAM_STATE_TEST_DIR";
-const SWITCH = /^(?:4team1set|4팀1체제) +(켜 주세요|켜주세요|켜 줘|켜줘|켜|꺼 주세요|꺼주세요|꺼 줘|꺼줘|꺼)[.!]?$/;
+// The switch wording is shared with four_team_state.py through four_team_switch.json (2026-11-29).
+const WORDS = JSON.parse(fs.readFileSync(path.join(__dirname, "four_team_switch.json"), "utf8"));
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const FILL = "(?: *(?:" + WORDS.fillers.map(escape).join("|") + "))*";
+const TEAM = WORDS.team + FILL;
+const SWITCH = new RegExp("^(?:" + WORDS.prefix + ")? *" + TEAM + " *("
+  + [...WORDS.on, ...WORDS.off].map(escape).join("|") + ") *" + WORDS.punctuation + "$", "i");
+const ON_WORDS = new Set(WORDS.on.map(word => word.toLowerCase()));
+const TEAM_MENTION = new RegExp(WORDS.team, "i");
 
 function testTag(message) {
   return process.env[OVERRIDE] ? message + " (시험용 상태 폴더를 사용하는 중입니다.)" : message;
@@ -48,7 +56,7 @@ function validChange(change) {
       || typeof change.prompt !== "string") return false;
   if (!validStamp(change.changed_at)) return false;
   const match = SWITCH.exec(change.prompt.trim());
-  return Boolean(match) && match[1].startsWith("켜") === change.on;
+  return Boolean(match) && ON_WORDS.has(match[1].toLowerCase()) === change.on;
 }
 
 // Same rules as four_team_state.read_state: an invalid file must never read as off.
@@ -137,8 +145,11 @@ function defaultOnOrInvalid() {
 function allSwitchesOff(directory) {
   const entries = fs.readdirSync(directory, { withFileTypes: true });
   for (const entry of entries) {
-    if (!entry.isFile() || /^[0-9a-f]{64}[.]roles[.]json$/.test(entry.name)) return false;
-    if (/^[0-9a-f]{64}(?:\.roles)?\.lock$|^[0-9a-f]{64}\.orca-[0-9a-f]{64}\.json$/.test(entry.name)) continue;
+    // 1.12.0: one role registry per four-team set (<key>.roles.<16 hex>.json) means a set is registered.
+    if (!entry.isFile() || /^[0-9a-f]{64}[.]roles(?:[.][0-9a-f]{16})?[.]json$/.test(entry.name)) return false;
+    // 1.12.0: the one-time token of a message that named the team (four_team_state.ask_path) is no switch.
+    if (/^[0-9a-f]{64}(?:\.roles(?:\.[0-9a-f]{16})?)?\.lock$|^[0-9a-f]{64}\.orca-[0-9a-f]{64}\.json$|^[0-9a-f]{64}\.ask\.json$/
+      .test(entry.name)) continue;
     if (/^[0-9a-f]{64}\.json\.corrupt-\d{8}T\d{12}Z(?:-\d+)?$/.test(entry.name)) continue;
     if (!/^[0-9a-f]{64}\.json$/.test(entry.name)) return false;
     // K-B7: the same decoding as the other readers here and as four_team_state.read_state (one BOM is dropped).
@@ -153,7 +164,7 @@ function skipPython(event) {
   if (event.hook_event_name !== "PreToolUse") return false;
   const normalize = value => value.replace(/\\/g, "/").toLowerCase();
   const input = normalize(JSON.stringify(event));
-  if (/4team1set|4팀1체제|\.artworkoffice/.test(input)) return false;
+  if (/\.artworkoffice/.test(input) || TEAM_MENTION.test(input)) return false;
   const home = fs.realpathSync(os.homedir());
   const privateDir = path.join(home, ".artworkoffice", "four-team");
   const override = process.env[OVERRIDE];

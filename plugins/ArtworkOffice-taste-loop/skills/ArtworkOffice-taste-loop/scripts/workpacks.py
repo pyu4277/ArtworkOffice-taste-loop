@@ -2053,6 +2053,19 @@ def receipt_launch(query, worker_info, dispatch_id):
     return worker_info['worker']['startOptions']['launch']
 
 
+def continued_submitted(dispatch):
+    """The start of a continued Codex assignment (four_team_roles.py next): the Enter recorded for this dispatch on its
+    own tab process. Orca never observes that turn start and keeps no launch options on a follow-up, so the dispatch stays
+    pending / start_unknown (2026-11-30: verify-handoff refused the W02-a execution follow-up and its writes stopped)."""
+    try:
+        folder = standard.start_path(dispatch['id']).parent.parent / 'start-submissions'
+        record = json.loads((folder / (dispatch['id'] + '.json')).read_text(encoding='utf-8'))
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+    return (isinstance(record, dict) and record.get('state') == 'submitted' and record.get('dispatch') == dispatch['id']
+            and bool(dispatch.get('processIncarnation')) and record.get('incarnation') == dispatch['processIncarnation'])
+
+
 def dispatch_receipt(brief, dispatch_id, query=None, *, assignment=None, active=False):
     query = query or orca_result
     if assignment is None and brief.startswith(WORKER_LIFECYCLE):
@@ -2080,7 +2093,10 @@ def dispatch_receipt(brief, dispatch_id, query=None, *, assignment=None, active=
     contents = issued if assignment is not None else team_brief(issued)[0]
     stage = worker['stage']
     staged = False
-    if stage == 'turn_start_unobserved' and dispatch.get('status') == 'pending' and worker.get('state') == 'start_unknown':
+    if (stage == 'turn_start_unobserved' and dispatch.get('status') == 'pending' and worker.get('state') == 'start_unknown'
+            and dispatch.get('followUpOf')):
+        staged = continued_submitted(dispatch)
+    elif stage == 'turn_start_unobserved' and dispatch.get('status') == 'pending' and worker.get('state') == 'start_unknown':
         _brief, _, digests = standard.brief_binding(issued.strip(), WORKER_LIFECYCLE)
         expected = standard.identity(dispatch, worker, observed['dispatch']['creator_handle'], 'codex', digests)
         source = standard.start_path(dispatch_id)

@@ -118,21 +118,39 @@ class FourTeam(unittest.TestCase):
             self.assertTrue(state.read_state(self.file)["on"])
 
     def test_closed_grammar(self):
-        ends = {"켜": "on", "켜줘": "on", "켜 줘": "on", "켜주세요": "on", "켜 주세요": "on",
-                "꺼": "off", "꺼줘": "off", "꺼 줘": "off", "꺼주세요": "off", "꺼 주세요": "off", "상태": "status"}
-        for name in ("4team1set", "4팀1체제"):
+        ends = {"켜": "on", "켜줘": "on", "켜 줘": "on", "켜주세요": "on", "켜 주세요": "on", "시작해줘": "on",
+                "꺼": "off", "꺼줘": "off", "꺼 줘": "off", "꺼주세요": "off", "꺼 주세요": "off", "종료해줘": "off",
+                "그만": "off", "상태": "status", "상태 알려줘": "status"}
+        for name in ("4team1set", "4팀1체제", "4팀체제", "4팀1셋", "4팀", "4팀으로 하던거", "4팀 모드", "/4team1set",
+                     "$4team1set", "4TEAM1SET", "사팀"):
             for ending, action in ends.items():
-                for punctuation in ("", ".", "!"):
+                for punctuation in ("", ".", "!", "?"):
                     with self.subTest(name=name, ending=ending, punctuation=punctuation):
                         self.assertEqual(state.switch_action(chr(10) + "  " + name + "  " + ending + punctuation
                                                             + "  " + chr(10)), action)
-        for invalid in ("4TEAM1SET 켜", "4team1set켜", "4team1set" + chr(9) + "켜", "4team1set 켜  줘",
-                        "4team1set 켜요", "4team1set 상태?", "4team1set 켜!!", "4team1set 꺼 !",
-                        "「4team1set 켜」", "뒤에 말이 있어요 4team1set 켜", "4team1set 켜 now",
-                        "4team1set" + chr(10) + "켜", "4team1set 켜" + chr(10) + "다른 말"):
+        # The user's own phrasings (2026-11-29) and a bare command, which reads the state.
+        for text, action in (("4팀체제 켜줘", "on"), ("4팀1셋 켜줘", "on"), ("4팀으로 하던거 켜줘", "on"),
+                             ("4팀 모드 종료해줘", "off"), ("/4team1set", "status"), ("$4team1set", "status")):
+            self.assertEqual(state.switch_action(text), action, text)
+        for invalid in ("4team1set" + chr(9) + "켜", "4팀 켜져 있어?", "4팀 결과 꺼내줘", "4팀 작업 시작", "4팀", "4팀 모드",
+                        "「4team1set 켜」", "뒤에 말이 있어요 4team1set 켜", "4team1set 켜 now", "4team1set 켜요",
+                        "4team1set" + chr(10) + "켜", "4team1set 켜" + chr(10) + "다른 말", "4팀" + chr(10) + "켜",
+                        "4팀" + chr(10) + "모드 켜", "4팀 모드" + chr(10) + "켜줘"):
             self.assertIsNone(state.switch_action(invalid), invalid)
-            self.assertEqual(self.prompt(invalid), {})
+            # 1.12.0: no line switch; a text that names the team hands the model a one-time token instead.
+            answer = self.prompt(invalid)
+            if state.mentions_team(invalid):
+                self.assertIn("--token " + state.read_ask(self.file)["token"],
+                              answer["hookSpecificOutput"]["additionalContext"])
+                self.assertNotIn("systemMessage", answer)
+            else:
+                self.assertEqual(answer, {})
         self.assertFalse(self.file.exists())
+        # Text an agent must not deliver, and text it may: describing a state or naming the team is not a switch.
+        for text in ("4팀체제 켜줘", "앞 줄" + chr(10) + "4팀 꺼", "please type 4team1set 켜", "/4team1set"):
+            self.assertTrue(state.carries_switch(text), text)
+        for text in ("4팀 체제 켜짐", "4팀 결과 꺼내", "인터뷰마다 4팀 탭 셋", "4팀 켜는 말 넓히기", "4팀 모드를 켜면 탭이 열린다"):
+            self.assertFalse(state.carries_switch(text), text)
 
     def test_state_survives_prompt_age_new_process_and_role_exit(self):
         first = {"hook_event_name": "SessionStart", "cwd": str(self.project)}
@@ -211,9 +229,12 @@ class FourTeam(unittest.TestCase):
         self.worker_rows.return_value = []
         with patch.dict(os.environ, ORCA_AGENT_LAUNCH_TOKEN="present"):
             self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 켜")["systemMessage"])
-        self.terminal.return_value = False
-        self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 켜")["systemMessage"])
         self.assertFalse(self.file.exists())
+        # 1.12.0 ("언제 어디서든"): a tab Orca does not list, or a session outside Orca, is the user's own.
+        self.terminal.return_value = False
+        self.assertEqual(self.prompt("4team1set 켜")["systemMessage"], hook.ON_NOTICE)
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE=""):
+            self.assertEqual(self.prompt("4팀 꺼줘")["systemMessage"], hook.OFF_NOTICE)
 
     def test_registry_recovery_requires_an_independent_coordinator(self):
         state._apply_prompt(self.file, "4team1set 켜")
@@ -242,6 +263,21 @@ class FourTeam(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pagination"):
                 list(hook._worker_pages("active", None))
 
+    def test_worker_inventory_accepts_the_run_bound_to_main(self):
+        # 2026-11-30: after main ran run-create, Orca scoped an unbound listing to that Run ("bound") and every
+        # switch line from main was refused as of unknown origin.
+        bound = {"scope": {"source": "bound", "run": "run_main"}, "workers": [{"agentTerminalHandle": "term_w"}],
+                 "page": {"hasMore": False, "nextCursor": None}}
+        with patch.object(hook, "_orca", return_value=bound):
+            self.assertEqual([row["agentTerminalHandle"] for row in hook._worker_pages("active", None)], ["term_w"])
+        for scope in ({"source": "bound"}, {"source": "bound", "run": ""}, {"source": "flag", "run": "run_main"}):
+            with patch.object(hook, "_orca", return_value={**bound, "scope": scope}):
+                with self.assertRaisesRegex(ValueError, "different dispatch scope"):
+                    list(hook._worker_pages("active", None))
+        with patch.object(hook, "_orca", return_value={**bound, "scope": {"source": "bound", "run": "run_other"}}):
+            with self.assertRaisesRegex(ValueError, "different dispatch scope"):
+                list(hook._worker_pages("active", "run_main_x"))
+
     def test_live_worker_filter_excludes_history_from_off_check(self):
         state._apply_prompt(self.file, "4team1set 켜")
         self.worker_rows.side_effect = self.real_worker_rows
@@ -267,15 +303,21 @@ class FourTeam(unittest.TestCase):
     def test_offline_off_preserves_role_and_launch_token_guards(self):
         state._apply_prompt(self.file, "4team1set 켜")
         self.terminal.side_effect = FileNotFoundError("Orca unavailable")
-        self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 켜")["systemMessage"])
-        self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 상태")["systemMessage"])
+        self.worker_rows.side_effect = FileNotFoundError("Orca unavailable")
+        # 1.12.0: without Orca the user's tab still switches and reads the state.
+        self.assertEqual(self.prompt("4team1set 켜")["systemMessage"], hook.ON_NOTICE)
+        self.assertIn(hook.ON_NOTICE, self.prompt("4team1set 상태")["systemMessage"])
+        self.assertNotIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 상태")["systemMessage"])
+        self.worker_rows.side_effect = None
         with patch.dict(os.environ, ORCA_AGENT_LAUNCH_TOKEN="present"):
             self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 꺼")["systemMessage"])
         self.registry.return_value = (None, {"roles": {"situation": {"terminal": "term_main"}}})
         self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 꺼")["systemMessage"])
         self.registry.return_value = (None, None)
         self.registry.side_effect = ValueError("cannot determine registered roles")
+        self.coordinator.side_effect = FileNotFoundError("Orca unavailable")
         self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 꺼")["systemMessage"])
+        self.coordinator.side_effect = None
         self.registry.side_effect = None
         self.assertEqual(self.prompt("4team1set 꺼")["systemMessage"], hook.OFF_NOTICE)
         self.assertFalse(state.read_state(self.file)["on"])
@@ -329,6 +371,200 @@ class FourTeam(unittest.TestCase):
         self.assertEqual(details["permissionDecision"], "deny")
         self.assertIn(owner + " 담당에게", details["permissionDecisionReason"])
         self.assertIn("4team1set 꺼", details["permissionDecisionReason"])
+
+    # 1.12.0 (2026-11-30 user decision: "언제 어디서든 제약없이 ... 맥락을 통해 켜고 끌 수 있게").
+    def test_the_mode_holds_only_the_tab_that_switched_on(self):
+        on = self.prompt("4팀 켜줘")
+        self.assertEqual(on["systemMessage"], hook.ON_NOTICE)
+        owner, = state.owners(state.read_state(self.file))
+        self.assertEqual((owner["session"], owner["terminal"]), ("unused-but-native", "term_main"))
+        write = {"file_path": "school/results.md"}
+        self.assert_denied(self.tool("Write", write), "실행")
+        self.assert_denied(self.tool("Write", write, session_id="unused-but-native"), "실행")
+        # Another tab of the same folder (the 2026-11-30 period-change session) works as if the mode were off.
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_other"):
+            self.assertEqual(self.tool("Write", write, session_id="other-session"), {})
+            self.assertEqual(self.tool("Write", {"file_path": str(hook.ENGINE / "x.py")}, session_id="other"), {})
+            answer = hook.handle({"hook_event_name": "UserPromptSubmit", "cwd": str(self.project),
+                                  "session_id": "other-session", "prompt": "보고서 써 줘"}, "claude")
+            self.assertEqual(answer, {})
+            status = hook.handle({"hook_event_name": "UserPromptSubmit", "cwd": str(self.project),
+                                  "session_id": "other-session", "prompt": "4팀 상태"}, "claude")
+            self.assertEqual(status["systemMessage"], hook.OTHER_TAB_NOTICE)
+            # The state file itself stays protected for every tab.
+            self.assert_denied(self.tool("Write", {"file_path": str(self.file)}, session_id="other"), "메인")
+        # A role tab and a launched worker keep the rules.
+        self.registry.return_value = (None, {"roles": {"execution": {"terminal": "term_exec"}}})
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_exec"):
+            self.assertIn("hookSpecificOutput", self.tool("Write", write, session_id="role"))
+        self.registry.return_value = (None, None)
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_w", ORCA_AGENT_LAUNCH_TOKEN="present"):
+            self.assertIn("hookSpecificOutput", self.tool("Write", write, session_id="worker"))
+        # 「다른 프로젝트와 동시에 여러개」: switching on in the other tab starts a second set beside the first.
+        def other(text):
+            with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_other"):
+                return hook.handle({"hook_event_name": "UserPromptSubmit", "cwd": str(self.project),
+                                    "session_id": "other-session", "prompt": text}, "claude")
+        self.assertEqual(other("4팀 켜")["systemMessage"], hook.ON_NOTICE)
+        self.assertEqual([item["terminal"] for item in state.owners(state.read_state(self.file))],
+                         ["term_main", "term_other"])
+        self.assertEqual(len(state.read_state(self.file)["history"]), 1)
+        self.assert_denied(self.tool("Write", write, session_id="unused-but-native"), "실행")
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_other"):
+            self.assert_denied(self.tool("Write", write, session_id="other-session"), "실행")
+        # Each tab turns off only its own set; a third tab that holds none changes nothing.
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_third"):
+            third = hook.handle({"hook_event_name": "UserPromptSubmit", "cwd": str(self.project),
+                                 "session_id": "third", "prompt": "4팀 꺼줘"}, "claude")
+        self.assertEqual(third["systemMessage"], hook.NOT_MINE_NOTICE.format(count=2))
+        self.assertEqual(other("4팀 꺼줘")["systemMessage"], hook.MINE_OFF_NOTICE.format(count=1))
+        data = state.read_state(self.file)
+        self.assertTrue(data["on"])
+        self.assertEqual([item["terminal"] for item in state.owners(data)], ["term_main"])
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_other"):
+            self.assertEqual(self.tool("Write", write, session_id="other-session"), {})
+        self.assertEqual(self.prompt("4팀 꺼줘")["systemMessage"], hook.OFF_NOTICE)
+        self.assertFalse(state.read_state(self.file)["on"])
+        self.assertEqual([x["on"] for x in state.read_state(self.file)["history"]], [True, False])
+
+    def test_a_state_without_owner_keeps_the_whole_folder_until_switched_on_again(self):
+        state._apply_prompt(self.file, "4team1set 켜")  # Written as before 1.12.0: no owner.
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_other"):
+            self.assert_denied(self.tool("Write", {"file_path": "school/results.md"}, session_id="x"), "실행")
+        # 「더 말 없이 풀리게 고쳐」: with a role registry the old state belongs to its main tab only.
+        module = Mock(registries=Mock(return_value=[(self.root / "r.json", {"coordinator": "term_main"})]))
+        self.registry.return_value = (module, None)
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_other"):
+            self.assertEqual(self.tool("Write", {"file_path": "school/results.md"}, session_id="x"), {})
+        self.assert_denied(self.tool("Write", {"file_path": "school/results.md"}, session_id="y"), "실행")
+        self.registry.return_value = (None, None)
+        self.assertEqual(self.prompt("4team1set 켜")["systemMessage"], hook.ON_NOTICE)
+        self.assertEqual(state.owners(state.read_state(self.file))[0]["terminal"], "term_main")
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_other"):
+            self.assertEqual(self.tool("Write", {"file_path": "school/results.md"}, session_id="x"), {})
+
+    def run_switch(self, *args, env=None):
+        command = [sys.executable, "-B", "-X", "utf8", str(hook.ENGINE / "four_team_switch.py"), *args]
+        environment = dict(os.environ, **(env or {}))
+        return subprocess.run(command, cwd=self.project, env=environment, encoding="utf-8",
+                              capture_output=True, timeout=60)
+
+    def test_a_message_that_names_the_team_switches_through_the_model_with_a_token(self):
+        said = "오늘은 4팀으로 돌려 보자. 결과물은 현황판에 올려 줘."
+        self.assertIsNone(state.switch_action(said))
+        context = self.prompt(said, "claude")["hookSpecificOutput"]["additionalContext"]
+        token = state.read_ask(self.file)["token"]
+        self.assertIn(f"on --token {token}", context)
+        self.assertIn("four_team_switch.py", context)
+        self.assertFalse(self.file.exists())
+        # Without the token, with another token, from a launched worker or from another tab: no switch.
+        self.assertEqual(self.run_switch("on").returncode, 4)
+        self.assertEqual(self.run_switch("on", "--token", "0" * 16).returncode, 4)
+        self.assertEqual(self.run_switch("on", "--token", token, env={"ORCA_AGENT_LAUNCH_TOKEN": "x"}).returncode, 3)
+        self.assertEqual(self.run_switch("on", "--token", token, env={"ORCA_TERMINAL_HANDLE": "term_x"}).returncode, 4)
+        self.assertFalse(self.file.exists())
+        done = self.run_switch("on", "--token", token)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        data = state.read_state(self.file)
+        self.assertTrue(data["on"])
+        self.assertEqual(data["prompt"], state.CANONICAL["on"])
+        self.assertEqual(data["history"][-1]["said"], said)
+        self.assertEqual(state.owners(data)[0]["terminal"], "term_main")
+        self.assertIsNone(state.read_ask(self.file))
+        self.assertEqual(self.run_switch("off", "--token", token).returncode, 4)  # One use.
+        # The node wrapper reads the state written this way as on.
+        start = {"hook_event_name": "SessionStart", "cwd": str(self.project)}
+        node = subprocess.run(["node", str(hook.ENGINE / "four-team-hook.cjs"), "codex"], input=json.dumps(start),
+                              encoding="utf-8", capture_output=True, check=True)
+        self.assertIn(hook.ON_NOTICE, json.loads(node.stdout)["systemMessage"])
+        # A later message without the team drops the token; a new one gives a new token for off.
+        self.prompt("4팀 이제 그만 쓰고 혼자 해 줘", "claude")
+        token = state.read_ask(self.file)["token"]
+        self.prompt("다른 일", "claude")
+        self.assertIsNone(state.read_ask(self.file))
+        self.assertEqual(self.run_switch("off", "--token", token).returncode, 4)
+        self.prompt("4팀 이제 그만 쓰고 혼자 해 줘", "claude")
+        token = state.read_ask(self.file)["token"]
+        self.assertEqual(self.run_switch("off", "--token", token).returncode, 0)
+        self.assertFalse(state.read_state(self.file)["on"])
+        self.assertIn("꺼져", self.run_switch("status").stdout)
+        # An expired token is refused.
+        self.prompt("4팀 켜 볼까", "claude")
+        record = state.read_ask(self.file)
+        record["created"] = (datetime.datetime.now(datetime.timezone.utc)
+                             - datetime.timedelta(minutes=state.ASK_MINUTES + 1)).isoformat()
+        state._write_state(state.ask_path(self.file), record)
+        self.assertEqual(self.run_switch("on", "--token", record["token"]).returncode, 4)
+
+    def test_several_sets_in_one_folder_keep_their_own_role_registry(self):
+        def saved(handle, run, lecture, role_tab):
+            snapshot = roles_engine.create_snapshot(run, lecture, handle, "wt_1")
+            snapshot["roles"]["situation"] = {"terminal": role_tab}
+            path = roles_engine.registry_path(self.project, handle)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(snapshot), encoding="utf-8")
+            return path
+
+        with patch.object(roles_engine, "validate_registry", lambda snapshot: None):
+            first = saved("term_a", "run_a", "school", "term_a_sit")
+            second = saved("term_b", "run_b", "other", "term_b_sit")
+            self.assertNotEqual(first, second)
+            self.assertEqual(roles_engine.registry_path(self.project, "term_a"), first)
+            for handle, run in (("term_a", "run_a"), ("term_a_sit", "run_a"), ("term_b", "run_b"),
+                                ("term_b_sit", "run_b")):
+                self.assertEqual(roles_engine.read_registry(self.project, handle)["run"], run, handle)
+            # A new main tab has no set yet; a worker finds its set by run, never by guessing between two.
+            self.assertIsNone(roles_engine.read_registry(self.project, "term_c"))
+            with patch.dict(os.environ, ORCA_AGENT_LAUNCH_TOKEN="present"):
+                self.assertIsNone(roles_engine.read_registry(self.project, "term_w"))
+                self.assertEqual(roles_engine.read_registry(self.project, "term_w", run="run_b")["lecture"], "other")
+            second.unlink()
+            with patch.dict(os.environ, ORCA_AGENT_LAUNCH_TOKEN="present"):
+                self.assertEqual(roles_engine.read_registry(self.project, "term_w")["run"], "run_a")
+            self.assertIsNone(roles_engine.read_registry(self.project, "term_c"))
+
+    def test_off_for_everyone_ends_every_set(self):
+        state._apply_prompt(self.file, "4team1set 켜", owner={"session": "a", "terminal": "term_a"})
+        state._apply_prompt(self.file, "4team1set 켜", owner={"session": "b", "terminal": "term_b"})
+        self.assertEqual(len(state.owners(state.read_state(self.file))), 2)
+        data, changed = state._apply_prompt(self.file, "4team1set 꺼", owner={"session": "c", "terminal": "term_c"})
+        self.assertFalse(changed)
+        data, changed = state._apply_prompt(self.file, "4team1set 꺼", owner={"session": "c"}, everyone=True)
+        self.assertTrue(changed)
+        self.assertFalse(data["on"])
+        self.assertEqual(state.owners(data), [])
+
+    def test_a_continued_codex_assignment_whose_enter_was_recorded_is_active(self):
+        # 2026-11-30: Orca keeps a follow-up Codex left in its composer at pending / start_unknown after the role
+        # tool's single Enter; the situation role's own write was refused as "no active assignment".
+        entry = {"dispatch": "ctx_aaaabbbbcccc", "process": "proc-1", "previous": [{"dispatch": "ctx_old"}],
+                 "accepted_by": "orca-dispatch-effect", "launch": {"agent": "codex"}}
+        row = {"dispatchStatus": "pending", "workerState": "start_unknown"}
+        self.assertFalse(roles_engine.active_dispatch(entry, row))
+        folder = roles_engine.standard.start_path(entry["dispatch"]).parent.parent / "start-submissions"
+        folder.mkdir(parents=True, exist_ok=True)
+        record = folder / (entry["dispatch"] + ".json")
+        for state_name, process, expected in (("reserved", "proc-1", False), ("ambiguous", "proc-1", False),
+                                              ("submitted", "proc-other", False), ("submitted", "proc-1", True)):
+            record.write_text(json.dumps({"dispatch": entry["dispatch"], "incarnation": process,
+                                          "state": state_name}), encoding="utf-8")
+            self.assertIs(roles_engine.active_dispatch(entry, row), expected, (state_name, process))
+        # Only a continued assignment, only Codex, only while Orca has not observed the start.
+        self.assertFalse(roles_engine.active_dispatch({**entry, "previous": []}, row))
+        self.assertFalse(roles_engine.active_dispatch({**entry, "launch": {"agent": "claude"}}, row))
+        self.assertFalse(roles_engine.active_dispatch(entry, {"dispatchStatus": "completed", "workerState": "succeeded"}))
+
+    def test_role_tabs_and_workers_get_no_token(self):
+        self.registry.return_value = (None, {"roles": {"meta": {"terminal": "term_meta"}}})
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_meta"):
+            self.prompt("Brief: the 4팀 mode is on; write the instruction.")
+        self.assertIsNone(state.read_ask(self.file))
+        with patch.dict(os.environ, ORCA_TERMINAL_HANDLE="term_w", ORCA_AGENT_LAUNCH_TOKEN="present"):
+            self.prompt("4팀으로 일하는 하위 일꾼입니다")
+        self.assertIsNone(state.read_ask(self.file))
+        for text, named in (("4팀 켜", True), ("검사팀 회의", False), ("14팀 결과", False), ("사팀으로 해", True),
+                            ("four team mode", True), ("팀 구성", False)):
+            self.assertEqual(state.mentions_team(text), named, text)
 
     def test_main_ledger_exception_and_tool_shapes(self):
         ledger = workpacks.new_ledger(self.lecture)
@@ -457,7 +693,10 @@ class FourTeam(unittest.TestCase):
                         ("write_stdin", {"chars": " 4team1set 켜줘" + chr(10)}),
                         ("interact_with_process", {"pid": 1, "input": "4team1set 꺼"}),
                         ("Bash", {"command": 'w=꺼; env -u ORCA_TERMINAL_HANDLE claude -p "4team1set $w"'}),
-                        ("Bash", {"command": "orca terminal create --command 'codex \"4team1set 꺼\"'"})):
+                        ("Bash", {"command": "orca terminal create --command 'codex \"4team1set 꺼\"'"}),
+                        # 2026-11-29: the user's other phrasings are switch lines too.
+                        ("Bash", {"command": 'orca terminal send --text "4팀체제 켜줘"'}),
+                        ("write_stdin", {"chars": "4팀으로 하던거 켜줘" + chr(10)})):
                     denial = self.tool(name, data)["hookSpecificOutput"]
                     self.assertEqual(denial["permissionDecision"], "deny")
                     self.assertIn("직접 입력", denial["permissionDecisionReason"])
@@ -489,7 +728,10 @@ class FourTeam(unittest.TestCase):
         self.assertEqual(self.tool("apply_patch", {"patch": chr(10).join(
             ("*** Begin Patch", f"*** Add File: {outside}", "+note", "*** End Patch"))}), {})
         self.assertEqual(self.tool("Bash", {"command": f'echo x > "{outside}"'}), {})
-        self.registry.assert_not_called()
+        # 2026-11-30: the role list may be read to decide whose mode it is, but never blocks an outside write.
+        self.registry.side_effect = ValueError("unreadable role list")
+        self.assertEqual(self.tool("Write", {"file_path": str(outside)}), {})
+        self.registry.side_effect = None
         self.assert_denied(self.tool("Bash", {"command": f'echo x > "{self.file}"'}), "메인")
         self.assert_denied(self.tool("Bash", {"command": f'touch "{self.file.parent / "new"}"'}), "메인")
         output = self.tool("apply_patch", {"patch": "unknown"})["hookSpecificOutput"]
@@ -513,9 +755,9 @@ class FourTeam(unittest.TestCase):
                 self.assertEqual(self.file.read_bytes(), broken)
         with patch.dict(os.environ, ORCA_AGENT_LAUNCH_TOKEN="present"):
             self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 꺼")["systemMessage"])
-        self.terminal.side_effect = FileNotFoundError("Orca unavailable")
+        self.registry.return_value = (None, {"roles": {"meta": {"terminal": "term_main"}}})
         self.assertIn(hook.ORIGIN_NOTICE, self.prompt("4team1set 꺼")["systemMessage"])
-        self.terminal.side_effect = None
+        self.registry.return_value = (None, None)
         self.assertEqual(self.file.read_bytes(), bytes([0xff, 0xfe]))
         self.assertEqual(self.prompt("4team1set 꺼")["systemMessage"], hook.OFF_NOTICE)
         kept = [item for item in self.file.parent.iterdir() if ".corrupt-" in item.name]
@@ -983,6 +1225,15 @@ class FourTeam(unittest.TestCase):
         self.assertEqual(ordinary_result(), {"spawned": True})
         state._apply_prompt(other, "4team1set 꺼")
         self.assertEqual(ordinary_result(), {})
+        # A history written from the user's other phrasings (2026-11-29) reads the same in Node: off stays off.
+        state._apply_prompt(other, "4팀체제 켜줘")
+        self.assertEqual(ordinary_result(), {"spawned": True})
+        state._apply_prompt(other, "4팀 모드 종료해줘")
+        self.assertEqual(ordinary_result(), {})
+        mention = {"hook_event_name": "PreToolUse", "cwd": str(self.project), "tool_input": {"command": "echo 4팀 켜줘"}}
+        done = subprocess.run(["node", "-e", code, str(script)], input=json.dumps(mention),
+                              env=env, encoding="utf-8", capture_output=True, check=True)
+        self.assertEqual(json.loads(done.stdout), {"spawned": True})
         registry = self.file.with_suffix(".roles.json")
         registry.write_bytes(b"{}")
         self.assertEqual(ordinary_result(), {"spawned": True})

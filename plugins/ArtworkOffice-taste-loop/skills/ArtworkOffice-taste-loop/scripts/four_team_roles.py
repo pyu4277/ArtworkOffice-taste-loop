@@ -51,8 +51,70 @@ def relative(value, *, directory=False):
                     (value.removesuffix("/") if directory else value).split("/")))
 
 
-def registry_path(project):
+def _registry_base(project):
     return state.state_path(project).with_suffix(".roles.json")
+
+
+def registry_path(project, handle=None):
+    """The role registry of one four-team set: the set of the main tab `handle` (default: this session's terminal).
+
+    1.12.0 (2026-11-30, 「내가 4팀체제를 다른 프로젝트와 동시에 여러개를 부를 수도 있는데?」): several sets can run in
+    one folder at once, each with its own main tab, run and work folder, so each has its own registry file. A set
+    registered before 1.12.0 keeps its old file name; a session without a terminal uses that name too."""
+    base = _registry_base(project)
+    handle = os.environ.get("ORCA_TERMINAL_HANDLE") if handle is None else handle
+    if not handle:
+        return base
+    for path, snapshot in registries(project):
+        if snapshot.get("coordinator") == handle:
+            return path
+    digest = hashlib.sha256(handle.encode("utf-8")).hexdigest()[:16]
+    return base.with_name(f"{base.stem}.{digest}.json")
+
+
+def registries(project):
+    """Every role registry of the folder as (path, snapshot); a damaged one raises ValueError."""
+    base = _registry_base(project)
+    found = []
+    try:
+        names = sorted(base.parent.iterdir())
+    except FileNotFoundError:
+        return found
+    for path in names:
+        if path.name != base.name and not re.fullmatch(re.escape(base.stem) + r"\.[0-9a-f]{16}\.json", path.name):
+            continue
+        try:
+            snapshot = json.loads(path.read_bytes())
+        except FileNotFoundError:
+            continue
+        validate_registry(snapshot)
+        found.append((path, snapshot))
+    return found
+
+
+def _holds(snapshot, handle):
+    return bool(handle) and (snapshot.get("coordinator") == handle
+                             or any(entry.get("terminal") == handle for entry in snapshot["roles"].values())
+                             or any(isinstance(item, dict) and item.get("terminal") == handle
+                                    for item in snapshot["pending"].values()))
+
+
+def find_registry(project, handle=None, *, run=None, lecture=None):
+    """(path, snapshot) of the set this session belongs to, or (None, None).
+
+    The set whose main, role or pending tab is this terminal; else the set of the given run or work folder; else,
+    for a launched worker or a session without a terminal, the only set of the folder."""
+    handle = os.environ.get("ORCA_TERMINAL_HANDLE") if handle is None else handle
+    found = registries(project)
+    for path, snapshot in found:
+        if _holds(snapshot, handle):
+            return path, snapshot
+    for path, snapshot in found:
+        if (run and snapshot.get("run") == run) or (lecture and snapshot.get("lecture") == lecture):
+            return path, snapshot
+    if len(found) == 1 and (not handle or os.environ.get("ORCA_AGENT_LAUNCH_TOKEN")):
+        return found[0]
+    return None, None
 
 
 def validate_registry(snapshot):
@@ -131,6 +193,64 @@ def known_dispatches(snapshot):
             | {item.get("dispatch") for item in snapshot.get("history", [])}) - {None}
 
 
+def unregistered_followups(snapshot, entry, query):
+    """Follow-ups of the role's current dispatch on its own tab that Orca made but the registry does not hold (R20)."""
+    known, found, seen, cursor = known_dispatches(snapshot), [], set(), []
+    while True:
+        # Only the full view names each row's terminal (the concise view leaves agentTerminalHandle empty).
+        page = query("orchestration", "worker-list", "--run", snapshot["run"], "--limit", "100", "--full", *cursor)
+        for row in page.get("workers") or []:
+            dispatch = row.get("dispatchId")
+            if (row.get("agentTerminalHandle") != entry["terminal"] or not identifier(dispatch, "ctx")
+                    or dispatch in known or dispatch in found):
+                continue
+            detail = query("orchestration", "worker-show", "--dispatch", dispatch, "--full")["dispatch"]
+            if detail.get("followUpOf") == entry["dispatch"] and detail.get("assigneeHandle") == entry["terminal"]:
+                found.append(dispatch)
+        nxt = (page.get("page") or {}).get("nextCursor")
+        if not nxt:
+            return found
+        if nxt in seen:
+            raise ValueError("Orca worker pagination is incomplete")
+        seen.add(nxt)
+        cursor = ["--cursor", nxt]
+
+
+def submit_followup_once(project, entry, query):
+    """Codex leaves a follow-up pasted in the composer (measured 2026-11-30). Press Enter once, only when the tab
+    still holds the issued text unsent, under the same submit-once reservation as a Codex start."""
+    from start_standard_worker import composer_draft, reserve_submission, scrolled_draft_matches, settle_submission
+
+    details = query("orchestration", "worker-show", "--dispatch", entry["dispatch"], "--full")
+    d, w = details["dispatch"], details["worker"]
+    if w.get("stage") != "turn_start_unobserved":
+        return "not-needed"
+    if (d.get("assigneeHandle") != entry["terminal"] or d.get("processIncarnation") != entry["process"]
+            or d.get("followUpOf") is None):
+        raise ValueError("The follow-up is not on the registered role tab; Enter was not sent.")
+    issued = (query("orchestration", "dispatch-show", "--task", d["taskId"], "--preamble").get("preamble") or "")
+    frame = query("terminal", "read", "--terminal", entry["terminal"], "--screen", "--limit", "80").get("terminal") or {}
+    screen = re.sub(r"\s+", "", "".join(str(line) for line in frame.get("tail") or []))
+    last = next((line for line in reversed(issued.replace(chr(13), "").splitlines()) if line.strip()), "")
+    shown = bool(last.strip()) and re.sub(r"\s+", "", last) in screen
+    # A long follow-up can leave the composer scrolled with its last paste folded into a placeholder (2026-12-01).
+    if not shown and not scrolled_draft_matches(composer_draft(frame.get("tail")),
+                                                issued.replace(chr(13), "").rstrip()):
+        raise ValueError("The role tab does not show the issued text waiting in its composer; Enter was not sent. "
+                         "Inspect the tab, then run the submit command for this role.")
+    root = standard.start_path(entry["dispatch"]).parent.parent / "start-submissions"
+    state_name, record, lock, identity = reserve_submission(root, entry["dispatch"], entry["process"], issued)
+    if state_name != "new":
+        return "already-submitted"
+    try:
+        query("terminal", "send", "--terminal", entry["terminal"], "--enter")
+    except Exception:
+        settle_submission(record, lock, identity, "ambiguous")
+        raise
+    settle_submission(record, lock, identity, "submitted")
+    return "submitted"
+
+
 def process_running(pid):
     """True unless the operating system proves that the process is gone (careful side)."""
     if type(pid) is not int or pid <= 0:
@@ -175,13 +295,9 @@ def provider(entry):
     return entry.get("launch", {}).get("agent", "codex")
 
 
-def read_registry(project):
-    try:
-        snapshot = json.loads(registry_path(project).read_bytes())
-    except FileNotFoundError:
-        return None
-    validate_registry(snapshot)
-    return snapshot
+def read_registry(project, handle=None, *, run=None, lecture=None):
+    """The registry of this session's four-team set (find_registry), or None."""
+    return find_registry(project, handle, run=run, lecture=lecture)[1]
 
 
 def write_registry(path, snapshot):
@@ -247,7 +363,9 @@ def native_worker(project, snapshot, entry, query):
     exited = obs.get("status") == "exited"
     launch = (w.get("startOptions") or {}).get("launch") or {}
     expected = provider(entry)
-    reported = standard.terminal_provider(t, w, obs, legacy="launch" not in entry)
+    # A follow-up (W03-i) carries no requested options in Orca's record, so its requested agent may be empty;
+    # a requested agent it does name must still be the effective one (2026-11-30, close kept every continued role).
+    reported = standard.terminal_provider(t, w, obs, legacy="launch" not in entry or len(entry["dispatches"]) > 1)
     incarnation = t.get("incarnationId") or (entry["incarnation"] if exited else None)
     worktree_path = t.get("worktreePath")
     if not worktree_path or Path(worktree_path).resolve(strict=True) != project:
@@ -365,11 +483,26 @@ def predecessors_available(snapshot, role, rows):
     return True
 
 
+def followup_submitted(entry):
+    """True when submit_followup_once pressed Enter for this continued Codex assignment on this very tab process.
+
+    Orca never observes the turn start of a follow-up Codex leaves in its composer, so the dispatch stays
+    pending / start_unknown after the Enter (2026-11-30: W02 situation role refused its own write)."""
+    try:
+        folder = standard.start_path(entry["dispatch"]).parent.parent / "start-submissions"
+        record = json.loads((folder / (entry["dispatch"] + ".json")).read_text(encoding="utf-8"))
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+    return (isinstance(record, dict) and record.get("state") == "submitted"
+            and record.get("dispatch") == entry["dispatch"] and record.get("incarnation") == entry.get("process"))
+
+
 def active_dispatch(entry, row):
     status = (row.get("dispatchStatus"), row.get("workerState"))
     return (status in {("dispatched", "ready"), ("dispatched", "running")}
             or (status == ("pending", "start_unknown") and provider(entry) == "codex"
-                and entry.get("accepted_by") == standard.CODEX_NATIVE_ACCEPTANCE))
+                and (entry.get("accepted_by") == standard.CODEX_NATIVE_ACCEPTANCE
+                     or (bool(entry.get("previous")) and followup_submitted(entry)))))
 
 
 OPENER_ROLES = ("main", *ROLES, "worker")
@@ -646,7 +779,11 @@ def allow_operation(project, snapshot, role, assignment, cwd, operation):
             options = command_parser().parse_args([action, *args])
         except ValueError:
             return False
-        if action in ("adopt", "submit"):
+        if action == "adopt":
+            # 2026-12-02: a new main tab after a restart holds no set of its own, so the hook passes no snapshot.
+            # adopt_registry itself checks the old main is gone, Orca binds the run here and the folder matches.
+            return not snapshot or options.lecture == snapshot["lecture"]
+        if action == "submit":
             return bool(snapshot) and options.lecture == snapshot["lecture"]
         return not snapshot or history_only(snapshot) or action in ("close", "reconcile", "resolve-pending") or (
             options.run == snapshot["run"] and options.lecture == snapshot["lecture"])
@@ -903,8 +1040,11 @@ def adopt_registry(project, path, options, query):
     handle, worktree = os.environ.get("ORCA_TERMINAL_HANDLE"), os.environ.get("ORCA_WORKTREE_ID")
     if not identifier(handle, "term") or not worktree or os.environ.get("ORCA_AGENT_LAUNCH_TOKEN"):
         raise ValueError("레지스트리 넘겨받기는 일꾼이 아닌 Orca 메인 탭에서만 실행할 수 있습니다.")
-    with state._locked(path):
-        snapshot = read_registry(project)
+    old_path, _ = find_registry(project, handle, lecture=options.lecture)
+    if old_path is None:
+        raise ValueError("넘겨받을 역할 레지스트리가 없습니다. 그 4팀의 작업 폴더를 --lecture 로 지정해 주세요.")
+    with state._locked(old_path):
+        _, snapshot = find_registry(project, handle, lecture=options.lecture)
         if snapshot is None:
             raise ValueError("넘겨받을 역할 레지스트리가 없습니다.")
         old = snapshot["coordinator"]
@@ -937,6 +1077,8 @@ def adopt_registry(project, path, options, query):
         remember(snapshot, event)
         snapshot["coordinator"] = handle
         write_registry(path, snapshot)
+        if old_path != path:
+            old_path.unlink(missing_ok=True)  # The set now lives in the new main tab's file.
         return event
 
 
@@ -1129,9 +1271,17 @@ def next_role(project, path, snapshot, options, query, archive_root):
     entry = snapshot["roles"].get(role)
     if not entry:
         raise ValueError("This role is not registered. Open it with start.")
-    info = native_worker(project, snapshot, entry, query)
-    if liveness(entry, info, native_inventory(project, snapshot["worktree"], query)) != "finished":
-        raise ValueError("The role tab is not a finished, live and kept-open tab. A closed tab needs recover.")
+    # R20 (2026-11-30): a follow-up Orca already made for this tab (a send whose receipt was lost) is adopted, never
+    # sent again. Its old assignment no longer owns the tab, so the old record is read without the ownership check.
+    adopted = unregistered_followups(snapshot, entry, query)
+    if len(adopted) > 1:
+        raise ValueError("Orca holds more than one unregistered follow-up of this role tab; nothing was registered.")
+    if adopted:
+        info = query("orchestration", "worker-show", "--dispatch", entry["dispatch"], "--full")
+    else:
+        info = native_worker(project, snapshot, entry, query)
+        if liveness(entry, info, native_inventory(project, snapshot["worktree"], query)) != "finished":
+            raise ValueError("The role tab is not a finished, live and kept-open tab. A closed tab needs recover.")
     archive_receipt(entry, info, query, archive.assignment_archive_root(project, entry["dispatch"], archive_root))
     brief = build_brief(project, options)
     ledger = workpacks.load(project_path(project, options.lecture))
@@ -1149,15 +1299,37 @@ def next_role(project, path, snapshot, options, query, archive_root):
     if approved is None or any(approved.get(key) != launch.get(key) for key in ("agent", "model", "effort")):
         raise ValueError("The approved launch plan of this package (program, model, effort) differs from the live "
                          "role tab. Close the tab and use recover for this package.")
-    receipt = query("orchestration", "send", "--to", "dispatch:" + entry["dispatch"],
-                    "--subject", f"ArtworkOffice four-team / {role} next assignment ({options.package})",
-                    "--body", brief)
-    dispatch, task = receipt.get("dispatchId"), receipt.get("taskId")
-    if (receipt.get("delivery") != "follow_up" or receipt.get("followUpOf") != entry["dispatch"]
-            or receipt.get("terminal") != entry["terminal"] or receipt.get("runId") not in (None, snapshot["run"])
-            or not identifier(dispatch, "ctx") or not identifier(task, "task") or dispatch in known_dispatches(snapshot)):
-        raise ValueError("Orca did not deliver the next assignment as a follow-up on the same role tab; "
-                         "nothing was registered. Receipt: " + json.dumps(receipt, ensure_ascii=False))
+    if adopted:
+        dispatch = adopted[0]
+    else:
+        try:
+            receipt = query("orchestration", "send", "--to", "dispatch:" + entry["dispatch"],
+                            "--subject", f"ArtworkOffice four-team / {role} next assignment ({options.package})",
+                            "--body", brief)
+        except ValueError as exc:
+            # The receipt was lost (for example to the query time limit) while Orca may have made the follow-up.
+            found = unregistered_followups(snapshot, entry, query)
+            if len(found) != 1:
+                raise ValueError("The next assignment was sent but Orca's receipt was lost and no single follow-up "
+                                 "was found; nothing was registered. Run next again to adopt it.") from exc
+            dispatch = found[0]
+        else:
+            dispatch = receipt.get("dispatchId")
+            if (receipt.get("delivery") != "follow_up" or receipt.get("followUpOf") != entry["dispatch"]
+                    or receipt.get("terminal") != entry["terminal"]
+                    or receipt.get("runId") not in (None, snapshot["run"])
+                    or not identifier(dispatch, "ctx") or not identifier(receipt.get("taskId"), "task")
+                    or dispatch in known_dispatches(snapshot)):
+                raise ValueError("Orca did not deliver the next assignment as a follow-up on the same role tab; "
+                                 "nothing was registered. Receipt: " + json.dumps(receipt, ensure_ascii=False))
+            adopted = None
+    task = query("orchestration", "worker-show", "--dispatch", dispatch, "--full")["dispatch"]["taskId"]
+    if adopted is not None or not identifier(task, "task"):
+        # A follow-up found without its receipt must carry this very brief.
+        issued = query("orchestration", "dispatch-show", "--task", task, "--preamble").get("preamble") or ""
+        if not identifier(task, "task") or brief.replace(chr(13), "").strip() not in issued.replace(chr(13), ""):
+            raise ValueError("The follow-up Orca holds for this role tab does not carry this brief; nothing was "
+                             "registered. Inspect the tab before trying again.")
     updated = {**entry, "dispatch": dispatch, "task": task, "package": options.package,
                "output_paths": options.output, "dispatches": [*entry["dispatches"], dispatch],
                "previous": [*entry.get("previous", []), {"dispatch": entry["dispatch"], "task": entry["task"]}]}
@@ -1173,6 +1345,8 @@ def next_role(project, path, snapshot, options, query, archive_root):
         raise ValueError("The role registry changed during the next assignment")
     snapshot["roles"][role] = updated
     write_registry(path, snapshot)
+    if provider(entry) == "codex":
+        submit_followup_once(project, updated, query)
     return {"role": role, "status": "registered", **updated}
 
 
@@ -1251,6 +1425,10 @@ def submit_role(project, path, snapshot, options, query):
     pending = snapshot["pending"].get(role)
     if options.lecture != snapshot["lecture"]:
         raise ValueError("레지스트리에 작성된 작업 폴더와 다른 작업 폴더입니다. 같은 작업 폴더를 지정해 주세요.")
+    entry = snapshot["roles"].get(role)
+    if not pending and entry and len(entry["dispatches"]) > 1 and provider(entry) == "codex":
+        # R20: a continued Codex assignment whose Enter was held back because the screen could not be confirmed.
+        return {"role": role, "dispatch": entry["dispatch"], "status": submit_followup_once(project, entry, query)}
     if not pending:
         raise ValueError("이 역할에는 대기 중인 실행이 없어 보낼 초안이 없습니다. status로 상태를 확인해 주세요.")
     restore_launch(project, pending)
@@ -1348,6 +1526,22 @@ def close_roles(project, path, snapshot, query, archive_root):
         try:
             if role in snapshot["pending"]:
                 raise ValueError("A pending replacement must be resolved first")
+            stray = unregistered_followups(snapshot, entry, query)
+            if stray:
+                # R20: a follow-up the registry never took owns the tab. Stop it only after the registered
+                # assignment's archive verifies; the archived work is kept and the unregistered one never began.
+                old = query("orchestration", "worker-show", "--dispatch", entry["dispatch"], "--full")
+                archive_receipt(entry, old, query, archive.assignment_archive_root(project, entry["dispatch"],
+                                                                                    archive_root))
+                for dispatch in stray:
+                    query("orchestration", "worker-stop", "--dispatch", dispatch)
+                    remember(snapshot, {"role": role, "dispatch": dispatch, "terminal": entry["terminal"],
+                                        "run": snapshot["run"], "status": "stopped",
+                                        "reason": "unregistered-follow-up"})
+                del snapshot["roles"][role]
+                write_registry(path, snapshot)
+                result[role] = {"status": "closed", "terminal": entry["terminal"], "stopped": stray}
+                continue
             info = native_worker(project, snapshot, entry, query)
             inventory = native_inventory(project, snapshot["worktree"], query)
             observed = liveness(entry, info, inventory)

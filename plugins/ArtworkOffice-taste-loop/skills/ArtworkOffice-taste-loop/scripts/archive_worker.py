@@ -354,7 +354,9 @@ def native_delivery(body, provider):
 
 
 def header_matches(header, dispatch, task, handle):
-    return (set(re.findall(r"Your task ID is: (task_[\w-]+)", header)) == {task}
+    # Orca can deliver the ID line without its line break ("task_59dde5bed687The coordinator ..."),
+    # so the ID ends before an uppercase letter as well as before any non-ID character.
+    return (set(re.findall(r"Your task ID is: (task_[\w-]+?)(?=[A-Z]|[^\w-]|$)", header)) == {task}
             and set(re.findall(r"--task-id (task_[\w-]+)", header)) == {task}
             and set(re.findall(r"--dispatch-id (ctx_[\w-]+)", header)) == {dispatch}
             and set(re.findall(r"orca orchestration send --from ([\w-]+)", header)) == {handle})

@@ -15,19 +15,54 @@ TEST_STATE_DIR = "ARTWORKOFFICE_FOUR_TEAM_STATE_TEST_DIR"
 # Work-folder locations of the Situation and Meta-prompting roles, shared by the hook and the ledger tool.
 SITUATION_DIR = "materials/상황정리"
 INSTRUCTION_DIR = "materials/작업지시문"
-ON_WORDS = ("켜", "켜줘", "켜 줘", "켜주세요", "켜 주세요")
-OFF_WORDS = ("꺼", "꺼줘", "꺼 줘", "꺼주세요", "꺼 주세요")
+# The switch wording lives in four_team_switch.json, shared with four-team-hook.cjs (2026-11-29 user decision:
+# accept the many ways the user says it by a fixed word list, no AI judgment; the whole prompt is the switch line).
+SWITCH_WORDS = json.loads((pathlib.Path(__file__).resolve().parent / "four_team_switch.json").read_bytes())
+ON_WORDS, OFF_WORDS, STATUS_WORDS = (tuple(SWITCH_WORDS[key]) for key in ("on", "off", "status"))
+# Spaces only inside the line: a switch never spans two lines.
+_FILL = r"(?: *(?:" + "|".join(map(re.escape, SWITCH_WORDS["fillers"])) + r"))*"
+_TEAM = SWITCH_WORDS["team"] + _FILL
 SWITCH_LINE = re.compile(
-    r"(?:4team1set|4팀1체제) +(" + "|".join((*ON_WORDS, *OFF_WORDS, "상태")) + r")[.!]?"
+    "(?:" + SWITCH_WORDS["prefix"] + r")? *" + _TEAM + r" *"
+    + "(" + "|".join(map(re.escape, (*ON_WORDS, *OFF_WORDS, *STATUS_WORDS))) + ")?" + r" *" + SWITCH_WORDS["punctuation"],
+    re.IGNORECASE,
 )
+# The original two names next to 켜 or 꺼, anywhere in a text (kept from 1.11.0).
+LEGACY_PHRASE = re.compile(r"(?:4team1set|4팀1체제)[\s" + chr(34) + r"'`]*(?:켜|꺼)(?!짐|지)", re.IGNORECASE)
+# 2026-11-30 user decision (1.12.0): "딱 맞아 떨어지는 단어나 문구만이 아닌 맥락을 통해 켜고 끌 수 있게".
+# A message that names the team anywhere is handed to the session's model with a one-time token; the model reads
+# the whole message and switches only when the user clearly asks for it. The words stay the user's own: the
+# token exists only for the message the user typed in that session.
+MENTION = re.compile(r"4team1set|4팀1체제|(?<![0-9])4 *(?:team|팀)|(?<![가-힣])사 *팀|four *team",
+                     re.IGNORECASE)
+# The line a switch made through the context route records as its prompt, so every reader of the state file
+# (this module and four-team-hook.cjs) validates it with the same closed grammar; the user's words go in "said".
+CANONICAL = {"on": "4team1set 켜", "off": "4team1set 꺼"}
+ASK_MINUTES = 30
+
+
+def mentions_team(text):
+    return bool(text) and bool(MENTION.search(text))
 
 
 def switch_action(prompt):
-    match = SWITCH_LINE.fullmatch(prompt.strip())
+    text = prompt.strip()
+    match = SWITCH_LINE.fullmatch(text)
     if not match:
         return None
-    word = match[1]
-    return "status" if word == "상태" else ("on" if word in ON_WORDS else "off")
+    word = (match[1] or "").casefold()
+    if not word:
+        # A bare command (/4team1set, $4team1set) asks for the state.
+        return "status" if re.match(SWITCH_WORDS["prefix"], text) else None
+    if word in STATUS_WORDS:
+        return "status"
+    return "on" if word in ON_WORDS else "off"
+
+
+def carries_switch(text):
+    """Text that would work as a switch line if it reached a session: one of its lines is a whole switch line,
+    or it holds the original wording. Describing the mode in a sentence ("4팀 켜는 말") is not a switch."""
+    return bool(LEGACY_PHRASE.search(text)) or any(switch_action(line) for line in text.splitlines())
 
 
 def project_root(cwd):
@@ -163,11 +198,25 @@ def _write_state(path, data):
             pending.unlink(missing_ok=True)
 
 
-def _apply_prompt(path, prompt, *, replace_invalid=False):
-    """Apply an already authorized switch line. There is no state-changing CLI.
+def owners(data):
+    """The sessions that switched the mode on (1.12.0). A state from before keeps none: the whole folder."""
+    found = data.get("owners")
+    if isinstance(found, list):
+        return [item for item in found if isinstance(item, dict)]
+    return [data["owner"]] if isinstance(data.get("owner"), dict) else []
+
+
+def _apply_prompt(path, prompt, *, replace_invalid=False, owner=None, said=None, everyone=False):
+    """Apply an already authorized switch line (the hook, or four_team_switch.py with a token of the hook).
 
     With replace_invalid, an invalid state file is kept next to the state under a name with the
-    time and the switch line starts a new history."""
+    time and the switch line starts a new history.
+
+    owner (1.12.0) names the session that switches: its session id, terminal and program. Each session that switches
+    on runs its own four-team set (2026-11-30: 「내가 4팀체제를 다른 프로젝트와 동시에 여러개를 부를 수도 있는데?」);
+    only those sessions, their role tabs and their workers work under the four-team rules. Switching off removes the
+    session's own set; the mode is off when no set is left, or at once with everyone. A session that holds no set
+    switches nothing off."""
     action = switch_action(prompt)
     if action not in ("on", "off"):
         raise ValueError("Expected a switch line")
@@ -181,9 +230,83 @@ def _apply_prompt(path, prompt, *, replace_invalid=False):
                 raise
             os.replace(path, corrupt_name(path))
             data = read_state(path)
-        if data["on"] == on:
+        held = owners(data) if data["on"] else []
+        mine = isinstance(owner, dict) and any(same_owner(owner, item) for item in held)
+        if on and data["on"]:
+            if not isinstance(owner, dict) or mine:
+                return data, False
+            data["owners"] = [*held, owner]  # Another set beside the ones already running.
+            data.pop("owner", None)
+            _write_state(path, data)
+            return data, True
+        if not on and not data["on"]:
             return data, False
+        if not on and held and not everyone and isinstance(owner, dict):
+            if not mine:
+                return data, False
+            rest = [item for item in held if not same_owner(owner, item)]
+            if rest:
+                data["owners"] = rest
+                data.pop("owner", None)
+                _write_state(path, data)
+                return data, True
         change = {"on": on, "changed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "prompt": prompt}
+        if said:
+            change["said"] = said[:2000]
         data.update(change, history=[*data["history"], change])
+        data.pop("said", None)
+        data.pop("owner", None)
+        if on and isinstance(owner, dict):
+            data["owners"] = [owner]
+        else:
+            data.pop("owners", None)
         _write_state(path, data)
         return data, True
+
+
+def same_owner(first, second):
+    """The same session: the same session id, or the same terminal when neither names a session."""
+    if not isinstance(first, dict) or not isinstance(second, dict):
+        return False
+    if first.get("session") or second.get("session"):
+        return first.get("session") == second.get("session")
+    return bool(first.get("terminal")) and first.get("terminal") == second.get("terminal")
+
+
+def ask_path(path):
+    """The one-time token of the latest message that named the team, next to the state file."""
+    return path.with_name(path.stem + ".ask.json")
+
+
+def write_ask(path, *, session, terminal, provider, said):
+    import secrets
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    record = {"token": secrets.token_hex(8), "session": session or None, "terminal": terminal or None,
+              "provider": provider, "said": said[:2000],
+              "created": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    _write_state(ask_path(path), record)
+    return record
+
+
+def read_ask(path):
+    """The live token record, or None when there is none, it is damaged or older than ASK_MINUTES."""
+    try:
+        record = json.loads(ask_path(path).read_bytes().decode("utf-8-sig"))
+        created = datetime.datetime.fromisoformat(record["created"])
+        age = datetime.datetime.now(datetime.timezone.utc) - created
+        if not isinstance(record.get("token"), str) or not 0 <= age.total_seconds() <= ASK_MINUTES * 60:
+            return None
+        return record
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+
+
+def clear_ask(path, *, session=None, terminal=None):
+    """Drop the token. With a session or terminal, only a token issued to that session."""
+    target = ask_path(path)
+    if session or terminal:
+        record = read_ask(path)
+        if record is None or not ((session and record.get("session") == session)
+                                  or (terminal and record.get("terminal") == terminal)):
+            return
+    target.unlink(missing_ok=True)
