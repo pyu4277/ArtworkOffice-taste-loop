@@ -912,9 +912,7 @@ def opening_vault(spec):
     try:
         return assignment_vault(spec, os.environ)
     except (KeyError, OSError, ValueError) as exc:
-        raise ValueError("보관할 위키를 정할 수 없어 배정을 열지 않았습니다. 000_Raw가 있는 위키가 없거나 "
-                         "옵시디언에 위키가 둘 이상 등록되어 있습니다. 보관할 위키 폴더를 ARTWORKOFFICE_WIKI_ROOT에 "
-                         "지정한 뒤 다시 실행해 주세요. 탭은 열리지 않았습니다. (" + str(exc) + ")") from exc
+        raise ValueError("보관할 위키를 정할 수 없어 배정을 열지 않았습니다. 탭은 열리지 않았습니다. 까닭: " + str(exc)) from exc
 
 
 KINDS = ("shared", "independent")

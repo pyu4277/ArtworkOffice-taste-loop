@@ -42,6 +42,16 @@ try:
         parts.append('[환경 점검] ' + out.stdout.strip())
 except Exception as e:  # noqa: BLE001
     parts.append(f'[환경 점검] 실행 실패: {e}')
+try:  # 정해 둔 위키가 사라졌으면 알린다(규칙 3) — 정하지 않은 것은 여기서 말하지 않는다(규칙 2: 쓰는 중에는 위키 설치를 다시 꺼내지 않음)
+    import wiki_choice as WC
+    try:
+        WC.resolve()   # 보관이 쓰는 판정과 같게(R02-1)
+    except WC.WikiMissing as e:
+        parts.append(f'[위키] {e}')
+    except WC.WikiUndecided:
+        pass
+except Exception as e:  # noqa: BLE001
+    parts.append(f'[위키] 위키 판정을 읽지 못함: {e}')
 print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': '\n'.join(parts)}}, ensure_ascii=False))
 PY
 exit 0

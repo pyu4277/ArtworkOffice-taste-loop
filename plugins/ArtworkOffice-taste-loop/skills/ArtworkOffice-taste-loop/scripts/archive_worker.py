@@ -15,6 +15,7 @@ import tempfile
 import standard_evidence as standard
 HOOK_TOOL_NAMES = json.loads((Path(__file__).resolve().parent / "hook_tool_names.json").read_text(encoding="utf-8"))
 import launch_usage as usage
+import wiki_choice
 
 
 MARKER = "[ArtworkOffice single-task archive v1]"
@@ -172,20 +173,8 @@ def assignment(dispatch, query, env):
 
 
 def vault(env):
-    if env.get("ARTWORKOFFICE_WIKI_ROOT"):
-        candidates = [Path(env["ARTWORKOFFICE_WIKI_ROOT"]).expanduser()]
-    else:
-        if sys.platform == "win32":
-            config = Path(env["APPDATA"])
-        elif sys.platform == "darwin":
-            config = Path.home() / "Library/Application Support"
-        else:
-            config = Path(env.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-        entries = json.loads((config / "obsidian/obsidian.json").read_text("utf-8"))["vaults"]
-        candidates = [Path(v["path"]) for v in entries.values() if v.get("path")]
-    roots = {p.resolve() for p in candidates if p.is_absolute() and (p / "000_Raw").is_dir()}
-    require(len(roots) == 1, "Set ARTWORKOFFICE_WIKI_ROOT to the installed vault containing 000_Raw")
-    return roots.pop()
+    """보관할 위키 — 이 PC 에서 설치 때 정한 방식(wiki_choice.py)을 따른다. 정하지 않았거나 사라졌으면 그 까닭으로 멈춘다(2026-12-10 R179)."""
+    return wiki_choice.resolve(env)
 
 
 def hook_pointer(dispatch):

@@ -414,7 +414,7 @@ class OpeningEvidence(unittest.TestCase):
                     os.environ["ARTWORKOFFICE_WIKI_ROOT"] = str(self.wiki)
                 self.assertEqual((code, result["status"]), (1, "not_issued"))
                 start.assert_not_called()
-                self.assertIn("ARTWORKOFFICE_WIKI_ROOT", result["error"])
+                self.assertIn("wiki_choice.py set", result["error"])   # 정하지 않았으면 사용자에게 물어 정하라는 안내(R179)
                 self.assertIn("위키", result["error"])
                 self.assertIn("열리지 않았습니다", result["error"])
 
