@@ -1,6 +1,6 @@
 {
   "name": "artworkoffice-taste-loop",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "ArtworkOffice workflows and supervised task archival",
   "skills": "./skills/",
   "hooks": "./hooks/codex-hooks.json"

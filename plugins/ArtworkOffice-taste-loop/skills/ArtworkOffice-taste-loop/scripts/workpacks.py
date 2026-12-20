@@ -428,7 +428,7 @@ def value_arg(v):
 
 
 def config():
-    cfg = {'request_sources': [], 'topology': DEFAULT_TOPOLOGY, 'split_rules': DEFAULT_SPLIT_RULES, 'listen_ledger': True}
+    cfg = {'request_sources': ['materials/00_현황판.json'], 'topology': DEFAULT_TOPOLOGY, 'split_rules': DEFAULT_SPLIT_RULES, 'listen_ledger': True}
     p = ST.STORE / 'workpacks.json'
     if p.exists():
         doc = json.loads(read_text(p))
@@ -4904,7 +4904,7 @@ def selftest():
         led_now['requests'].append({'id': 'R90', 'text': '우리끼리 아는 사정', 'sha256': sha('우리끼리 아는 사정'), 'sources': []})
         led_path.write_text(json.dumps(led_now, ensure_ascii=False), encoding='utf-8')
         ok(any('[말씀] 나누지 않은 말씀: R90' in x for x in gate_lines(lecw)), '나누지 않은 말씀이 있으면 제작 관문이 막음')
-        SY.add(lecw, SY.read_split('# R90\n우리끼리 | 우리끼리 | 사정'))
+        SY.add(lecw, SY.read_split('# R90 | 프로젝트\n우리끼리 | 우리끼리 | 사정'))
         ok(not any('[말씀]' in e for e in gate_lines(lecw) + check(lecw, load(lecw), True)[0]), '나누면 통과하고, 결과물에 들어갈 말씀이 없으면 완성본을 묻지 않음')
         said_doc = SY.load(lecw)
         said_doc['pieces'].append(dict(said_doc['pieces'][0], n=2, bin='put', text='날짜'))
