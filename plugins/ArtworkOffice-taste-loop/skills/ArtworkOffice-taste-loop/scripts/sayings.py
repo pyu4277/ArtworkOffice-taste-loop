@@ -311,15 +311,29 @@ def kind(lec, text):
     return list({p['n']: p for p in out}.values())
 
 
+def catch_up(lec):
+    """요청 기록(현황판)에 새로 이은 말씀을 장부에 올린다. 장부가 없으면 만든다 — 새 프로젝트의 첫 말씀도 바로 나눈다."""
+    import workpacks as WP
+    with WP.Lock(lec):
+        led = WP.load(lec, create=True)
+        errors = WP.sync(lec, led)[1]
+        if errors:
+            raise Stop('말씀을 장부에 올리지 못했습니다 — ' + ' · '.join(errors))
+        WP.save(lec, led)
+
+
 def add(lec, split, again=False):
     """→ 이번에 나눈 조각"""
     said = asked(lec)
+    if any(rid not in said for rid in split):
+        catch_up(lec)
+        said = asked(lec)
     with locked(lec):
         doc = load(lec) or {'v': 1, 'before': sorted(said), 'sorted': {}, 'pieces': []}
         new = []
         for rid, rows in split.items():
             if rid not in said:
-                raise Stop(f'장부에 없는 말씀입니다: {rid} — workpacks.py sync 뒤 다시 합니다')
+                raise Stop(f'장부에 없는 말씀입니다: {rid} — 요청 기록(현황판)에 먼저 적습니다')
             if rid in doc['sorted'] and not again:
                 raise Stop(f'{rid} 은(는) 이미 나눴습니다 — 사용자가 고친 것은 fix, AI 가 다시 나누려면 --again')
             fresh = cut(rid, said[rid]['text'], rows)
@@ -1006,6 +1020,12 @@ def selftest():
         ok(code == 0 and [r['id'] for r in WP.load(chat)['requests']] == ['M01'] and '2 우리끼리 · 프로젝트 · 자리가 모자라서 그래.' in out, '평소 대화의 말씀도 명령 하나로 올리고 나눔 — 같은 말씀을 두 번 올리지 않음')
         ok(quiet(line)[0] == 0 and [r['id'] for r in WP.load(chat)['requests']] == ['M01', 'M02'] and WP.sync(chat, WP.load(chat))[1] == [], '나눈 뒤 다시 하신 같은 말씀은 새 말씀')
         ok(quiet(line[:5])[0] == 1, '원문 없이 「이번 말씀」 만 적으면 멈춤')
+        first = pathlib.Path(td) / '첫말씀'
+        (first / 'materials').mkdir(parents=True)
+        (first / 'materials' / '00_현황판.json').write_text(json.dumps({'requests': [{'id': 'R01', 'text': '날짜는 3월 13일.'}]}, ensure_ascii=False), encoding='utf-8')
+        split.write_text('# R01 | 프로젝트\n결과물에 | 날짜는', encoding='utf-8')
+        begin(first)
+        ok(quiet(['add', '--lecture', str(first), '--file', str(split)])[0] == 0 and [p['from'] for p in load(first)['pieces']] == ['R01'], '장부가 없는 새 프로젝트의 첫 말씀도 현황판에서 올려 나눔')
         tree, told = pathlib.Path(td) / '레포', io.StringIO()
         mine, fake = tree / '강의' / 'materials', tree / 'scripts' / 'project-board' / 'build_board.py'
         for folder in (mine, fake.parent, tree / '.git'):
