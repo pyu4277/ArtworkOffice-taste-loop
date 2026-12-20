@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>말씀 분류판</title>
+<style>
+:root{
+  --bg:#f3f4f1; --paper:#fff; --ink:#1d2320; --soft:#59625d; --line:#d5dad4; --hair:#e8ebe6;
+  --put:#14694f; --put-bg:#e0f1ea; --keep:#2c55a5; --keep-bg:#e4ebf9; --own:#8c3b1e; --own-bg:#fae7de; --side:#5f5a68; --side-bg:#eceaf0;
+  --ask:#f7d35c; --focus:#1d2320;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#151917; --paper:#1e2421; --ink:#e9eeea; --soft:#a3ada7; --line:#39423d; --hair:#2a322e;
+  --put:#7fd6b6; --put-bg:#173a2e; --keep:#a3bffb; --keep-bg:#1d2d4f; --own:#f5a888; --own-bg:#4a2416; --side:#c3bccf; --side-bg:#322f39;
+  --ask:#8a6d10; --focus:#e9eeea;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1120px;margin:0 auto;padding:clamp(20px,4vw,44px) clamp(16px,3vw,32px) 120px}
+h1{font-size:clamp(25px,3.6vw,36px);line-height:1.25;margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:17px;color:var(--soft);font-weight:400;margin:26px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:18px 0 0}
+.bins div{background:var(--paper);padding:12px 16px}
+.bins strong{display:block;font-size:19px}
+.bins span{display:block;font-size:16px;color:var(--soft)}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;margin-top:12px}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:6px}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.tools button{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--paper)}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools output{font-variant-numeric:tabular-nums;font-weight:700;margin-left:6px}
+.said{background:var(--paper);border:1px solid var(--line)}
+.piece{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:8px 20px;align-items:center;padding:12px 18px 12px 14px;border-left:5px solid var(--c);border-bottom:1px solid var(--hair)}
+.piece:last-child{border-bottom:0}
+.put{--c:var(--put);--cb:var(--put-bg)} .keep{--c:var(--keep);--cb:var(--keep-bg)} .own{--c:var(--own);--cb:var(--own-bg)} .side{--c:var(--side);--cb:var(--side-bg)}
+.bins strong{color:var(--c)}
+.piece p{margin:0;white-space:pre-line;max-height:340px;overflow-y:auto}
+.piece small{display:block;font-size:15px;color:var(--soft)}
+.piece .no{font-variant-numeric:tabular-nums;color:var(--soft);margin-right:8px}
+.ask{background:var(--ask);padding:1px 8px;border-radius:4px;font-size:15px;margin-left:6px;white-space:nowrap}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.pick button{min-height:44px;border:0;border-right:1px solid var(--line);border-radius:0;background:none;padding:4px 2px;font-size:16px;color:var(--soft)}
+.pick button:last-child{border-right:0}
+.pick button:focus-visible{outline-offset:-3px}
+.pick button[aria-pressed=true]{background:var(--cb);color:var(--c);font-weight:700}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--bg);padding:12px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between}
+.bar[hidden]{display:none}
+.bar button{min-height:44px;padding:6px 18px;border:1px solid currentColor;background:none}
+@media (max-width:860px){.piece{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p id="how"></p>
+<div class="bins">
+  <div class="put"><strong>결과물에</strong><span>문장이나 값으로 실제 들어갈 내용</span></div>
+  <div class="keep"><strong>지키기</strong><span>이렇게 만들라는 조건. 지키되 그 말을 적지는 않음</span></div>
+  <div class="own"><strong>우리끼리</strong><span>까닭 · 속사정 · 판단 기준. 결과물에 보이면 안 됨</span></div>
+  <div class="side"><strong>따로</strong><span>기능 · 프로그램 · 질문처럼 결과물과 상관없는 일</span></div>
+</div>
+<div class="tools" id="tools" role="group" aria-label="보기"></div>
+<div id="board"></div>
+</main>
+<div class="bar" id="bar" role="status" hidden><span><span id="note"></span> <span id="list"></span></span><button id="copy" type="button">고친 것 복사</button></div>
+<script>
+let data=/*DATA*/null;
+const $=id=>document.getElementById(id);
+const key=location.protocol==='http:'?new URLSearchParams(location.hash.slice(1)).get('k'):null;
+const moved=new Map();   // 저장할 곳이 없을 때 누른 것
+let view='all',turn=Promise.resolve();   // 빠르게 여러 번 눌러도 누른 차례대로 저장한다
+function el(tag,set={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(set)){if(k in e)e[k]=v;else e.setAttribute(k,v)}e.append(...kids);return e}
+const binOf=x=>moved.get(x.n)||x.bin;
+const asks=x=>x.ask&&!moved.has(x.n);
+const shown=x=>view==='all'||(view==='ask'?asks(x):binOf(x)===view);
+function draw(){
+  const count=k=>data.pieces.filter(x=>k==='all'||(k==='ask'?asks(x):binOf(x)===k)).length;
+  $('title').textContent=data.project+' — 말씀 분류판';
+  $('how').textContent=key?'틀린 것만 맞는 칸을 누르시면 바로 저장됩니다.':'틀린 것만 맞는 칸을 누르신 뒤, 아래의 「고친 것 복사」를 눌러 대화창에 붙여 넣으시면 옮겨집니다.';
+  $('tools').replaceChildren(...[['all','모두'],['ask','확인할 것'],...Object.entries(data.bins)].map(([k,name])=>el('button',{type:'button','aria-pressed':String(view===k),'data-k':k},name,el('output',{},String(count(k))))));
+  const groups=new Map();
+  data.pieces.filter(shown).forEach(x=>groups.set(x.from,[...(groups.get(x.from)||[]),x]));
+  $('board').replaceChildren(...[...groups].reverse().flatMap(([from,rows])=>[el('h2',{},from+' 말씀'),el('section',{className:'said','aria-label':from+' 말씀'},...rows.map(piece))]));
+  if(!groups.size)$('board').append(el('p',{},data.pieces.length?'이 칸에는 말씀이 없습니다. 「모두」를 누르면 전체가 보입니다.':'아직 나눈 말씀이 없습니다. 말씀하시면 여기에 나뉘어 쌓입니다.'));
+}
+function piece(x){
+  const bin=binOf(x),words=el('p',{},el('span',{className:'no'},String(x.n)),x.text);
+  if(asks(x))words.append(el('span',{className:'ask'},'확인'));
+  const hint=asks(x)&&x.guess&&x.guess!=='own'?'「'+data.bins[x.guess]+'」 일 수도 있습니다':'';
+  const why=moved.has(x.n)||x.by!=='AI'?'직접 정하심':[x.why,hint].filter(Boolean).join(' · ');
+  if(why)words.append(el('small',{},why));
+  return el('div',{className:'piece '+bin},words,el('div',{className:'pick',role:'group','aria-label':x.n+'번 칸 고르기'},
+    ...Object.entries(data.bins).map(([k,name])=>el('button',{type:'button','aria-pressed':String(bin===k),'data-n':String(x.n),'data-v':k},name))));
+}
+function listed(){return [...moved].map(([n,v])=>n+' '+data.bins[v]).join(', ')}
+function say(text){$('note').textContent=text;$('list').textContent=listed();$('copy').hidden=!moved.size;$('bar').hidden=false}
+$('tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.k;draw();document.querySelector(`[data-k="${view}"]`).focus()};
+$('board').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const n=Number(b.dataset.n),v=b.dataset.v;
+  turn=turn.then(()=>move(n,v));
+};
+async function move(n,v){
+  if(key){
+    try{
+      const r=await fetch('/fix',{method:'POST',headers:{'X-Said-Key':key},body:JSON.stringify({n,bin:v})}),got=await r.json();
+      if(!r.ok)throw new Error(got.error);
+      data=got;moved.delete(n);
+      say(`${n}번을 「${data.bins[v]}」 로 저장했습니다`+(moved.size?' · 저장하지 못한 것 — 복사해 대화창에 붙여 주세요:':''));
+    }catch(err){moved.set(n,v);say(`저장하지 못했습니다(${err.message}) — 복사해 대화창에 붙여 주세요:`)}
+  }else{moved.set(n,v);say('')}
+  if(view!=='all'&&view!==v)view='all';
+  draw();
+  const back=document.querySelector(`[data-n="${n}"][data-v="${v}"]`);if(back)back.focus({preventScroll:true});
+}
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(listed());$('copy').textContent='복사했습니다'}
+  catch{const r=document.createRange();r.selectNodeContents($('list'));getSelection().removeAllRanges();getSelection().addRange(r);$('copy').textContent='글을 골라 두었습니다'}
+  setTimeout(()=>$('copy').textContent='고친 것 복사',1600);
+};
+draw();
+</script>
+</body>
+</html>

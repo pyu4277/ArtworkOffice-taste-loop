@@ -312,7 +312,7 @@ def bound_document(lec, led, package):
     """Resolve current source bytes for a package, including inherited bindings."""
     bindings = style_bindings(led, package)
     if not bindings:
-        raise ValueError('먼저 작업에 문서를 연결하세요')
+        raise ValueError('먼저 작업에 문서를 연결하세요(상세 인터뷰 답이 없는 글짓기면 메인이 쓰지 않고 isolated_writer.py 로 격리 집필합니다 — 스킬 3.2-3)')
     binding = bindings[-1]
     source = pathlib.Path(lec) / binding['answers_ref']
     answers = json.loads(read_text(source))
@@ -3021,8 +3021,104 @@ def verified_history(root, package, approval):
         return False
 
 
+def answer_marks(lec):
+    """상세 인터뷰 답마다 내용의 지문 — 레퍼런스만 먼저 보낸 답 · 빈 답 · 못 읽는 답은 세지 않고, 줄바꿈만 바꿔 다시 저장한 답은 같은 답으로 본다."""
+    import check_ready as CR
+    good, _ = CR.load_answers(CR.answer_files(lec))
+    return [hashlib.sha256(json.dumps(a, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
+            for a in good if a and a.get('stage') != 'references']
+
+
+def done_mark(p):
+    """끝난 묶음의 지문(이은 요청 · 결과). 끝나지 않았으면 빈 글 — 다시 열어 새로 한 일을 앞의 일로 보지 않게."""
+    if p.get('state') != 'done':
+        return ''
+    return hashlib.sha256(json.dumps([p.get('from'), p.get('result')], ensure_ascii=False).encode('utf-8')).hexdigest()[:16]
+
+
+def direct_writing(lec):
+    """(듣기를 닫은 표시 또는 None, 그 뒤 새로 받은 상세 인터뷰 답이 있는가). 표시는 추천 파일의 direct_writing(1.16.0)이다."""
+    try:
+        reco = json.loads(read_text(pathlib.Path(lec, 'materials', '인터뷰', '00_추천.json')))
+    except (OSError, ValueError):
+        return None, False
+    direct = reco.get('direct_writing') if isinstance(reco, dict) else None
+    if not isinstance(direct, dict):
+        return None, False
+    return direct, bool(set(answer_marks(lec)) - set(direct.get('answers') or []))
+
+
+def direct_packs(lec, led):
+    """격리 집필로 써야 하거나 글짓기인지 적어야 하는 묶음.
+    글짓기라고 적은 묶음은 상세 인터뷰 답의 문서에 잇거나(style) 격리 집필을 한다. 적지 않은 묶음은 상세 인터뷰 없이 만드는 동안에만 묻는다
+    (한 폴더에서 여러 문서를 만들면 글짓기라고 적은 묶음만 끝까지 본다)."""
+    direct, answered = direct_writing(lec)
+    if direct is None:
+        return []
+    before = direct.get('before') if isinstance(direct.get('before'), dict) else {}
+    out = []
+    for p in led['packages']:
+        pid, kind = p.get('id'), p.get('text_output')
+        if p.get('state') == 'dropped' or live_kids(led, pid) or style_bindings(led, p) or (kind == 'none' and str(p.get('nontext_reason') or '').strip()):
+            continue
+        if kind != 'author' and answered:
+            continue
+        if before.get(pid) and before[pid] == done_mark(p):  # 듣기를 닫기 전에 끝난 그대로
+            continue
+        out.append(p)
+    return out
+
+
+def writing_problems(lec, led, final=False):
+    """상세 인터뷰 답(문서 양식)에 이어지지 않은 글짓기는 메인이 쓰지 않는다 — 격리 집필(isolated_writer.py)로 채택한 글만 끝난 것으로 본다(1.16.0).
+
+    듣기를 닫은 뒤 상세 인터뷰 없이 만들기로 간 작업폴더(추천 파일의 direct_writing)에서는, 그 뒤에 생긴 묶음마다
+    글을 짓는 작업인지(text_output author · none)를 적게 해 이 검사를 조용히 지나치지 못하게 한다."""
+    import isolated_writer as IW
+    err, note, written = [], [], {}
+    for p in direct_packs(lec, led):
+        pid, state = p.get('id'), p.get('state')
+        if p.get('text_output') == 'author':
+            found = [f'[글짓기] {pid}: {e}' for e in IW.pack_problems(lec, pid)]
+            if state == 'done':
+                err += [e + ' — 상세 인터뷰 없는 글은 메인이 쓰지 않습니다(isolated_writer.py · 스킬 3.2-3). 상세 인터뷰 답이 있는 문서면 style 로 잇습니다' for e in found]
+            else:
+                note += found
+            if not found:
+                written[pid] = p.get('output_paths')
+        else:
+            (err if final else note).append(f'[글짓기] {pid}: 상세 인터뷰 없이 만드는 일입니다 — 글을 짓는 작업이면 set {pid} text_output=author(격리 집필), '
+                                            f'아니면 text_output=none nontext_reason=<까닭> 을 적습니다')
+    if final and written and not IW.compared(lec, written):
+        err.append('[글짓기] 완성본에 채택한 글이 그대로 들어갔는지 보지 않았습니다 — isolated_writer.py check --in <완성본>(작업에 output_paths 가 있으면 그 파일)')
+    return err, note
+
+
+def slides_lines(lec):
+    """slides/ 에 쓰기 직전(scripts/check-ready-hook.py) — 상세 인터뷰 없는 글짓기인데 격리 집필로 채택한 글이 하나도 없으면 막는 까닭."""
+    import isolated_writer as IW
+    direct, answered = direct_writing(lec)
+    if direct is None or answered:
+        return []
+    try:
+        if not ledger_path(lec).exists():
+            if config().get('listen_ledger') is False:
+                if not (IW.home(lec) / IW.PLAN).is_file() or IW.started(lec):
+                    return []
+                return ['격리 집필 계획은 있는데 채택한 글이 하나도 없습니다 — isolated_writer.py run · accept 뒤에 씁니다(스킬 3.2-3)']
+            return ['듣기를 닫았는데 작업 분할 장부가 없습니다 — workpacks.py sync --lecture <작업폴더> 로 만들고, 글을 짓는 작업이면 격리 집필(스킬 3.2-3)로 씁니다']
+        packs = direct_packs(lec, load(lec))
+        if not packs or IW.started(lec):
+            return []
+    except (IW.Blocked, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        return [f'격리 집필을 했는지 확인하지 못했습니다 — 아래를 고친 뒤 다시 씁니다: {e}']
+    return ['상세 인터뷰 없이 만드는 일인데 격리 집필로 채택한 글이 하나도 없습니다 — ' + ' · '.join(str(p.get('id')) for p in packs),
+            '글은 메인이 쓰지 않습니다: 글을 짓는 작업이면 workpacks.py set <W##> text_output=author 뒤 isolated_writer.py init · run · accept (스킬 3.2-3), '
+            '아니면 set <W##> text_output=none nontext_reason=<까닭>']
+
+
 def check(lec, led, final=False):
-    """→ (막는 문제, 알림). 막는 문제의 앞머리: [장부] [요청] [작업] [분할] [정리본] [지시문] [역할] [끝]"""
+    """→ (막는 문제, 알림). 막는 문제의 앞머리: [장부] [요청] [작업] [분할] [글짓기] [정리본] [지시문] [역할] [끝]"""
     lec, err, note = pathlib.Path(lec), [], []
     try:
         archive_root, approvals = historical_approvals(lec)
@@ -3073,7 +3169,7 @@ def check(lec, led, final=False):
                                 'Local and archived provider exclusion differ')
                         exclusions[attempt] = item
             for item in exclusions.values():
-                note.append(f'후보 제외 {item["attempt"]} {item["agent"]} [{item["code"]}] {item["reason"]}')
+                note.append(f'후보 제외 {item["attempt"]} {item["agent"]} [{item["code"]}] {item.get("reason") or "까닭을 적지 않음"}')
         except (ValueError, TypeError, AttributeError, KeyError, OSError, RuntimeError) as exc:
             err.append(f'[역할] {exc}')
     for p in led['packages']:
@@ -3149,6 +3245,11 @@ def check(lec, led, final=False):
         if final and p.get('state') == 'open' and not str(p.get('open_reason') or '').strip():
             err.append(f'[끝] {pid}: 끝내지 못한 작업의 미완료 사유(open_reason)가 비었습니다')
     err += ['[분할] ' + e for e in split_problems(led)]
+    import sayings
+    err += (sayings.final_lines if final else sayings.open_lines)(lec, led)
+    blocked, told = writing_problems(lec, led, final)
+    err += blocked
+    note += told
     und = list(dict.fromkeys(u for p in led['packages'] if p.get('state') == 'open' for u in p.get('undecided') or []))
     if und:
         note.append(f'알림: 미확정 {len(und)}개 — {" · ".join(und)} (실행자가 정하지 않습니다. 보고의 「정해 주실 것」에 올립니다)')
@@ -3173,7 +3274,7 @@ def gate_lines(lec):
         err, _ = check(lec, led)
     except Exception as e:  # 어떤 까닭으로든 장부를 못 읽으면 통과가 아니라 막는다(검사 중 오류로 관문이 풀리지 않게)
         return [f'작업 분할 장부를 읽지 못했습니다: {ledger_path(lec)} ({type(e).__name__}: {e})']
-    out = [e for e in err if e.startswith(('[장부]', '[요청]', '[분할]'))]  # 빠진 요청 · 안 나눈 큰 작업 · 겹친 id 만 막는다(정리본 · 지시문은 workpacks.py check 가 본다)
+    out = [e for e in err if e.startswith(('[장부]', '[요청]', '[말씀]', '[분할]', '[글짓기]'))]  # 빠진 요청 · 안 나눈 큰 작업 · 메인이 쓴 글 · 겹친 id 만 막는다(정리본 · 지시문은 workpacks.py check 가 본다)
     return (out + ['고치는 법: workpacks.py status · place · skip · add 뒤 workpacks.py check --lecture <작업폴더> (스킬 3.2-2)']) if out else []
 
 
@@ -4725,6 +4826,92 @@ def selftest():
             ok(False, '다른 작업 지시문 수신 거부')
         except ValueError:
             ok(True, '다른 작업 지시문 수신 거부')
+    # 상세 인터뷰 없는 글짓기는 격리 집필로 채택한 글만 끝난 것으로 본다(1.16.0)
+    with tempfile.TemporaryDirectory() as td:
+        import isolated_writer as IW
+        lecw = pathlib.Path(td) / '가상글'
+        (lecw / 'materials' / '인터뷰').mkdir(parents=True)
+        Lw = str(lecw)
+        run('init', '--lecture', Lw)
+        run('add', '--lecture', Lw, '--id', 'W01', '--title', '앞서 있던 일', '--inferred', '시험', '--owner', 'main')
+        (lecw / 'materials' / '인터뷰' / '00_추천.json').write_text(json.dumps({'listening': False, 'direct_writing': {
+            'at': today(), 'before': {'W01': ''}, 'answers': [hashlib.sha256(b'{"old": 1}').hexdigest()]}}), encoding='utf-8')
+        ok('W01' in ' '.join(writing_problems(lecw, load(lecw), True)[0]), '듣기를 닫을 때 열려 있던 묶음도 글짓기인지 적게 함')
+        run('set', '--lecture', Lw, 'W01', 'text_output=none')
+        run('set', '--lecture', Lw, 'W01', 'nontext_reason=시험 일')
+        run('add', '--lecture', Lw, '--id', 'W02', '--title', '보고서 문안', '--inferred', '시험', '--owner', 'main')
+
+        def writing(final=False):
+            return writing_problems(lecw, load(lecw), final)
+        ok(writing()[0] == [] and len(writing()[1]) == 1 and 'W02' in writing()[1][0] and 'W02' in writing(True)[0][0],
+           '글짓기인지 적지 않은 묶음을 묻고, 끝 검사에서는 막음')
+        for old in ('{"old": 1}', '{\n "old":1}', '{"stage": "references"}', '{}', '{'):
+            (lecw / 'materials' / '인터뷰' / '01_답변.json').write_bytes(old.encode('utf-8'))
+            ok(len(writing(True)[0]) == 1, f'앞 문서의 답 · 레퍼런스만 보낸 답 · 빈 답으로는 풀리지 않음: {old}')
+        ok('W02' in ' '.join(slides_lines(lecw)), '격리 집필을 하나도 하지 않았으면 slides/ 쓰기를 막음')
+        (lecw / 'materials' / '인터뷰' / '01_답변.json').write_text('{"new": 1}', encoding='utf-8')
+        ok(writing(True) == ([], []) and slides_lines(lecw) == [], '듣기를 닫은 뒤 받은 상세 인터뷰 답이 있으면 묻지 않음')
+        run('set', '--lecture', Lw, 'W02', 'text_output=author')
+        ok(len(writing()[1]) == 1 and slides_lines(lecw) == [], '상세 인터뷰 답이 있어도 글짓기라고 적은 묶음은 문서에 잇거나 격리 집필을 하게 함')
+        (lecw / 'materials' / '인터뷰' / '01_답변.json').unlink()
+        ok(writing()[0] == [] and any('격리 집필 계획' in x for x in writing()[1]), '아직 열린 글짓기는 격리 집필을 알림')
+        run('set', '--lecture', Lw, 'W02', 'state=done', 'result=메인이 씀')
+        ok(any('[글짓기] W02' in x for x in gate_lines(lecw)) and any('메인이 쓰지 않습니다' in x for x in writing()[0]), '메인이 쓰고 끝냈다고 적으면 제작 관문이 막음')
+        IW.write(IW.home(lecw) / IW.PLAN, IW.dump({'v': 1, 'document': '가상', 'role': '집필자', 'direction': ['가'], 'style': ['나'], 'units': [
+            {'id': '1', 'pack': 'W02', 'title': '문안', 'facts': ['사실'], 'labels': [{'name': '본문', 'min': 1, 'max': 9}]}]}))
+        ok(any('채택하지 않은' in x for x in writing()[0]), '계획만 있고 채택하지 않았으면 막음')
+        desk = IW.Desk(lecw)
+        IW.write(desk.dir / '지시문' / '1.md', IW.render(desk.plan, desk.units['1']))
+        desk.put('1', brief_sha256=IW.brief_sha(desk.plan, desk.units['1']))
+        desk.take('1', '본문: 사실이다', by='다른 AI')
+        desk.accept('1')
+        ok(writing() == ([], []) and gate_lines(lecw) == [] and slides_lines(lecw) == [], '격리 집필로 채택하면 통과')
+        ok('check --in' in writing(True)[0][0], '끝 검사는 완성본과 대조했는지도 봄')
+        desk.mark({})
+        ok(writing(True) == ([], []), '대조한 뒤에는 끝 검사 통과')
+        run('set', '--lecture', Lw, 'W01', 'text_output=author', 'state=done', 'result=옛일')
+        R0 = lecw / 'materials' / '인터뷰' / '00_추천.json'
+        ok(len(writing()[0]) == 1, '듣기를 닫을 때 열려 있던 글짓기도 격리 집필로 봄')
+        W1 = next(p for p in load(lecw)['packages'] if p['id'] == 'W01')
+        R0.write_text(R0.read_text(encoding='utf-8').replace('"W01": ""', f'"W01": "{done_mark(W1)}"'), encoding='utf-8')
+        ok(writing() == ([], []), '듣기를 닫기 전에 끝난 글짓기는 다시 묻지 않음')
+        run('set', '--lecture', Lw, 'W01', 'result=새로 쓴 글')
+        ok(len(writing()[0]) == 1, '다시 열어 새로 쓴 글은 앞에 끝난 일로 보지 않음')
+        led_path = ledger_path(lecw)
+        kept = led_path.read_bytes()
+        led_path.unlink()
+        ok('장부가 없습니다' in ' '.join(slides_lines(lecw)), '듣기를 닫았는데 장부가 없으면 slides/ 쓰기를 막음')
+        real, globals()['config'] = config, lambda: {'listen_ledger': False}
+        plan_path = IW.home(lecw) / IW.PLAN
+        record_path = IW.home(lecw) / IW.RECORD
+        plan_kept, record_kept = plan_path.read_bytes(), record_path.read_bytes()
+        ok(slides_lines(lecw) == [], '장부를 쓰지 않는 설정이면 채택한 글이 있을 때 막지 않음')
+        record_path.unlink()
+        ok('채택한 글이 하나도' in ' '.join(slides_lines(lecw)), '장부를 쓰지 않는 설정이어도 집필 계획을 채우지 않았으면 막음')
+        plan_path.unlink()
+        ok(slides_lines(lecw) == [], '장부도 집필 계획도 쓰지 않는 작업폴더는 막지 않음')
+        plan_path.write_bytes(plan_kept)
+        record_path.write_bytes(record_kept)
+        globals()['config'] = real
+        led_path.write_bytes(kept)
+        good_record = (IW.home(lecw) / IW.RECORD).read_bytes()
+        (IW.home(lecw) / IW.RECORD).write_bytes(b'{')
+        ok('읽지 못했습니다' in ' '.join(slides_lines(lecw)), '집필 기록을 못 읽으면 slides/ 쓰기를 막고 어느 파일인지 알림')
+        (IW.home(lecw) / IW.RECORD).write_bytes(good_record)
+        import sayings as SY
+        SY.begin(lecw)
+        led_now = load(lecw)
+        led_now['requests'].append({'id': 'R90', 'text': '우리끼리 아는 사정', 'sha256': sha('우리끼리 아는 사정'), 'sources': []})
+        led_path.write_text(json.dumps(led_now, ensure_ascii=False), encoding='utf-8')
+        ok(any('[말씀] 나누지 않은 말씀: R90' in x for x in gate_lines(lecw)), '나누지 않은 말씀이 있으면 제작 관문이 막음')
+        SY.add(lecw, SY.read_split('# R90\n우리끼리 | 우리끼리 | 사정'))
+        ok(not any('[말씀]' in e for e in gate_lines(lecw) + check(lecw, load(lecw), True)[0]), '나누면 통과하고, 결과물에 들어갈 말씀이 없으면 완성본을 묻지 않음')
+        said_doc = SY.load(lecw)
+        said_doc['pieces'].append(dict(said_doc['pieces'][0], n=2, bin='put', text='날짜'))
+        SY.save(lecw, said_doc)
+        ok(any('새지 않았는지' in e for e in check(lecw, load(lecw), True)[0]) and not any('[말씀]' in e for e in gate_lines(lecw)), '끝 검사는 「우리끼리」 말씀이 샜는지 보게 함')
+        R0.write_text('{"listening": false}', encoding='utf-8')
+        ok(writing(True) == ([], []), '1.16.0 전에 닫은 작업폴더는 막지 않음')
     print('실패 ' + str(len(fails)) if fails else '자체 시험 통과')
     return 1 if fails else 0
 

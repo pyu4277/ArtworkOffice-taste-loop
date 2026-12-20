@@ -204,6 +204,8 @@ def clean_reco(reco, B=None):
         notes.append(f"listening {reco['listening']!r}: true/false 여야 함 — 듣는 중으로 봄")  # 듣기 모드(1.7.0) — 정리 · 저장해도 지우지 않는다(gaps 가 묻지 않게 · 다시 열 때 알림)
     if isinstance(reco.get('heard'), int) and not isinstance(reco.get('heard'), bool) and reco['heard'] >= 0:
         out['heard'] = reco['heard']  # 들은 말씀 개수(R03 — suggest --write 뒤에도 번호가 이어지게)
+    if isinstance(reco.get('direct_writing'), dict):
+        out['direct_writing'] = reco['direct_writing']  # 듣기를 닫은 때(1.16.0) — suggest --write 뒤에도 격리 집필 검사가 남게
     sig = []
     for s in reco.get('signals') or []:
         if isinstance(s, str) and SIG_RE.match(s.strip()):
@@ -996,6 +998,8 @@ def cmd_listen(argv):
             if p not in seen:
                 reco['attachments'].append({'path': p, 'read': 'unknown', 'found': f'듣기 모드 말씀 {n}에서'})
                 seen.add(p)
+    if done:
+        _mark_direct_writing(path, reco, said is None)  # 닫힘 표시와 한 번에 저장한다
     reco['listening'] = True if said is not None else not done  # 말씀이 있으면 그것을 적은 뒤에야 닫는다(R04)
     try:
         # 추천 파일(듣는 중 표시)을 먼저 쓴다 — 말씀 붙이기가 실패해도 「듣는 중」이 남아 제작이 막힌다(R03). 이것이 실패하면 말씀도 붙이지 않는다(겹침 없음)
@@ -1046,6 +1050,8 @@ def cmd_listen(argv):
         lec = path.parent.parent.parent if path.parts[-2:] == ('인터뷰', '00_추천.json') else path.parent
         for line in CR.material_plan_lines(lec, [str(a.get('path')) for a in reco.get('attachments') or [] if isinstance(a, dict) and str(a.get('path') or '').strip()]):
             print(line)
+        print('글짓기(스킬 3.2-3): 상세 인터뷰 페이지 없이 바로 글 · 보고서 · 원고를 지어 달라고 하셨으면 메인이 쓰지 않습니다 — 글을 잘게 나눠 '
+              '조각마다 꼭 필요한 정보만 준 격리 AI 에게 Orca 로 맡깁니다(isolated_writer.py init · run · accept)')
         if left is not None and not track_err:
             print(f'작업 분할(스킬 3.2-2): 들은 말씀은 모두 요청으로 장부에 올렸습니다 — 아직 작업 묶음에 배치하지 않은 요청 {left}개. '
                   '계획 전에 workpacks.py status · add · place 로 하나도 빠짐없이 배치하고(묶음마다 정리본 · 지시문) workpacks.py check 를 통과시킵니다')
@@ -1054,7 +1060,33 @@ def cmd_listen(argv):
                   '계획 전에 workpacks.py sync · check --lecture <작업폴더> 로 고칩니다')
     else:
         print(LISTEN_ACK)
+    rest = _unsorted(path) if not track_err else []
+    if rest:
+        print(f'(AI 에게) 나누지 않은 말씀 {" · ".join(rest)} — sayings.py add 로 네 칸에 나누고, 나온 글을 사용자에게 그대로 보여 드립니다(스킬 3.0 의 0-0)')
     return 0
+
+
+def _mark_direct_writing(path, reco, again=False):
+    """듣기를 닫을 때 있던 작업 묶음 · 상세 인터뷰 답을 추천 파일에 적어 둔다(1.16.0). 그 뒤 새 답 없이 생긴 묶음은 글을 짓는 작업인지 적어야 하고,
+    글을 짓는 작업이면 격리 집필로 쓴다(workpacks.py writing_problems). 다시 닫으면 묶음은 처음 것을 두고(빠져나가지 않게) 답만 새로 적는다(그 뒤의 말씀은 새 부탁이므로)."""
+    path = pathlib.Path(path).resolve()
+    if path.parts[-3:] != ('materials', '인터뷰', '00_추천.json'):
+        return
+    old = reco.get('direct_writing') if isinstance(reco.get('direct_writing'), dict) else {}
+    if old and again and reco.get('listening') is False:
+        return  # 이미 닫은 듣기를 새 말씀 없이 다시 닫음 — 그 사이 받은 상세 인터뷰 답을 앞의 답으로 바꾸지 않는다
+    import workpacks as WP
+    before = old.get('before')
+    try:
+        ledger = path.parent.parent / '00_작업분할.json'
+        here = {p['id']: WP.done_mark(p) for p in load_json(ledger).get('packages') or []} if ledger.exists() else {}
+        # 다시 닫을 때는 처음에 끝나 있던 묶음 가운데 지금도 그대로 끝나 있는 것만 남긴다(다시 열어 고치는 글이 빠져나가지 않게)
+        before = {k: v if v == here.get(k) else '' for k, v in before.items()} if isinstance(before, dict) else here
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as e:
+        before = {}
+        print(f'알림: 작업 분할 장부를 읽지 못해 지금 있는 묶음을 적지 못했습니다({e}) — 묶음마다 글을 짓는 작업인지 묻게 됩니다', file=sys.stderr)
+    answers = WP.answer_marks(path.parent.parent.parent)
+    reco['direct_writing'] = {'at': old.get('at') or datetime.date.today().isoformat(), 'before': before, 'answers': answers}
 
 
 def _track_requests(path):
@@ -1065,9 +1097,29 @@ def _track_requests(path):
         return None, ['작업 폴더를 알 수 없는 자리라 말씀을 장부에 올리지 않았습니다(<작업폴더>/materials/인터뷰/00_추천.json 자리에서만 올립니다)']
     try:
         import workpacks as WP
-        return WP.heard_sync(path.parent.parent.parent)
+        lec = path.parent.parent.parent
+        if WP.ledger_path(lec).exists() or WP.config().get('listen_ledger') is not False:
+            import sayings
+            try:
+                sayings.begin(lec)  # 이번 말씀이 오르기 전에 시작한다 — 이번 말씀부터 네 칸으로 나누게(1.16.0)
+            except (sayings.Stop, OSError, ValueError, KeyError, TypeError):
+                pass  # 장부 · 분류 기록의 문제는 아래와 시작 관문이 알린다
+        return WP.heard_sync(lec)
     except Exception as e:  # noqa: BLE001 — 장부 문제로 말씀 기록이 실패로 보이지 않게
         return None, [f'말씀을 장부에 올리지 못했습니다({e}) — 고친 뒤 workpacks.py sync --lecture <작업폴더>']
+
+
+def _unsorted(path):
+    """아직 네 칸으로 나누지 않은 말씀 번호(없거나 알 수 없으면 빈 목록)."""
+    path = pathlib.Path(path).resolve()
+    if path.parts[-3:] != ('materials', '인터뷰', '00_추천.json'):
+        return []
+    import sayings
+    try:
+        doc = sayings.load(path.parent.parent.parent)
+        return sayings.left(path.parent.parent.parent, doc) if doc else []
+    except (sayings.Stop, OSError, ValueError, KeyError, TypeError):
+        return []
 
 
 def cmd_check(argv):
@@ -1347,8 +1399,10 @@ def cmd_selftest():
         with contextlib.redirect_stdout(io.StringIO()):
             c2 = cmd_listen([str(rf), '--said', said2])
         sm = (rf.parent / '00_대화요약.md').read_text(encoding='utf-8')
-        ok(c1 == 0 and c2 == 0 and said1 in sm and said2 in sm and sm.count(LISTEN_HEAD) == 2 and o1.getvalue().strip() == LISTEN_ACK,
-           '듣기 모드: 말씀 둘을 글자 그대로 쌓고 화면에는 한 줄만')
+        ok(c1 == 0 and c2 == 0 and said1 in sm and said2 in sm and sm.count(LISTEN_HEAD) == 2 and o1.getvalue().startswith(LISTEN_ACK),
+           '듣기 모드: 말씀 둘을 글자 그대로 쌓음')
+        ok('나누지 않은 말씀 H01 ' in o1.getvalue() and len(o1.getvalue().strip().splitlines()) == 2 and _unsorted(rf) == ['H01', 'H02'],
+           '1.16.0: 말씀마다 네 칸으로 나누라고 알림')
         ok(load_json(rf).get('listening') is True and clean_reco(load_json(rf))[0].get('listening') is True, '듣기 모드: listening 열림(정리해도 남음)')
         import workpacks as WP
         led_l = WP.load(lt)
@@ -1532,6 +1586,19 @@ def cmd_selftest():
             cls = cmd_suggest(['--from', str(ls), '--write'])
             cgs = cmd_gaps([str(ls)])
         ok(cls == 3 and cgs == 3 and load_json(ls).get('listening') == 'true', f'bool 아닌 listening 은 듣는 중으로 — suggest · gaps 종료 3, 파일 그대로(R05, {cls} · {cgs})')
+        (pn.parent / '01_답변.json').write_text('{"old": 1}', encoding='utf-8')
+        marked = dict(r0)
+        _mark_direct_writing(pn, marked)
+        reopened = {'listening': True, 'direct_writing': {'at': 'x', 'before': {'W77': '끝난 지문'}, 'answers': []}}
+        _mark_direct_writing(pn, reopened)
+        ok(reopened['direct_writing']['before'] == {'W77': ''}, '1.16.0: 다시 닫을 때 열려 있는 묶음은 앞에 끝난 일로 남기지 않음')
+        closed = dict(r0, listening=False)
+        _mark_direct_writing(pn, closed, True)
+        ok(closed['direct_writing'] == r0['direct_writing'], '1.16.0: 새 말씀 없이 다시 닫으면 표시를 바꾸지 않음')
+        ok(len(marked['direct_writing']['answers']) == 1 and r0['direct_writing']['answers'] == [] and marked['direct_writing']['before'] == r0['direct_writing']['before'],
+           '1.16.0: 다시 닫을 때 그때까지의 상세 인터뷰 답을 적음(앞 문서의 답으로 격리 집필 검사가 풀리지 않게)')
+        ok(isinstance(r0.get('direct_writing'), dict) and r1.get('direct_writing') == r0['direct_writing'],
+           '1.16.0: 듣기를 닫은 때를 적고 suggest --write · 다시 듣기 뒤에도 남김(격리 집필 검사)')
         ok(cs0 == 0 and r0.get('listening') is False and r0.get('heard') == 6 and r1.get('heard') == 7 and r1.get('listening') is True,
            f"suggest --write 뒤에도 듣기 개수 · 닫힘 표시가 남음(R03, {r0.get('heard')} → {r1.get('heard')})")
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
