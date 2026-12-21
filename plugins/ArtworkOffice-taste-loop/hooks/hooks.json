@@ -60,6 +60,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/ArtworkOffice-taste-loop/scripts/sayings-hook.cjs\"",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }

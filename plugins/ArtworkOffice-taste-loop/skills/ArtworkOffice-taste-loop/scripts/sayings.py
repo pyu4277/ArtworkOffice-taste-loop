@@ -974,13 +974,48 @@ def selftest():
             tool = pathlib.Path(td) / 'scripts' / 'project-board' / 'build_board.py'
             tool.parent.mkdir(parents=True)
             tool.write_text('', encoding='utf-8')
-            ok('현황판 흐름' in hook('가', td)[1] and '--add' in hook('가', td)[1], '현황판이 있으면 말씀과 안내를 흐름에 이으라고 알림')
+            ok('현황판 흐름' in hook('가', td)[1] and '--add' in hook('가', td)[1], '현황판이 있으면 말씀을 흐름에 이으라고 알림')
+            ok('# 안내' not in (flow := hook('가', td)[1].split('현황판 흐름')[1]) and '드린 답은 적지 않습니다' in flow and '부탁이 하나면' in flow, '드린 답은 손으로 적지 않고 나누지 않는다고 알림')
+            real = next((p for p in (packed, pathlib.Path(__file__).resolve().parents[4] / 'scripts' / 'project-board' / 'build_board.py') if p.is_file()), None)
+            if real:  # 새 말씀의 자리(R210): 기준과 열린 실을 도구가 낸 그대로 보이고, 앞 말씀이 현황판에 없으면 알린다
+                shutil.copy(real, tool)
+                board.write_text(json.dumps({'version': 2, 'project': {'name': '가상'}, 'out': 'b.html', 'requests': [{'id': 'R01', 'text': '준비해 줘', 'name': '자리 준비', 'how': 'new', 'why': '시험'}],
+                                             'steps': [{'id': 'A01', 'kind': 'reply', 'text': '준비했습니다', 'after': ['R01']}]}, ensure_ascii=False), encoding='utf-8')
+                flow = json.loads(hook('가', td)[1])['hookSpecificOutput']['additionalContext']
+                ok('새 일:' in flow and '이어감:' in flow and '열린 실 1' in flow and 'A01  「자리 준비」' in flow, '말씀마다 자리 판단 기준과 열린 실 목록을 보임')
+                cfg = pathlib.Path(td) / 'cfg2'
+                (cfg / 'project-board').mkdir(parents=True)
+                (cfg / 'project-board' / 's2.json').write_text(json.dumps({'tool': str(tool), 'said': '현황판에 안 올린 앞 말씀'}, ensure_ascii=False), encoding='utf-8')
+
+                def told(prompt):
+                    r = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'session_id': 's2', 'prompt': prompt, 'cwd': str(td)}, ensure_ascii=False).encode(), capture_output=True, timeout=60, env={**os.environ, 'CLAUDE_CONFIG_DIR': str(cfg)})
+                    return r.stdout.decode('utf-8')
+                ok('앞 말씀 「현황판에안올린앞말씀…」 이 현황판에 없습니다' in told('다음 말씀') and json.loads((cfg / 'project-board' / 's2.json').read_text(encoding='utf-8'))['said'] == '다음 말씀', '앞 말씀이 현황판에 없으면 다음 말씀 때 알림')
+                told('준비해 줘')
+                ok('현황판에 없습니다' not in told('또 다른 말씀'), '현황판에 오른 앞 말씀은 알리지 않음')
             shutil.rmtree(tool.parent.parent)
             board.unlink()
             ok(hook('가', empty) == (0, '') and hook('You have 1 orchestration message. Run `orca orchestration check`', td) == (0, ''), '말씀 분류를 쓰지 않는 곳 · 프로그램이 보낸 글에는 조용함')
             kept = (home(lec) / BOOK).read_bytes()
             (home(lec) / BOOK).write_text('{', encoding='utf-8')
             ok(hook('가', td)[0] == 0 and '가상강의' in hook('가', td)[1], '기록이 깨져도 말씀을 막지 않음')
+            fake, got, note = pathlib.Path(td) / 'x' / 'build_board.py', pathlib.Path(td) / 'x' / 'got', pathlib.Path(td) / 'cfg' / 'project-board' / 's.json'
+            fake.parent.mkdir()
+            note.parent.mkdir(parents=True)
+            fake.write_text(f'import sys, pathlib\npathlib.Path({str(got)!r}).write_bytes(sys.argv[1].encode() + sys.stdin.buffer.read())\n', encoding='utf-8')
+
+            def event(state, **more):
+                note.write_text(json.dumps({'tool': str(fake), **state}), encoding='utf-8')
+                got.unlink(missing_ok=True)
+                r = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'session_id': 's', 'cwd': str(empty), **more}, ensure_ascii=False).encode(), capture_output=True, timeout=60, env={**os.environ, 'CLAUDE_CONFIG_DIR': str(note.parent.parent)})
+                return (r.returncode, r.stdout) == (0, b'') and (got.read_bytes().decode() if got.exists() else '')
+            sent = event({'wait': [['b', 'R01', 1]]}, hook_event_name='Stop', last_assistant_message='드린 **답**')
+            ok(sent.startswith('--answer') and json.loads(sent[8:])['last_assistant_message'] == '드린 **답**', '답이 끝나면 드린 글을 그대로 현황판 도구에 넘김')
+            ok(event({'wait': [], 'last': [['b', 'A01']]}, hook_event_name='Stop', last_assistant_message='가') and event({'wait': [], 'last': []}, hook_event_name='Stop', last_assistant_message='가') == '', '답할 말씀이 없는 대화에서는 아무것도 하지 않음')
+            event({'wait': [['b', 'R02', 1]], 'last': [['b', 'A01']]}, hook_event_name='UserPromptSubmit', prompt='새 말씀')
+            ok([json.loads(note.read_text(encoding='utf-8'))[k] for k in ('wait', 'last')] == [[['b', 'R02', 1]], []], '새 말씀이 오면 앞 답에는 더 붙이지 않음')
+            event({'last': [['b', 'A01']]}, hook_event_name='UserPromptSubmit', prompt='<task-notification>끝</task-notification>')
+            ok(json.loads(note.read_text(encoding='utf-8'))['last'], '맡긴 일이 끝났다는 알림은 새 말씀이 아님')
             (home(lec) / BOOK).write_bytes(kept)
 
         codes = [quiet(x + ['--lecture', str(lec)]) for x in (['show', '--bin', '우리끼리'], ['fix', '2 따로'], ['words', '2', '복잡, 새로 내'], ['left'],

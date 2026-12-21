@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 // 말씀 분류(1.16.0) — 사용자 말씀이 들어올 때(UserPromptSubmit) 「네 칸으로 나눠 보여 드린다」 를 AI 에게 알린다.
-// 말씀 분류를 쓰는 작업폴더가 없으면 아무 말도 하지 않는다. 읽기만 하고, 어떤 오류에도 작업을 막지 않는다.
+// 답이 끝날 때(Stop, 1.18.0)는 방금 드린 글을 글자 그대로 현황판에 잇게 한다(build_board.py --answer) — AI 가 줄이거나 나눠 쓰지 않게.
+// 말씀 분류를 쓰는 작업폴더가 없으면 아무 말도 하지 않는다. 어떤 오류에도 작업을 막지 않는다.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const DAYS = 14; // 이만큼 손대지 않은 작업폴더는 끝난 것으로 보고 말하지 않는다
 const BINS = { put: '결과물에', keep: '지키기', own: '우리끼리', side: '따로' };
@@ -37,9 +40,48 @@ function flow(file) {
   return fs.existsSync(packed) ? { board, tool: packed } : null;
 }
 
+// 이 대화가 어느 말씀에 답할 차례인지 build_board.py --add 가 적어 둔 쪽지. 쓸 것이 없으면 null
+function note(event) {
+  const file = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'project-board', `${String(event.session_id || '').replace(/[^\w-]/g, '')}.json`);
+  try { return { file, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { return null; }
+}
+
+const PYS = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python', 'py'];
+// 새 말씀의 자리를 정할 기준과 열린 실(안 끝난 일) 목록 — 도구가 낸 글 그대로 보인다. 기준은 build_board.py 한 곳에만 둔다(R210)
+function threadsOf(at) {
+  if (!fs.existsSync(at.board)) return '';
+  for (const py of PYS) {
+    const r = spawnSync(py, ['-X', 'utf8', '-I', at.tool, '--threads', at.board], { encoding: 'utf8', timeout: 8000, windowsHide: true });
+    if (!r.error) return r.status === 0 ? String(r.stdout || '').trim() : '';
+  }
+  return '';
+}
+
+// 앞 말씀이 현황판에 없는가 — 자리를 판단하지 못하고 빠진 말씀을 다음 말씀 때 알린다
+const flat = (t) => String(t || '').replace(/^\s*\/\S+\s*/, '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+function missing(board, said) {
+  try {
+    const want = flat(said).slice(0, 60);
+    return !!want && !(JSON.parse(fs.readFileSync(board, 'utf8').replace(/^\uFEFF/, '')).requests || []).some((r) => flat(r.text).includes(want));
+  } catch { return false; }
+}
+
+function answer(event, raw) {
+  const at = note(event);
+  if (!at || !(at.wait?.length || at.last?.length) || path.basename(at.tool || '') !== 'build_board.py' || !fs.existsSync(at.tool)) return;
+  for (const py of process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python', 'py']) {
+    const done = spawnSync(py, ['-X', 'utf8', '-I', at.tool, '--answer'], { input: raw, timeout: 50000, stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
+    if (!done.error && done.status === 0) return;
+  }
+}
+
 function notice(event) {
   const said = String(event.prompt || '');
   if (!said.trim() || NOT_PERSON.test(said)) return '';
+  const at = note(event);
+  if (at?.last?.length) { const { file, ...rest } = at; fs.writeFileSync(file, JSON.stringify({ ...rest, last: [] })); } // 새 말씀이 왔으니 앞 답에는 더 붙이지 않는다
+  const prev = at?.said; // 앞 말씀 — 현황판에 올랐는지 이번에 본다
+  if (at) { const { file, ...rest } = note(event) || at; fs.writeFileSync(file, JSON.stringify({ ...rest, said: said.slice(0, 4000) })); }
   const live = books(path.resolve(event.cwd || process.cwd()), 2).filter((file) => Date.now() - fs.statSync(file).mtimeMs <= DAYS * 864e5);
   if (!live.length) return '';
   const name = (file) => path.basename(path.dirname(path.dirname(path.dirname(file))));
@@ -51,7 +93,9 @@ function notice(event) {
       const home = path.dirname(path.dirname(at.board));
       lines.push(`[현황판] 이 작업에 프로젝트 현황판이 없습니다. 먼저 만듭니다: python -X utf8 "${at.tool}" --init "${home}" --name <이름>`);
     }
-    lines.push(`[현황판 흐름] 이번 말씀이 이 작업에 관한 것이면 지금 원문 그대로, 답을 마치기 전에 드린 안내를 잇습니다: python -X utf8 "${at.tool}" --add "${at.board}" <글파일> — 「# 말씀 < 앞 카드」 · 「# 되물음」 · 「# 준비」 · 「# 안내」 · 「# 끝」. 부탁 · 물음 · 답이 여럿이면 하나로 뭉치지 말고 그 수만큼 「# 안내 < 같은 말씀」 으로 갈래를 따로 잇습니다(수에 끝이 없음). 다음 글은 실제로 이어받은 글에만 잇고, 이어지지 않는 답은 「# 끝」 으로 닫습니다. 확인을 기다리는 일은 「끝」 으로 닫지 않습니다.`);
+    if (prev && fs.existsSync(at.board) && missing(at.board, prev)) lines.push(`[현황판] 앞 말씀 「${flat(prev).slice(0, 40)}…」 이 현황판에 없습니다 — 이 작업에 관한 말씀이었으면 자리를 판단해 이번 말씀과 함께 올립니다(상관없는 말씀이었으면 그대로 둡니다).`);
+    const rule = threadsOf(at);
+    lines.push(`[현황판 흐름] 이번 말씀이 이 작업에 관한 것이면 먼저 자리를 판단하고 원문 그대로 잇습니다: python -X utf8 "${at.tool}" --add "${at.board}" <글파일> — 머리줄 끝에 판단을 적습니다: 「# 말씀 < 이어받는 카드 ~ 이어감: 무엇을 이어받는지」 또는 「# 말씀 = 일 이름 ~ 새 일: 왜 새 일인지」.${rule ? '\n' + rule + '\n' : ` 기준과 열린 실: python -X utf8 "${at.tool}" --threads "${at.board}". `}드린 답은 적지 않습니다: 답이 끝나면 대화에 나간 글이 글자 그대로 카드 하나로 저절로 이어집니다. 앞 답에 「대표님이 하실 일」 이 있었으면 하셨는지를 「# 행동 < A05.2 = 그대로|다르게|안 함」 아래에 실제로 하신 것과 함께 적습니다(말씀이나 흔적으로 아는 것만). 이번 답에 사용자가 직접 하실 일이 있으면 「대표님이 하실 일」 제목과 번호 목록으로 적습니다. 만든 파일은 「# 결과물 < 그 말씀 + 경로」 로 붙입니다. 말씀 속에 서로 다른 부탁이 둘 이상이고 답에도 부탁마다 제목줄을 둘 때만 「# 갈래 < 그 말씀 = 제목줄」 을 부탁마다 적습니다 — 부탁이 하나면 답이 길어도 나누지 않습니다.`);
   }
   for (const file of live) {
     const list = moved(file);
@@ -61,6 +105,10 @@ function notice(event) {
 }
 
 try {
-  const text = notice(JSON.parse(fs.readFileSync(0, 'utf8')));
-  if (text) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }));
+  const raw = fs.readFileSync(0, 'utf8'), event = JSON.parse(raw);
+  if (event.hook_event_name === 'Stop') answer(event, raw);
+  else {
+    const text = notice(event);
+    if (text) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }));
+  }
 } catch { /* 알림은 작업을 막지 않는다 */ }

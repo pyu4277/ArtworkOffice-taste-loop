@@ -124,13 +124,59 @@ svg{display:block}
 .zoned h3 .tag{background:linear-gradient(var(--halo),var(--halo))}
 .node .card{display:block;width:100%;margin-top:9px;padding:13px 16px 14px;border-radius:12px;background:var(--card);box-shadow:var(--shade);transition:translate .16s}
 .node .card:hover{translate:0 -2px}
-.node .card span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;white-space:pre-line}
+.node .card>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;white-space:pre-line}
+.reply .card{border-radius:4px 16px 16px 16px}
+.reply .card>.md{max-height:2400px;overflow:hidden;margin-inline:-16px;padding-inline:16px}
+/* 답변: 대화창에 보인 모양대로. 글자는 하나도 바꾸지 않는다 */
+.md{overflow-wrap:anywhere}
+.md>*{margin:0}.md>*+*{margin-top:.6em}
+.md p,.md .li div{white-space:pre-line}
+.md h4{font-size:1.06em;line-height:1.4;font-weight:700}.md *+h4{margin-top:1em}
+.md .li{display:flex;gap:.5em;margin-left:calc(var(--in,0)*1.2em)}.md .li+.li{margin-top:.25em}
+.md .li i{flex:none;min-width:.8em;font-style:normal;color:var(--soft);font-variant-numeric:tabular-nums}
+.md .li div{min-width:0}
+.md blockquote{padding-left:12px;border-left:3px solid var(--rail);color:var(--soft)}
+.md code{padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--ink) 8%,transparent);font:.92em/1.5 Consolas,"D2Coding",monospace}
+.md pre{padding:9px 12px;border-radius:8px;background:color-mix(in srgb,var(--ink) 8%,transparent);white-space:pre-wrap}
+.md pre code{padding:0;background:none}
+.md hr{border:0;border-top:1px solid var(--rail)}
+.md .grid{overflow-x:auto}.md table{border-collapse:collapse;font-size:.94em}
+.md th,.md td{padding:5px 10px;border:1px solid var(--hair);text-align:left;vertical-align:top;word-break:keep-all;overflow-wrap:normal}.md th{white-space:nowrap}
+.md td code{overflow-wrap:anywhere}.md td:has(code){min-width:13em}
+.md a,.md u{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.sheet .md{white-space:normal}.sheet .md pre{cursor:copy}
 .node .more{display:block;margin-top:6px;font-size:15px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 .say .card{background:var(--say);color:var(--say-ink);border-radius:4px 16px 16px 16px}
 .say .card .more{color:var(--say-soft)}
 .say h3 .dot{background:var(--say);color:#fff;box-shadow:none}
 .ask .card{border-radius:4px 16px 16px 16px;box-shadow:inset 0 0 0 2px var(--rail)}
 .prep .card{border-radius:4px;border-left:6px double var(--rail)}
+/* 사용자행동: 답의 「하실 일」 항목마다 한 줄. 행동이 여럿이면 한 순서로 이어 점선으로 묶는다 */
+.md .todo{position:relative;margin-inline:-9px;padding:8px;border-radius:10px;box-shadow:inset 0 0 0 2px var(--rail)}
+.md .todo::after{content:"";position:absolute;left:100%;top:min(21px,50%);width:8px;height:2.5px;margin-top:-1.25px;background:var(--rail)}
+.md .todo>*{margin:0}.md .todo>*+*{margin-top:.6em}
+.act h3 .dot{color:var(--mark)}
+.act .task{margin-top:8px;line-height:1.5}
+.act .deed{position:relative;margin-top:9px}
+.act .many .deed{padding-left:44px}.act .task{margin-left:44px}
+.act .deed>i,.tag b{display:grid;place-items:center;min-width:34px;height:24px;border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 0 0 2px var(--rail);font-size:15px;font-weight:700;line-height:1;font-style:normal;font-variant-numeric:tabular-nums}
+.act .deed>i{position:absolute;left:0;top:10px;z-index:1}.tag b{margin:-4px 0}
+.act .card{margin:0;padding:11px 14px 13px;border-radius:4px 14px 14px 14px;cursor:default}
+.act .card:hover{translate:none}
+.act .card>button{display:block;width:100%}
+.act .card pre{font-size:.96em}
+.act .card .md+.md{margin-top:8px}
+.act .real{margin:11px 0 0;padding-left:11px;border-left:3px solid var(--rail)}
+.act .real small{display:block;margin-bottom:4px;font-size:15px;color:var(--soft)}
+.act .sort{margin-top:19px}
+.act .bins{--on:var(--card)}
+.act [data-v=skip] .bins svg{background:#b3402f}.act [data-v=other] .bins svg,.sheet [data-v=other] .bins svg{background:#8d55cf}.sheet [data-v=skip] .bins svg{background:#b3402f}
+.act [data-v=skip] .card>button{color:var(--soft);text-decoration:line-through}
+.act [data-v=other] .card>button{color:var(--soft)}
+.sheet .deed+.deed{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair)}.sheet .deed>i{display:none}
+.sheet .real{margin:10px 0 0;padding-left:12px;border-left:3px solid var(--rail)}[data-v=other] .real{border-color:#8d55cf}.sheet .real small{display:block;font-size:15px;color:var(--soft)}
+.sheet .task{margin:0 0 16px}
+.pack{fill:none;stroke:var(--mark);stroke-width:2;stroke-dasharray:3 6;stroke-linecap:round}
 .done .card,.stop .card{background:none;box-shadow:none;padding:6px 4px;min-height:40px;color:var(--soft)}
 .done h3{color:var(--end)} .done h3 .dot{background:var(--end);color:var(--panel);box-shadow:none}
 .files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -185,7 +231,7 @@ svg{display:block}
 .left svg{display:none}.flat .left svg{display:block;width:22px;height:22px;--lamp:#7a4a00;--glow:#fff3c4}
 .hit{fill:none;stroke:transparent;stroke-width:26;pointer-events:stroke}
 .rail.line{stroke:var(--mark);stroke-width:5}
-.brief .card span{-webkit-line-clamp:1}.brief .more,.brief .files{display:none}
+.brief .card>span{-webkit-line-clamp:1}.brief .md{max-height:1.6em}.brief .more,.brief .files{display:none}
 #pop{position:fixed;z-index:30;width:min(344px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;padding:8px;border-radius:14px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 18px 50px -12px #0009;user-select:none}
 #pop p{margin:0;padding:9px 12px 4px;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pop p:not(:first-child){margin-top:6px;border-top:1px solid var(--hair);padding-top:11px}
@@ -234,6 +280,24 @@ svg{display:block}
 .out div>*{display:inline-flex;align-items:center;min-height:40px;color:var(--ink);font-size:16px;text-decoration:underline;text-decoration-color:var(--rail);text-underline-offset:4px}
 .out div>*:hover{text-decoration-color:currentColor}
 .out .main{font-weight:700}
+#guide{display:flex;flex-direction:column;gap:22px;max-width:1760px;padding:4px clamp(14px,1.6vw,36px) 70px}
+#guide .lead{max-width:62em;margin:4px 0 0;padding:14px 18px;border-left:4px solid var(--mark);border-radius:14px;background:var(--panel);font-size:17px;line-height:1.6}
+#guide section{scroll-margin-top:calc(var(--bar) + 12px);padding:18px clamp(14px,1.6vw,24px) 20px;border-radius:14px;background:var(--panel)}
+#guide h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 6px;font-size:21px;letter-spacing:-.02em}
+#guide h2 span{font-weight:400;color:var(--soft);font-size:16px}
+#guide section>p{margin:0 0 16px;line-height:1.6}
+#guide .bins{display:inline-flex;--on:var(--panel);margin-top:8px}#guide .bins button{height:34px;padding:0 14px;font-size:16px;pointer-events:none}
+#guide .whole{margin-bottom:18px}#guide .whole p{margin:0;color:var(--soft)}#guide .whole .bins{margin-top:16px}
+#guide .cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+#guide article{padding:6px 16px 12px;border:1px solid var(--hair);border-radius:12px}
+#guide dl{margin:12px 0 0;line-height:1.5}
+#guide dt{margin-top:10px;color:var(--soft);font-size:15px;font-weight:600}#guide dt:first-child{margin-top:0}#guide dd{margin:2px 0 0}
+#guide [data-v=other] .bins svg{background:#8d55cf}#guide [data-v=skip] .bins svg{background:#b3402f}
+#guide h3{margin:12px 0 0;font-size:18px}
+#guide .mini{display:grid;gap:10px;margin:0 0 18px}#guide .mini div{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#guide .mini span{padding:6px 12px;border:1px solid var(--hair);border-radius:10px;background:var(--bg)}#guide .mini .s{border-color:transparent;background:var(--say);color:var(--say-ink)}#guide .mini i{font-style:normal;color:var(--soft)}#guide .mini em{display:inline-flex;align-items:center;gap:8px;font-style:normal}#guide .mini b{min-width:2.6em;color:var(--soft);font-weight:600}
+.sheet .place{margin:0 0 16px;padding:9px 14px;border-left:4px solid var(--say);border-radius:10px;background:color-mix(in srgb,var(--say) 13%,transparent);line-height:1.5}
+#guide .note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:16px 0 0;color:var(--soft)}#guide .note .bins{margin-top:6px}
 
 #frame{display:block;width:100%;height:calc(100dvh - var(--bar));border:0;background:var(--bg)}
 
@@ -290,6 +354,8 @@ dialog[open]{animation:sheet .2s ease-out}
 <symbol id="i-say" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.500 10h9M7.500 13h5.500" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 <symbol id="i-ask" viewBox="0 0 24 24"><path d="M8.500 9a3.600 3.600 0 1 1 5.300 3.200c-1.200.7-1.800 1.300-1.800 2.600" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"/><circle cx="12" cy="18.600" r="1.500" fill="currentColor"/></symbol>
 <symbol id="i-prep" viewBox="0 0 24 24"><path d="M14.600 6.200a4.300 4.300 0 0 0-5.600 5.600L4 16.800 7.200 20l5-5a4.300 4.300 0 0 0 5.600-5.600l-2.700 2.700-2.900-.3-.3-2.900Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M6 7h12M6 12h12M6 17h7" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"/></symbol>
+<symbol id="i-act" viewBox="0 0 24 24"><path d="M9 11.500V5.300a1.600 1.600 0 0 1 3.200 0V10m0-1.200a1.600 1.600 0 0 1 3.200 0V11m0-.8a1.600 1.600 0 0 1 3.200 0v4.300c0 3.600-2.200 6-5.600 6-2.600 0-4-1-5.300-3.200l-2.400-4a1.500 1.500 0 0 1 2.500-1.600L9 13.500" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-tell" viewBox="0 0 24 24"><path d="M6 7h12M6 12h12M6 17h7" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"/></symbol>
 <symbol id="i-done" viewBox="0 0 24 24"><path d="m5.500 12.600 4.200 4.200 8.800-9.400" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
@@ -330,10 +396,12 @@ __TABDOCS__
 'use strict';
 const D = JSON.parse(document.getElementById('data').textContent);
 const $ = s => document.querySelector(s);
-const KIND = {say: '말씀', ask: '되물음', prep: '준비', tell: '안내', done: '끝', stop: '그만둠'};
-const WAIT = {say: '답을 준비하는 중', ask: '내가 답할 차례', prep: '준비가 끝나야 이어짐', tell: '내가 확인할 차례'};
-const MINE = {say: false, ask: true, prep: false, tell: true};
+const KIND = {say: '말씀', reply: '답변', act: '사용자행동', ask: '되물음', prep: '준비', tell: '안내', done: '끝', stop: '그만둠'};
+const WAIT = {say: '답을 준비하는 중', reply: '내가 확인할 차례', act: '내가 할 차례', ask: '내가 답할 차례', prep: '준비가 끝나야 이어짐', tell: '내가 확인할 차례'};
+const MINE = {say: false, reply: true, act: true, ask: true, prep: false, tell: true};
 const HEAD = 34, GAP = 18, ROW = 30, COL = 296, LIFT = 46;
+let CAP = 1; // 화면에 나란히 들어가는 칸 수
+const long = n => n.k === 'reply' && n.t.length > 160; // 긴 답변은 두 칸을 쓴다
 let PAD = 24, GX = GAP + 2 * PAD; // 카드 사이(GX) = 실 사이 + 안쪽 여백 둘 → 카드의 세로줄이 모든 실에서 맞는다. 한 줄에 실 하나뿐인 좁은 화면에서는 줄여서 다음 카드가 조금 보이게 한다
 const outById = new Map(D.outputs.map(o => [o.id, o]));
 const nodeById = new Map(D.nodes.map(n => [n.id, n]));
@@ -346,7 +414,7 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto
 // ---------- 실 묶기: 이어진 것끼리 한 실 ----------
 const kidsOf = new Map(D.nodes.map(n => [n.id, []]));
 for (const n of D.nodes) for (const p of n.after) kidsOf.get(p).push(n);
-const isOpen = n => !kidsOf.get(n.id).length && n.k !== 'done' && n.k !== 'stop';
+const isOpen = n => !kidsOf.get(n.id).length && n.k !== 'done' && n.k !== 'stop' && !n.quiet;
 const mine = n => n.mine ?? MINE[n.k];
 const threads = [];
 {
@@ -361,7 +429,7 @@ const threads = [];
   const order = new Map(D.nodes.map((n, i) => [n.id, i]));
   for (const t of threads) {
     t.nodes.sort((a, b) => order.get(a.id) - order.get(b.id));
-    for (const n of t.nodes) n.c = n.after.length ? 1 + Math.max(...n.after.map(p => nodeById.get(p).c)) : 0;
+    for (const n of t.nodes) n.c = n.after.length ? (n.hang ? 0 : 1) + Math.max(...n.after.map(p => nodeById.get(p).c)) : 0;
     for (const n of t.nodes) n.d = n.c; // 처음부터 센 칸
     for (const n of [...t.nodes].reverse()) { // far: 가장 멀리 이어진 칸 · top: 그리로 가는 카드(같으면 칸을 덜 건너뛰는 쪽)
       const skip = k => k.skip + k.d - n.d - 1;
@@ -408,13 +476,15 @@ function sift(t) { // 무엇이 보이는지, 어느 칸인지
   const way = n => { const all = folks(n).filter(p => seen.has(p) && (free() || !fold.shut.has(tail(p)))).sort((a, b) => (b === n.main) - (a === n.main)); return all.length || !sieved() || !seen.has(n) ? all : near(n); };
   t.seen = []; t.plus = []; // plus: 접힌 줄이 있던 자리에 남는 +
   for (const n of t.nodes) {
-    n.seen = seen.has(n); n.in = way(n);
+    n.seen = seen.has(n); n.in = way(n); n.held = !!n.hang && n.seen && n.in.length === 1 && n.in[0] === folks(n)[0]; // held: 사용자행동 줄의 마지막 행동으로 그 묶음 안에 앉은 말씀
     if (n.seen) t.seen.push(n); else if (n.in.length) t.plus.push(n);
-    if (n.seen || n.in.length) n.c = n.in.length ? 1 + Math.max(...n.in.map(p => p.c)) : 0;
+    if (n.seen || n.in.length) n.c = n.in.length ? (n.held ? 0 : 1) + Math.max(...n.in.map(p => p.c)) : 0;
   }
   if (sieved()) t.plus = [];
   t.cols = 1 + Math.max(0, ...t.seen.map(n => n.c), ...t.plus.map(n => n.c));
-  t.span = t.cols === 1 || t.front.length || sieved() ? t.cols : t.full; // 접어도 카드 폭과 자리가 움직이지 않게 처음 칸 수로 나눈다
+  const size = (list, key, many) => { const a = Array(many).fill(1); if (CAP > 2) for (const n of list) if (long(n)) a[n[key]] = 2; return a; }, sum = a => a.reduce((x, y) => x + y, 0);
+  t.size = size(t.seen, 'c', t.cols);
+  t.span = t.cols === 1 || t.front.length || sieved() ? sum(t.size) : sum(size(t.nodes, 'd', t.full)); // 접어도 카드 폭과 자리가 움직이지 않게 처음 칸 수로 나눈다
 }
 const lost = list => [...reach(list, n => kids(n).filter(k => !k.seen))]; // 접혀서 안 보이는 것
 const gain = (t, list) => { const left = sight(t, list); return t.seen.filter(n => !left.has(n)).length; }; // 접으면 사라질 수
@@ -456,13 +526,61 @@ function knob(list, set) { // 접는 단추: − 는 접기. 접힌 자리에는
 }
 
 // ---------- 한 실 그리기 ----------
+function md(text, live) { // 답변의 표시(제목 · 목록 · 표 · 코드)를 대화창처럼 그린다 — 글자는 그대로 둔다. live: 주소를 누를 수 있게
+  const path = s => s.split(/(?<=[\\/])(?=[^\\/\s])/).flatMap((x, i) => i ? [el('wbr'), x] : [x]); // 경로는 칸막이 뒤에서 줄을 바꾼다 — 글자는 그대로
+  const bit = s => s.split(/(`[^`\n]+`|\*\*[^\n]+?\*\*|\[[^\]\n]+\]\([^)\s]+\))/).filter(Boolean).map(x => {
+    const to = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(x);
+    return /^`.+`$/.test(x) ? el('code', {}, ...path(x.slice(1, -1))) : /^\*\*.+\*\*$/.test(x) ? el('b', {}, ...bit(x.slice(2, -2))) : to ? /^(https?|file):\/\//.test(to[2]) ? live ? el('a', {href: to[2], target: '_blank', rel: 'noreferrer'}, to[1]) : el('u', {title: to[2], onclick: e => { e.stopPropagation(); window.open(to[2], '_blank', 'noreferrer'); }}, to[1]) : to[1] : x;
+  });
+  const out = [], line = text.split('\n'), LI = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/, RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+  const plain = s => s.trim() && !/^\s*(```|#{1,6} |>)/.test(s) && !LI.test(s) && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(s);
+  const cells = s => s.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(x => bit(x.trim()));
+  for (let i = 0; i < line.length;) {
+    const from = i, had = out.length;
+    const s = line[i], take = test => { const a = []; while (i < line.length && test(line[i])) a.push(line[i++]); return a; };
+    let m;
+    if (!s.trim()) i++;
+    else if (m = /^(\s*)(`{3,})/.exec(s)) { i++; const a = take(x => !x.trim().startsWith(m[2])); i++; out.push(el('pre', live ? {title: '누르면 복사', onclick: () => copy(a.join('\n'), '복사했습니다')} : {}, el('code', {}, ...path(a.map(x => x.startsWith(m[1]) ? x.slice(m[1].length) : x).join('\n'))))); }
+    else if (m = /^\s*#{1,6} +(.*)$/.exec(s)) { i++; out.push(el('h4', {}, ...bit(m[1]))); }
+    else if (/^\s*>/.test(s)) out.push(el('blockquote', {className: 'md'}, ...md(take(x => /^\s*>/.test(x)).map(x => x.replace(/^\s*> ?/, '')).join('\n'), live)));
+    else if (s.includes('|') && RULE.test(line[i + 1] || '')) { const a = take(x => x.includes('|')); out.push(el('div', {className: 'grid'}, el('table', {}, ...a.filter((_, k) => k !== 1).map((r, k) => el('tr', {}, ...cells(r).map(c => el(k ? 'td' : 'th', {}, ...c))))))); }
+    else if (m = LI.exec(s)) { i++; const a = [m[3], ...take(x => /^\s{2,}/.test(x) && plain(x)).map(x => x.trim())], li = el('div', {className: 'li'}, el('i', {}, m[2]), el('div', {}, ...bit(a.join('\n')))); li.style.setProperty('--in', Math.min(4, m[1].length >> 1)); out.push(li); }
+    else if (!plain(s)) { i++; out.push(el('hr')); }
+    else { const a = [s]; i++; a.push(...take(x => plain(x) && !(x.includes('|') && RULE.test(line[i + 1] || '')))); out.push(el('p', {}, ...bit(a.join('\n')))); }
+    if (out.length > had) out[had].line = from; // 원문의 몇째 줄인지
+  }
+  return out;
+}
+function marked(n) { // 답변 글에서 「하실 일」 항목을 테두리로 묶는다 — 오른쪽 사용자행동으로 가는 선이 여기서 나온다
+  const list = md(n.t);
+  for (const k of kids(n).filter(k => k.k === 'act')) {
+    const own = list.filter(e => e.line >= k.spot[0] && e.line < k.spot[1]); if (!own.length) continue;
+    const at = list.indexOf(own[0]); list.splice(at, own.length, k.port = el('div', {className: 'todo'}, ...own)); k.port.line = own[0].line;
+  }
+  return list;
+}
 function nodeEl(n) {
   const long = n.t.length > 40;
-  const card = n.t ? el('button', {type: 'button', className: 'card', onclick: () => show(n)}, el('span', {}, n.t)) : null;
-  const time = day(n.at);
+  const card = n.t || n.why ? el('button', {type: 'button', className: 'card', onclick: () => show(n)}, n.k === 'reply' ? el('div', {className: 'md'}, ...marked(n)) : el('span', {}, n.t || n.why)) : null;
+  const time = n.k === 'act' ? `하실 일 ${n.no}`.replace(/\D+$/, '') : day(n.at);
+  if (n.k === 'act') return el('article', {className: 'node act', id: n.id}, el('h3', {}, el('i', {className: 'dot'}, icon('act')), el('span', {className: 'tag'}, KIND.act, el('small', {}, time))), deeds(n), files(n));
   return el('article', {className: 'node ' + n.k, id: n.id},
     el('h3', {}, el('i', {className: 'dot'}, icon(n.k)), el('span', {className: 'tag'}, KIND[n.k], time ? el('small', {}, time) : null)),
     card && D.said?.[n.id] ? el('div', {className: 'body'}, card, sortEl(n)) : card, files(n));
+}
+
+const rich = (t, live) => el('div', {className: 'md'}, ...md(t, live));
+const nth = (n, i) => [parseInt(n.no) || null, i + 1].filter(Boolean).join('-'); // 하실 일 3 의 둘째 행동 = 3-2
+const saidOf = n => kids(n).find(k => k.held); // 그 묶음 안에 앉은 말씀
+function deeds(n, live) { // 사용자행동: 하실 일 → 실제로 하신 것. 여럿이면 실행한 순서로 번호를 단다
+  const many = n.acts.length > 1;
+  return el('div', {className: 'deeds' + (many ? ' many' : '')}, many && !n.acts[0].todo ? el('div', {className: 'task'}, rich(n.t, live)) : null, ...n.acts.map((a, i) => {
+    const what = [a.todo ? rich(a.todo, live) : null, a.code ? rich('```\n' + a.code + '\n```', live) : null, a.say ? rich(`「${a.say}」 라고 말씀하기`) : null].filter(Boolean);
+    const row = el('div', {className: 'deed', 'data-v': valOf(a, 'did') || '', 'data-n': a.n}, many ? el('i', {}, nth(n, i)) : null, el('div', {className: 'card'},
+      live ? el('div', {}, ...what) : el('button', {type: 'button', onclick: () => show(n)}, ...what), a.note ? el('div', {className: 'real'}, el('small', {}, '실제로 하신 것'), rich(a.note, live)) : null, sortEl(n, a)));
+    row.say = !!a.say;
+    return row;
+  }));
 }
 
 // ---------- 말씀 분류: 카드 안의 갈래 네 칸과 작업 종류 네 칸 ----------
@@ -470,9 +588,34 @@ const BINS = { // 분류 묶음. 한 묶음을 더하면 카드의 칸 · 메뉴
   bin: {put: ['결과물에', '문장이나 값으로 실제 들어갈 내용'], keep: ['지키기', '이렇게 만들라는 조건'], own: ['우리끼리', '까닭 · 속사정 — 결과물에 보이면 안 됨'], side: ['따로', '기능 · 질문처럼 결과물과 상관없는 일']},
   job: {base: ['백그라운드', '지금 쓰고 있는 기반 시스템을 고치는 일'], work: ['프로젝트', '이 프로젝트를 직접 하는 일'], gain: ['기능보완', '모자란 기능을 새로 만들거나 밖에서 가져오는 일'], grow: ['진화', '고치고 보완한 것을 깃허브의 새 버전으로 올리는 일']}
 };
-const SIDES = {bin: '말씀 갈래', job: '작업 종류'}, sideOf = v => Object.keys(BINS).find(side => v in BINS[side]), nameOf = v => BINS[sideOf(v)][v][0];
+const DEED = {did: {same: ['그대로 함', '답에 적힌 대로 하셨음'], other: ['다르게 함', '다른 곳이나 다른 방법으로 하셨음'], skip: ['안 함', '건너뛰었거나 잊으셨음']}}, SETS = {...BINS, ...DEED};
+const GUIDE = { // 설명서 탭: 묶음마다 [어디에 보이나, 무엇인가, 셋째 줄 이름, {칸: [뜻, 예, 셋째 줄]}]. 칸을 더하면 여기에도 적는다(화면 시험이 빠진 칸을 잡는다)
+  bin: ['말씀 카드의 윗줄', 'AI 가 말씀을 뜻 덩어리로 나누고, 덩어리마다 네 칸 가운데 하나에 넣습니다. 초록 체크가 붙은 칸이 그 말씀이 들어간 칸이고, 덩어리가 여럿이면 체크도 여럿입니다.', '결과물에는', {
+    put: ['결과물(보고서 · 강의 자료처럼 만들어 내는 것)에 문장이나 값으로 실제로 들어갈 내용', '「표 제목은 교과목 현황으로 해 줘」', '그대로 들어갑니다'],
+    keep: ['이렇게 만들라는 조건. 지켜서 만들지만 그 말 자체를 적지는 않습니다', '「개조식 끝의 마침표는 모두 빼 줘」', '말은 안 보이고 지킨 모습만 보입니다'],
+    own: ['왜 그렇게 하는지 까닭 · 속사정 · 판단 기준. 대표님과 AI 만 아는 내용입니다', '「예산이 모자라서 이 항목을 넣는 거야」', '보이면 안 됩니다. 새어 나가면 검사가 막습니다'],
+    side: ['기능 · 프로그램 · 질문처럼 결과물과 상관없는 일', '「현황판에 폴더 열기도 만들어 줘」', '들어가지 않습니다']}],
+  job: ['말씀 카드의 아랫줄', '그 말씀이 어떤 일을 시키는지 넷 가운데 하나로 적습니다.', '무엇이 바뀌나', {
+    base: ['쓰다가 마음에 안 들거나 안 되어, 지금 쓰고 있는 바탕 도구(현황판 · 말씀 나누기 같은 것)를 고치는 일', '「답변 카드가 나뉘지 않게 고쳐 줘」', '바탕 도구가 바뀝니다'],
+    work: ['이 프로젝트의 결과물을 직접 만들거나 고치는 일', '「3장 표의 순서를 바꿔 줘」', '결과물이 바뀝니다'],
+    gain: ['지금 도구로 모자라 새 기능을 만들거나 밖에서 가져와 쓰는 일', '「한글 문서를 바로 읽는 기능을 붙여 줘」', '할 수 있는 일이 늘어납니다'],
+    grow: ['고치고 보완한 것을 깃허브의 새 버전으로 올리는 일', '「main 에 합치고 공개 레포에도 올려 줘」', '다른 프로젝트와 다른 PC 도 새 버전을 씁니다']}],
+  did: ['사용자행동 카드', '답에 「대표님이 하실 일」 이 있으면 항목마다 오른쪽에 이 카드가 생기고, 실제로 하셨는지를 적습니다. 아무 칸에도 체크가 없으면 아직 모르는 것이고, 전구가 켜진 카드가 다음에 하실 일입니다.', '카드에는', {
+    same: ['답에 적힌 대로 하셨음', '적힌 명령을 그 자리에서 그대로 실행하심', '초록 체크'],
+    other: ['다른 곳이나 다른 방법으로 하셨음', '알려 드린 폴더 대신 다른 폴더로 옮겨서 실행하심', '보라 체크. 그 아래 보라 줄 옆에 실제로 하신 것을 적습니다'],
+    skip: ['건너뛰었거나 잊으셨음', '닫으라는 탭을 닫지 않으심', '빨강 체크']}]
+};
+const HOWN = {go: '이어감', new: '새 일', join: '합침', ok: '확인하심', answered: '답함', moved: '넘어가심', quit: '그만두심'}; // 줄을 열고 · 잇고 · 닫는 판단(R210) — 카드를 누르면 맨 위에 까닭과 함께 보인다
+const PLACES = [ // 설명서 「줄과 자리」: [이름, 언제, 현황판에서는]
+  ['새 일', '다른 목표 · 다른 결과물을 시키실 때, 앞 일을 마치고 다른 단계를 시작하실 때(셋팅을 마치고 작업을 시작할 때 같은)', '새 줄 맨 앞의 말씀부터 시작합니다'],
+  ['이어감', '앞 답이 여쭌 것 · 정해 주실 것 · 하실 일에 대한 말씀, 앞 답의 결과를 고치거나 더하라는 말씀', '앞 카드 오른쪽에 붙습니다'],
+  ['합침', '여러 일을 함께 이어받는 말씀(「표 일과 보고서 일을 합쳐 정리해 줘」 같은)', '여러 줄에서 선이 모여 들어옵니다'],
+  ['끝', '사용자가 됐다고 하셨을 때(확인하심), 물음 하나에 답하고 끝난 일(답함), 결과를 두고 다른 일로 넘어가셨을 때(넘어가심). AI 가 다 했다고 여기는 것만으로는 닫지 않습니다', '줄 끝에 끝 카드와 닫은 까닭이 붙고 전구가 꺼집니다'],
+  ['그만', '사용자가 그 일을 그만두라고 하셨을 때(그만두심)', '줄 끝에 그만둠 카드와 까닭이 붙습니다']];
+const SIDES = {bin: '말씀 갈래', job: '작업 종류', did: '하셨는지'}, sideOf = v => Object.keys(SETS).find(side => v in SETS[side]), nameOf = v => SETS[sideOf(v)][v][0];
 const MOVED = 'project-board.said:' + location.pathname;
-const pieces = new Map(Object.values(D.said || {}).flat().map(p => [p.n, p])), moved = new Map(); // moved: 누르셨지만 아직 기록에 옮기지 않은 것 「번호 묶음」 → 칸
+const pieces = new Map([...Object.values(D.said || {}).flat(), ...D.nodes.flatMap(n => n.acts || [])].map(p => [p.n, p])), moved = new Map(); // moved: 누르셨지만 아직 기록에 옮기지 않은 것 「번호 묶음」 → 칸
+const idOf = x => pieces.has(+x) ? +x : x; // 말씀 조각은 수, 사용자행동은 「A05.2」
 const asks = p => p.ask && !moved.has(p.n + ' bin'), valOf = (p, side) => moved.get(p.n + ' ' + side) || p[side];
 try { for (const [n, v] of JSON.parse(localStorage.getItem(MOVED)) || []) { const p = pieces.get(n), side = sideOf(v); if (p && side && (p[side] !== v || side === 'bin' && p.ask)) moved.set(n + ' ' + side, v); } } catch { /* 처음이거나 깨진 기억 */ }
 const wire = location.protocol === 'http:' ? (() => { const k = /^#k=([\w-]+)/.exec(location.hash)?.[1]; try { if (k) { sessionStorage.setItem(MOVED, k); history.replaceState(null, '', location.pathname); } return k || sessionStorage.getItem(MOVED); } catch { return k; } })() : null; // sayings.py serve 로 열었으면 누르는 대로 저장한다
@@ -492,8 +635,8 @@ function dress(n) { // 항목별로 보는 동안에는 그 조각의 글만 적
 }
 function sortEl(n, one) { // one: 자세히에서 한 조각. 없으면 그 카드에 보이는 조각 모두 — 여럿이면 자세히에서 조각마다 고친다
   const list = one ? [one] : n.parts || D.said[n.id];
-  return el('div', {className: 'sort', 'data-one': one?.n}, ...Object.entries(BINS).map(([side, cells]) => {
-    const on = new Set(list.map(p => valOf(p, side))), p = list[0], why = list.length > 1 ? `${list.length}조각으로 나눔 — 누르면 조각마다 고칠 수 있습니다` : moved.has(p.n + ' ' + side) || (side === 'bin' ? p.by !== 'AI' : p[side + '_by'] === '사용자') ? '직접 정하심' : side === 'bin' && p.why || '';
+  return el('div', {className: 'sort', 'data-one': one?.n}, ...Object.entries(n.acts ? DEED : BINS).map(([side, cells]) => {
+    const on = new Set(list.map(p => valOf(p, side))), p = list[0], why = list.length > 1 ? `${list.length}조각으로 나눔 — 누르면 조각마다 고칠 수 있습니다` : moved.has(p.n + ' ' + side) || (side === 'bin' ? p.by !== 'AI' : p[side + '_by'] === '사용자') && side !== 'did' ? '직접 정하심' : side === 'bin' && p.why || '';
     return el('div', {className: 'bins', role: 'group', 'aria-label': SIDES[side]}, ...Object.entries(cells).map(([k, [name, about]]) =>
       el('button', {type: 'button', className: side === 'bin' && list.some(p => asks(p) && p.bin === k) ? 'doubt' : '', 'data-v': k, 'aria-pressed': String(on.has(k)), title: [`${name} — ${about}`, on.has(k) ? why : ''].filter(Boolean).join('\n'), onclick: () => list.length > 1 ? show(n) : put(n, p, k)}, on.has(k) ? icon('done') : null, name)));
   }));
@@ -502,7 +645,7 @@ async function put(n, p, v) {
   const side = sideOf(v), key = p.n + ' ' + side, sure = side === 'bin' && asks(p);
   if (v === valOf(p, side) && !sure) return;
   let done = false;
-  if (wire) try {
+  if (wire && side !== 'did') try {
     const r = await fetch('/fix', {method: 'POST', headers: {'X-Said-Key': wire}, body: JSON.stringify({n: p.n, [side]: v})}), got = await r.json();
     if (!r.ok) throw new Error(got.error);
     Object.assign(p, side === 'bin' ? {bin: v, by: '사용자', ask: false} : {[side]: v, [side + '_by']: '사용자'}); moved.delete(key); done = true; toast(`「${nameOf(v)}」 로 저장했습니다`);
@@ -511,9 +654,9 @@ async function put(n, p, v) {
   sorted(n);
 }
 function sorted(n) { // 누른 것을 카드 · 자세히 · 메뉴의 수 · 아래 띠에 함께 보인다. 항목별로 보는 중이어도 누른 카드는 그대로 둔다
-  try { localStorage.setItem(MOVED, JSON.stringify([...moved].map(([k, v]) => [+k.split(' ')[0], v]))); } catch { /* 이번에만 */ }
+  try { localStorage.setItem(MOVED, JSON.stringify([...moved].map(([k, v]) => [idOf(k.split(' ')[0]), v]))); } catch { /* 이번에만 */ }
   const at = document.activeElement?.closest('.sort'), v = document.activeElement?.dataset?.v, one = at?.getAttribute('data-one');
-  for (const b of document.querySelectorAll(`[id="${n.id}"] .sort,#sheet .sort`)) { const k = b.getAttribute('data-one'), fresh = sortEl(n, k ? pieces.get(+k) : null); b.replaceWith(fresh); if (b === at && k === one) fresh.querySelector(`[data-v=${v}]`).focus({preventScroll: true}); }
+  for (const b of document.querySelectorAll(`[id="${n.id}"] .sort,#sheet .sort`)) { const k = b.getAttribute('data-one'), fresh = sortEl(n, k ? pieces.get(idOf(k)) : null); if (n.acts) b.closest('.deed').dataset.v = valOf(pieces.get(k), 'did') || ''; b.replaceWith(fresh); if (b === at && k === one) fresh.querySelector(`[data-v=${v}]`).focus({preventScroll: true}); }
   if (view === 'flow') menu();
   basket();
 }
@@ -522,9 +665,13 @@ function basket() {
   const box = tray, list = [...moved].map(([k, v]) => `${k.split(' ')[0]} ${nameOf(v)}`).join(', ');
   (moved.size && $('#sheet').open && $('#sheet footer') || $('#said')).before(box); // 자세히가 열려 있으면 그 아래 단추 줄 위에 자리를 잡는다
   box.hidden = !moved.size;
-  box.replaceChildren(el('span', {}, '옮기신 말씀 ', el('b', {}, String(moved.size)), ' — 복사해 대화창에 붙여 주시면 그대로 고칩니다'), el('div', {},
-    el('button', {type: 'button', onclick: () => { moved.clear(); for (const n of D.nodes) if (D.said[n.id]) n.el?.querySelector('.sort')?.replaceWith(sortEl(n)); $('#sheet').open && $('#sheet').close(); sorted(D.nodes[0]); }}, '모두 되돌리기'),
+  box.replaceChildren(el('span', {}, '누르신 것 ', el('b', {}, String(moved.size)), ' — 복사해 대화창에 붙여 주시면 그대로 고칩니다'), el('div', {},
+    el('button', {type: 'button', onclick: () => { moved.clear(); for (const n of D.nodes) if (n.acts) { n.el?.querySelector('.deeds').replaceWith(deeds(n)); seatSaid(n); } else if (D.said?.[n.id]) n.el?.querySelector('.sort')?.replaceWith(sortEl(n)); $('#sheet').open && $('#sheet').close(); sorted(D.nodes[0]); }}, '모두 되돌리기'),
     el('button', {type: 'button', className: 'go', onclick: e => { copy(list, '복사했습니다 — 대화창에 붙여 주세요'); e.target.textContent = '복사했습니다'; }}, '복사')));
+}
+function seatSaid(n) { // 「…」라고 하신 말씀이 이어졌으면 그 행동은 말씀 카드가 대신한다
+  const s = saidOf(n); for (const r of n.el.querySelectorAll('.deed')) if (r.say) r.hidden = !!s;
+  if (s && !s.el.querySelector('.tag b')) s.el.querySelector('.tag').prepend(el('b', {}, nth(n, n.acts.length - 1)));
 }
 function seat(list) { // 윗줄 네 칸을 글의 마지막 줄 빈자리에 넣는다. 자리가 모자라면 한 줄을 더 준다
   const own = list.map(n => [n.el.querySelector('.card'), n.el.querySelector('.sort')]).filter(x => x[0] && x[1]);
@@ -553,86 +700,106 @@ function threadEl(t) {
   return t.el;
 }
 function arrange(t, width, base) { // 폭을 받아 카드 자리를 정하고 높이를 돌려준다
-  const colW = !base ? width - PAD - (t.cols > 1 ? GX + 20 : PAD) : Math.min(2 * COL, Math.max(base, (width - 2 * PAD - (t.span - 1) * GX) / t.span)), x = c => PAD + c * (colW + GX);
+  const colW = !base ? width - PAD - (t.cols > 1 ? GX + 20 : PAD) : Math.min(2 * COL, Math.max(base, (width - 2 * PAD - (t.span - 1) * GX) / t.span)), units = c => t.size.slice(0, c).reduce((a, b) => a + b, 0), x = c => PAD + units(c) * (colW + GX), wide = c => t.size[c] * (colW + GX) - GX;
   t.el.style.width = width + 'px';
   t.el.classList.toggle('flat', t.flat); t.el.classList.toggle('lit', t.flat && !!t.open.length);
   t.el.querySelectorAll('.fold').forEach(e => e.remove());
   if (!free()) t.el.firstChild.prepend(knob(t.flat && t.nodes, {onclick: () => change(() => fold.flat[t.flat ? 'delete' : 'add'](t.key), t)}));
   if (t.flat) { t.lit = false; t.spot = null; t.step = 1; t.tall = () => t.el.firstChild.offsetHeight + 16; return; }
   if (t.front.length) t.el.querySelector('h2').after(knob(t.front, {className: 'front', onclick: () => change(() => delete fold.head[t.key], t, starts(t)[0])}));
-  for (const n of t.nodes) { n.el.hidden = !n.seen; n.el.style.width = colW + 'px'; n.kids = []; n.up = 0; n.down = 0; }
+  for (const n of t.nodes) { n.el.hidden = !n.seen; n.el.style.width = (n.seen ? wide(n.c) : colW) + 'px'; n.kids = []; n.up = 0; n.down = 0; }
   for (const n of t.seen) {
     const off = fold.shut.has(tail(n)), list = off && lost(kids(n).filter(k => !k.seen));
     if (!free() && kids(n).length && (off ? list.length : gain(t, [tail(n)]))) n.el.firstChild.append(knob(list, {onclick: e => change(() => { (off ? unshut : shut)([tail(n)]); if (off && e.shiftKey) unshut(marks(behind(n))); }, t, n)}));
-    const span = n.el.querySelector('.card span');
+    const span = n.el.querySelector('.card>span,.card>.md');
     n.el.querySelector('.more')?.remove();
     if (span && (n.cut || span.scrollHeight > span.clientHeight + 2)) n.el.querySelector('.card').append(el('b', {className: 'more'}, '전체 보기'));
   }
-  if (D.said) seat(t.seen);
+  for (const n of t.seen) if (n.acts) seatSaid(n);
+  if (D.said) seat(t.seen.filter(n => D.said[n.id]));
   for (const n of t.seen) n.h = n.el.offsetHeight;
+  for (const n of t.seen) { // port: 답변 글에서 그 항목이 있는 자리(선이 나오는 곳) · all: 묶음 안의 말씀까지 친 키
+    const s = n.acts && saidOf(n), p = n.in[0]; n.all = s ? n.h + 12 + s.h : 0; if (s) { n.down = 14; n.up = 12; } else if (n.acts?.length > 1) { n.down = 14; n.up = 12; }
+    if (n.acts && p) { const box = n.port, a = box && p.el.contains(box) ? box.getBoundingClientRect() : null, from = p.el.getBoundingClientRect(); n.mouth = a && a.height ? {x: a.right - from.left, y: Math.min(a.top - from.top + Math.min(21, a.height / 2), p.h - 14)} : {x: 17, y: 17}; }
+  }
   // 건너뛰는 이음선의 자리(빈 칸)까지 넣어 나무를 만든다
   const edges = [], roots = [], plus = [];
   for (const k of t.nodes) {
-    if (!k.seen && !t.plus.includes(k)) continue;
+    if (!k.seen && !t.plus.includes(k) || k.held) continue;
     const n = k.seen ? k : {c: k.c, h: (lost([k]).some(isOpen) ? 46 : 40) - ROW, kids: [], up: 0, down: 0, in: k.in, who: k};
     if (!k.seen) plus.push(n);
     if (!n.in.length) roots.push(n);
     n.in.forEach((p, i) => {
-      const way = [p];
-      let at = p;
-      for (let c = p.c + 1; c < n.c; c++) { const v = {c, h: HEAD, kids: [], up: 0, down: 0, who: i ? null : k, lane: true}; if (at === p) at.kids.unshift(v); else at.kids.push(v); way.push(v); at = v; }
+      const way = [p], host = p.held ? p.in[0] : p; // 묶음 안의 말씀에서 이어지는 것은 그 묶음에 붙는다
+      let at = host;
+      for (let c = p.c + 1; c < n.c; c++) { const v = {c, h: HEAD, kids: [], up: 0, down: 0, who: i ? null : k, lane: true}; if (at === host) at.kids.unshift(v); else at.kids.push(v); way.push(v); at = v; }
       if (!i) at.kids.push(n);
       way.push(n); edges.push({way, n: k, e: key(p, k)});
     });
   }
   for (const n of t.seen) {
     const far = n.kids.map(k => k.who || k).filter(k => k.id), i = n.kids.findIndex(k => (k.who || k) === (sieved() && far.length ? far.reduce((a, k) => k.far > a.far ? k : a) : n.top)); if (i > 0) n.kids.unshift(...n.kids.splice(i, 1)); // 가장 멀리 이어지는 본줄을 맨 윗줄에 곧게 둔다 — 접어도 차례는 그대로다
+    const deed = k => (k.who || k).k === 'act' && !k.lane, nth = k => deed(k) ? 1 + (k.who || k).spot[0] : 0;
+    n.kids.sort((a, b) => nth(a) - nth(b)); // 하실 일은 답에 적힌 순서대로
     let row = null, many = 0;
     n.kids = n.kids.filter(s => { // 나란히 접힌 줄은 + 를 옆으로 모아 한 줄만 쓴다
-      if (!s.who || s.lane || s.in.length > 1) { row = null; return true; }
+      if (!s.who || s.lane || s.in.length > 1 || deed(s)) { row = null; return true; }
       if (!row || (many + 1) * 44 > colW) { row = s; many = 1; return true; }
       s.row = row; s.dx = 44 * many++; row.h = Math.max(row.h, s.h); edges.find(g => g.way[1] === s).way = [row, s]; return false;
     });
   }
   // 안 끝난 곳의 테두리가 감쌀 묶음: 마지막 카드에서 그 말씀까지, 한 줄로 이어진 만큼
-  const zones = t.open.filter(n => n.seen).map(leaf => { const z = [leaf]; let n = leaf; while (width > 2 * (colW + GX) && n.k !== 'say' && n.in.length === 1) { const p = n.in[0]; if (p.kids[0] !== n) break; z.unshift(n = p); if (z.length >= Math.min(4, Math.floor(width / (colW + GX)))) break; } return z; });
+  const zones = t.open.filter(n => n.seen).map(leaf => { const z = [leaf]; let n = leaf; while (width > 2 * (colW + GX) && n.k !== 'say' && n.in.length === 1) { const p = n.in[0]; if (p.kids[0] !== n || p.held) break; z.unshift(n = p); if (z.length >= Math.min(4, Math.floor(width / (colW + GX)))) break; } return z; });
   for (const z of zones) for (const n of z) { n.up = LIFT; n.down = 20; }
   const lay = it => {
-    const top = {[it.c]: -it.up}, bot = {[it.c]: it.h + it.down}, out = [[it, 0]];
-    for (const k of it.kids) {
-      const s = lay(k); let d = 0;
+    const top = {[it.c]: -it.up}, bot = {[it.c]: (it.all || it.h) + it.down}, out = [[it, 0]];
+    const put = (k, want) => {
+      const s = lay(k); let d = typeof want === 'function' ? want(Math.max(...Object.values(s.bot))) : want;
       for (const c in s.top) if (c in bot) d = Math.max(d, bot[c] + ROW - s.top[c]);
       for (const c in s.top) { top[c] = Math.min(top[c] ?? Infinity, s.top[c] + d); bot[c] = Math.max(bot[c] ?? -Infinity, s.bot[c] + d); }
       for (const [n, y] of s.out) out.push([n, y + d]);
+      return d;
+    };
+    const later = [];
+    for (const k of it.kids) {
+      const who = k.who || k;
+      if (who.k !== 'act' || k.lane || !who.mouth) { put(k, 0); continue; }
+      const kids = k.kids; k.kids = []; // 사용자행동은 답변 글의 그 항목 높이에 놓고, 거기서 이어지는 것은 뒤에 따로 놓는다
+      const d = put(k, base ? Math.max(0, who.mouth.y - 17) : 0); // 한 칸씩 보는 휴대폰에서는 높이를 맞춰도 나란히 보이지 않으므로 위부터 쌓는다
+      k.kids = kids;
+      for (const g of kids) later.push([g, d + (k.all ? k.h + 12 : 0)]);
     }
+    for (const [g, d] of later) put(g, tall => Math.max(0, Math.min(d, Math.max(...Object.values(bot)) - tall))); // 나란히 놓되, 판이 아래로 길어질 만큼이면 위로 올린다
     return {top, bot, out};
   };
   const all = lay({c: -1, h: 0, up: 0, down: 0, kids: roots});
   const y0 = LIFT + 4;
   for (const [it, y] of all.out) { it.x = x(it.c); it.y = y + y0; }
+  for (const n of t.seen) if (n.held) { const p = n.in[0]; n.x = p.x; n.y = p.y + p.h + 12; }
+  for (const g of edges) { const p = g.way[0], who = g.n; if (who.k === 'act' && who.mouth) g.way[0] = {id: p.id, c: p.c, h: 0, x: p.x + who.mouth.x - 17, y: p.y + who.mouth.y - 17}; }
   for (const s of plus) if (s.row) { s.x = s.row.x + s.dx; s.y = s.row.y; }
   t.lit = t.open.some(n => n.seen && n.y === y0); // 맨 윗줄에 전구가 있나
-  const W = 2 * PAD + t.cols * colW + (t.cols - 1) * GX, bottoms = Array(t.cols).fill(0);
-  for (const n of [...t.seen, ...plus]) bottoms[n.c] = Math.max(bottoms[n.c], n.y + Math.max(n.h, 34) + n.down);
+  const W = 2 * PAD + units(t.cols) * (colW + GX) - GX, bottoms = Array(t.cols).fill(0);
+  for (const n of [...t.seen, ...plus]) bottoms[n.c] = Math.max(bottoms[n.c], n.y + Math.max(n.all || n.h, 34) + n.down);
   const H = Math.max(...bottoms) + 22;
   t.canvas.style.cssText = `width:${W}px;height:${H}px`;
   t.tall = () => { // 지금 보이는 칸까지만 높이를 잡는다 — 옆으로 밀면 따라 바뀐다
     const from = t.track.scrollLeft + 8, to = t.track.scrollLeft + width - 8;
-    return t.el.firstChild.offsetHeight + 22 - (t.trim ? LIFT - 6 : 0) + Math.max(HEAD, ...bottoms.filter((b, c) => x(c) < to && x(c) + colW > from));
+    return t.el.firstChild.offsetHeight + 22 - (t.trim ? LIFT - 6 : 0) + Math.max(HEAD, ...bottoms.filter((b, c) => x(c) < to && x(c) + wide(c) > from));
   };
   for (const n of t.seen) { n.el.style.left = n.x + 'px'; n.el.style.top = n.y + 'px'; n.el.classList.remove('zoned'); }
   t.canvas.querySelectorAll(':scope>svg,.bulb').forEach(e => e.remove());
   const art = svg('svg', {width: W, height: H, 'aria-hidden': 'true'}), live = new Set(zones.flatMap(z => z.slice(1)));
-  t.spot = null; t.step = colW + GX;
+  t.spot = null; t.step = colW + GX; t.unit = units;
   zones.forEach(z => {
     const same = z.filter(n => n.y === z[z.length - 1].y), m = Math.min(14, GX / 2 - 8), pts = [], first = same[0], end = same[same.length - 1];
     for (const n of same) n.el.classList.add('zoned');
     const top = first.y - 20;
-    t.spot = [first.c, end.x + colW + m];
-    pts.push([first.x - m, top], [end.x + colW + m, top]);
+    t.spot = [units(first.c), end.x + wide(end.c) + m];
+    pts.push([first.x - m, top], [end.x + wide(end.c) + m, top]);
     const foot = n => n.y + n.h + m;
     for (let k = same.length - 1; k >= 0; k--) { // 아래 변은 카드 길이를 따라 계단으로 — 꺾이는 자리는 갈래 선이 내려가는 길을 비켜 앞 카드 쪽에 둔다
-      const n = same[k], b = foot(n), r = n.x + colW + m;
+      const n = same[k], b = foot(n), r = n.x + wide(n.c) + m;
       if (k < same.length - 1) pts.push([r, foot(same[k + 1])]);
       pts.push([r, b]);
     }
@@ -643,6 +810,13 @@ function arrange(t, width, base) { // 폭을 받아 카드 자리를 정하고 �
     bulb.style.cssText = `left:${Math.max(2, first.x - m - 12)}px;top:${top - 25}px;max-width:${colW + 30}px`;
     t.canvas.append(bulb);
   });
+  for (const n of t.seen) if (n.acts) { // 이어진 행동들: 세로선으로 잇고 점선으로 묶는다
+    const s = saidOf(n), marks = n.el.querySelectorAll('.deed:not([hidden])>i'), last = marks[marks.length - 1];
+    if (!s && !last) continue;
+    const end = s ? s.y + 17 : n.y + last.parentNode.offsetTop + 22, m = 13, foot = n.y + (n.all || n.h) + m;
+    art.append(svg('path', {class: 'rail', d: `M${n.x + 17},${n.y + 17}V${end}`}));
+    if (!live.has(n) && !zones.some(z => z.includes(n))) art.append(svg('path', {class: 'pack', d: rounded([[n.x - m, n.y - 9], [n.x + wide(n.c) + m, n.y - 9], [n.x + wide(n.c) + m, foot], [n.x - m, foot]], 14)}));
+  }
   const aside = lanes(edges);
   for (const {way, n, e} of edges.sort((a, b) => live.has(a.n) - live.has(b.n))) {
     const pts = [[way[0].x + 17, way[0].y + 17]];
@@ -655,9 +829,9 @@ function arrange(t, width, base) { // 폭을 받아 카드 자리를 정하고 �
     const b = knob(list, {className: 'twig', 'data-n': n.id, 'data-e': key(n.in[0], n), onclick: e => change(() => { (list ? unshut : shut)([n.id]); if (list && e.shiftKey) unshut(marks(behind(n))); }, t, n)});
     b.style.cssText = `left:${it.x + dx}px;top:${it.y + dy}px`; t.canvas.append(b);
   };
-  if (!free()) for (const n of t.seen) if (n.in.length && (n.in.length > 1 || kids(n.in[0]).length > 1)) twig(n, n, null, -36, -3); // 갈라지거나 모이는 줄마다 하나씩
+  if (!free()) for (const n of t.seen) if (n.in.length && !n.held && !n.acts && (n.in.length > 1 || kids(n.in[0]).length > 1)) twig(n, n, null, -36, -3); // 갈라지거나 모이는 줄마다 하나씩
   for (const s of plus) twig(s.who, s, lost([s.who]), -3, -3);
-  for (const n of t.seen) if (n.el.querySelector('h3 .fold.shut')) art.append(svg('path', {class: 'rail', d: `M${n.x + 17},${n.y + 17}H${n.x + colW - 20}`}));
+  for (const n of t.seen) if (n.el.querySelector('h3 .fold.shut')) art.append(svg('path', {class: 'rail', d: `M${n.x + 17},${n.y + 17}H${n.x + wide(n.c) - 20}`}));
   t.canvas.prepend(art);
   t.track.classList.toggle('wide', W > width + 2);
 }
@@ -704,7 +878,7 @@ function pan(t) { // 잡아끌기 · 좌우 단추
   const go = s => el('button', {type: 'button', className: s < 0 ? 'l' : 'r', 'aria-label': s < 0 ? '앞쪽 보기' : '뒤쪽 보기', onclick: () => { const {scrollLeft: x, clientWidth: w} = t.track; t.track.scrollTo({left: t.step * (Math.round(x / t.step) + s * Math.max(1, Math.floor(w / t.step) - 1)), behavior: calm()}); }}, icon('go'));
   let still;
   const l = go(-1), r = go(1), spot = el('b', {}), both = el('div', {className: 'slides'}, l, spot, r);
-  t.edge = () => { if (t.flat) { both.hidden = true; return; } const {scrollLeft: s, scrollWidth: w, clientWidth: c} = t.track; t.left = s; both.hidden = w < c + 8; spot.textContent = `${Math.min(t.cols, Math.round((s + c) / t.step))} / ${t.cols}`; l.disabled = s < 8; r.disabled = s + c > w - 8; };
+  t.edge = () => { if (t.flat) { both.hidden = true; return; } const {scrollLeft: s, scrollWidth: w, clientWidth: c} = t.track; t.left = s; both.hidden = w < c + 8; spot.textContent = `${t.size.filter((_, k) => t.unit(k + 1) <= Math.round((s + c) / t.step)).length} / ${t.cols}`; l.disabled = s < 8; r.disabled = s + c > w - 8; };
   t.track.addEventListener('scroll', () => { if (!t.el.isConnected) return; t.edge(); clearTimeout(still); still = setTimeout(settle, 140); }, {passive: true});
   t.el.firstChild.append(both);
 }
@@ -714,7 +888,7 @@ let view = 'flow', pick = 'all', doc = null;
 const PICKS = {all: ['모두', () => true], open: ['안 끝난 일', t => t.open.length], mine: ['내 차례', t => t.open.some(mine)], done: ['끝난 일', t => !t.open.length]};
 let shown = [];
 const word = () => $('#find').value.trim().toLowerCase();
-const says = n => (n.t + ' ' + (n.name || '')).toLowerCase().includes(word()), hit = n => kept(n) && says(n);
+const says = n => (n.t + ' ' + (n.name || '') + (n.acts || []).map(a => ` ${a.code || ''} ${a.note || ''}`).join('')).toLowerCase().includes(word()), hit = n => kept(n) && says(n);
 const asked = (t, test = says) => !word() || t.name.toLowerCase().includes(word()) || t.nodes.some(test);
 const wanted = () => threads.filter(t => asked(t, hit) && (!sieved() || t.nodes.some(n => n.k === 'say' && holds(n))));
 // 정렬: 위에서부터 먼저 따르는 줄 [{by, down}]. 없으면 기본(안 끝난 일 먼저, 그 안에서 최신부터). 분류 묶음(BINS)이 늘면 정렬 항목도 저절로 는다
@@ -777,6 +951,7 @@ function flow() {
   shown = []; // 자리를 정한 차례
   let box = $('#flow');
   if (!box) { box = el('div', {id: 'flow'}); $('#main').replaceChildren(box); }
+  CAP = Math.max(1, Math.floor((box.clientWidth + GAP) / (COL + GAP + 48)));
   for (const t of threads) { if (!t.el) threadEl(t); sift(t); for (const n of t.seen) dress(n); }
   box.classList.toggle('brief', fold.brief && !want);
   box.style.setProperty('--bar', $('.top').offsetHeight + 'px'); // 긴 판을 내려 보아도 그 일의 이름은 위에 남는다
@@ -788,7 +963,7 @@ function flow() {
     for (const {by} of rules || []) if (by in BINS) { const all = most(t, by); if (all.length) t.el.querySelector('header .slides').before(el('span', {className: 'by', title: all.map(x => `${x[1]} ${x[2]}`).join(' · ')}, `${all[0][1]} ${all[0][2]}`)); }
   }
   for (const t of list) { t.el.classList.toggle('seek', !!want && t.nodes.some(hit)); for (const n of t.nodes) n.el.classList.toggle('found', !!want && hit(n)); }
-  const full = box.clientWidth, cap = Math.max(1, Math.floor((full + GAP) / (COL + GAP + 48))), unit = (full - (cap - 1) * GAP) / cap;
+  const full = box.clientWidth, cap = CAP, unit = (full - (cap - 1) * GAP) / cap;
   [PAD, GX] = cap === 1 ? [16, 32] : [24, GAP + 48];
   const sky = Array(cap).fill(0), rest = [...list], need = t => t.flat ? 1 : Math.min(cap, t.span);
   while (rest.length) {
@@ -803,7 +978,7 @@ function flow() {
     if (!(rules ? rest.slice(0, 1) : rest).some(o => need(o) <= b - a - u)) u = b - a; // 남는 폭을 쓸 실이 없으면 이 실이 넓어진다
     arrange(t, u * unit + (u - 1) * GAP, cap > 1 && unit - 2 * PAD); t.row = y; t.trim = false;
     const f = want && t.seen.find(hit);
-    t.track.scrollLeft = f ? t.step * Math.max(0, f.c - 1) : t.left ?? (t.spot ? t.step * Math.min(t.spot[0], Math.ceil((t.spot[1] - t.track.clientWidth) / t.step)) : 0); // 처음에는 안 끝난 곳이 보이게, 칸 단위로
+    t.track.scrollLeft = f ? t.step * t.unit(Math.max(0, f.c - 1)) : t.left ?? (t.spot ? t.step * Math.min(t.spot[0], Math.ceil((t.spot[1] - t.track.clientWidth) / t.step)) : 0); // 처음에는 안 끝난 곳이 보이게, 칸 단위로
     t.edge();
     t.el.style.left = a * (unit + GAP) + 'px'; t.at = [a, a + u]; shown.push(t);
     for (let k = a; k < a + u; k++) sky[k] = y + t.tall() + GAP;
@@ -845,7 +1020,8 @@ function show(n) {
   const step = (list, name) => el('button', {type: 'button', disabled: !list.length, onclick: () => show(list[0])}, name);
   sheet.replaceChildren(el('div', {className: 'sheet'},
     el('header', {}, el('div', {}, KIND[n.k], el('small', {}, [day(n.at), n.id].filter(Boolean).join(' · '))), el('button', {type: 'button', className: 'round', 'aria-label': '닫기', onclick: () => sheet.close()}, icon('x'))),
-    el('article', {tabIndex: 0}, ...(D.said?.[n.id] ? D.said[n.id].map(p => el('div', {className: 'piece'}, p.text, sortEl(n, p), hint(p))) : [n.t]), n.more ? '\n\n' + n.more : null), results(n),
+    n.why ? el('p', {className: 'place'}, el('b', {}, (n.k === 'say' ? '자리 · ' : '닫은 까닭 · ') + (HOWN[n.how] || '')), ' — ', n.why) : null,
+    el('article', {tabIndex: 0}, ...(D.said?.[n.id] ? D.said[n.id].map(p => el('div', {className: 'piece'}, p.text, sortEl(n, p), hint(p))) : n.k === 'reply' ? [rich(n.t, true)] : n.acts ? [deeds(n, true)] : [n.t]), n.more ? '\n\n' + n.more : null), results(n),
     el('footer', {}, step(prev, '이전'), step(next, '다음'), el('button', {type: 'button', onclick: () => copy(n.t, '글을 복사했습니다')}, '글 복사'))));
   if (!sheet.open) sheet.showModal ? sheet.showModal() : sheet.setAttribute('open', '');
   basket();
@@ -888,7 +1064,7 @@ function openOut(o) {
 function outs() {
   const want = word(), list = [...D.outputs].reverse().filter(OUTS[outPick][1]).filter(o => (o.t + (o.path || '')).toLowerCase().includes(want));
   const link = o => o.doc ? el('button', {type: 'button', className: 'main', onclick: () => openOut(o)}, '열기') : o.path && !o.planned ? el('a', {href: href(o.path), target: '_blank', rel: 'noopener', className: 'main'}, '열기') : null;
-  const does = o => el('div', {}, link(o), o.planned ? el('span', {}, '아직 없음') : null,
+  const does = o => el('div', {}, link(o), o.path && !o.planned && o.sort !== '폴더' ? el('a', {href: href(o.path.replace(/[^/]*$/, '')), target: '_blank', rel: 'noopener'}, '폴더 열기') : null, o.planned ? el('span', {}, '아직 없음') : null,
     o.path ? el('button', {type: 'button', onclick: () => copyPath(o)}, '경로 복사') : null,
     o.path ? el('button', {type: 'button', onclick: () => copy(o.path.replace(/\/$/, '').split('/').pop(), '이름을 복사했습니다')}, '이름 복사') : null,
     o.url ? el('a', {href: o.url, target: '_blank', rel: 'noopener'}, '게시된 곳') : null,
@@ -903,6 +1079,24 @@ function outs() {
   }
   $('#main').replaceChildren(el('div', {id: 'outs'}, ...[...shelves].map(([name, shelf]) => el('section', {style: `--n:${shelf.size}`}, el('h2', {}, name, el('span', {}, String([...shelf.values()].flat().length))), el('div', {className: 'shelf'}, ...[...shelf.values()].map(card))))));
   if (!list.length) $('#main').append(el('p', {className: 'empty'}, D.outputs.length ? '여기에 해당하는 것이 없습니다.' : '아직 결과물이 없습니다.'));
+}
+
+function guide() { // 설명서: 카드에 붙는 칸이 저마다 무엇인지. 칸 이름은 SETS 에서, 긴 설명은 GUIDE 에서
+  const chip = (k, name, on, doubt) => el('button', {type: 'button', tabIndex: -1, className: doubt ? 'doubt' : '', 'data-v': k, 'aria-pressed': String(on)}, on ? icon('done') : null, name);
+  const cells = side => Object.entries(SETS[side]);
+  $('#main').replaceChildren(el('div', {id: 'guide'},
+    el('p', {className: 'lead'}, '줄이 어떻게 나뉘는지와 카드에 붙는 칸이 저마다 무엇인지 적었습니다. ', el('b', {}, '칸이 틀렸으면'), ' 카드에서 맞는 칸을 누르세요. 화면 맨 아래에 「누르신 것」 이라는 띠가 생깁니다. 띠의 「복사」 단추를 누르고 대화창에 붙여 넣으시면 AI 가 그대로 고칩니다.'),
+    el('section', {id: 'g-flow'}, el('h2', {}, '줄과 자리', el('span', {}, '흐름 화면의 가로줄')),
+      el('p', {}, '가로줄 하나가 일 하나입니다. 새 말씀이 오면 AI 가 그 말씀의 뜻을 보고 어느 줄에 둘지 정하고 까닭을 남깁니다. 같은 대화를 이어 가도 다른 일이면 새 줄입니다. 줄을 닫을 때도 정해진 판단과 까닭을 남깁니다. 말씀 카드나 끝 카드를 누르면 맨 위에 그 까닭이 보입니다.'),
+      el('div', {className: 'mini', 'aria-hidden': 'true'}, ...[['일 1', ['s', '말씀 「준비해 줘」'], '답변', ['s', '말씀 「이어서 해 줘」 이어감'], '답변', '끝'], ['일 2', ['s', '말씀 「본 작업을 시작해 줘」 새 일'], '답변']]
+        .map(([label, ...xs]) => el('div', {}, el('b', {}, label), ...xs.map((x, i) => { const box = el('span', {className: Array.isArray(x) ? x[0] : ''}, Array.isArray(x) ? x[1] : x); return i ? el('em', {}, el('i', {}, '→'), box) : box; })))),
+      el('div', {className: 'cells'}, ...PLACES.map(([name, when, where]) => el('article', {}, el('h3', {}, name), el('dl', {}, el('dt', {}, '언제'), el('dd', {}, when), el('dt', {}, '현황판에서는'), el('dd', {}, where)))))),
+    ...Object.entries(GUIDE).map(([side, [where, what, third, text]]) => el('section', {id: 'g-' + side},
+      el('h2', {}, SIDES[side], el('span', {}, where)), el('p', {}, what),
+      el('div', {className: 'whole', 'data-v': cells(side)[0][0]}, el('p', {}, where + '에서는 이렇게 보입니다'), el('div', {className: 'bins', 'aria-hidden': 'true'}, ...cells(side).map(([k, [name]], i) => chip(k, name, !i)))),
+      el('div', {className: 'cells'}, ...cells(side).map(([k, [name]]) => el('article', {'data-v': k}, el('div', {className: 'bins'}, chip(k, name, true)),
+        el('dl', {}, el('dt', {}, '뜻'), el('dd', {}, text[k][0]), el('dt', {}, '예'), el('dd', {}, text[k][1]), el('dt', {}, third), el('dd', {}, text[k][2]))))),
+      side === 'bin' ? el('p', {className: 'note'}, el('span', {className: 'bins'}, chip('own', SETS.bin.own[0], true, true)), '노란 체크는 AI 가 헷갈려 일단 둔 칸입니다. 맞는 칸을 눌러 주세요.') : null))));
 }
 
 // ---------- 우클릭 차림표 ----------
@@ -972,7 +1166,7 @@ addEventListener('keydown', e => {
 });
 
 // ---------- 메뉴 ----------
-const MENUS = {flow: '흐름', outs: '결과물'};
+const MENUS = {flow: '흐름', outs: '결과물', guide: '설명서'};
 function frame(id, title) {
   const f = el('iframe', {id: 'frame', title});
   f.srcdoc = JSON.parse(document.getElementById('tabdoc-' + id).textContent);
@@ -986,6 +1180,7 @@ function menu() {
   s.classList.toggle('sieve', view === 'flow');
   if (view === 'flow') for (let tight = 0; tight < 4; tight++) { s.classList.toggle('snug', tight === 1 || tight === 2); s.classList.toggle('tiny', tight === 3); s.replaceChildren(...sieves(tight)); if (s.scrollWidth <= s.clientWidth + 1) break; } // 넘치면 좁게 → 말씀 · 일 묶음을 펼침 단추로 → 상태도
   if (view === 'outs') s.replaceChildren(...chips(Object.fromEntries(Object.entries(OUTS).map(([k, [n, f]]) => [k, [n, f, D.outputs]])), outPick, k => outPick = k));
+  if (view === 'guide') s.replaceChildren(...[['flow', '줄과 자리'], ...Object.keys(GUIDE).map(k => [k, SIDES[k]])].map(([side, name]) => el('button', {type: 'button', onclick: () => $('#g-' + side).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'})}, name)));
   if (view === 'doc') s.replaceChildren(el('button', {type: 'button', className: 'back', onclick: () => go('outs')}, icon('go'), '결과물 목록'), el('span', {className: 'where'}, doc.t));
   document.documentElement.style.setProperty('--bar', $('.top').offsetHeight + 'px');
 }
@@ -1014,7 +1209,7 @@ function choose(from, name, now, cells, work) { // 펼침 단추: 묶음의 칸�
   box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px'; box.style.top = r.bottom + 6 + 'px';
   (box.querySelector('[aria-checked=true]') || box.querySelector('button')).focus({preventScroll: true});
 }
-function paint() { view === 'flow' ? flow() : view === 'outs' ? outs() : frame(doc.doc, doc.t); }
+function paint() { view === 'flow' ? flow() : view === 'outs' ? outs() : view === 'guide' ? guide() : frame(doc.doc, doc.t); }
 function go(v, quiet) {
   $('#said').hidden = true; shutOrder();
   view = v; menu(); paint(); scrollTo(0, 0);

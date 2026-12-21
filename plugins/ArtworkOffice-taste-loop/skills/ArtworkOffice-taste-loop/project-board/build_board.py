@@ -2,13 +2,19 @@
 """프로젝트 현황판 — 말씀 하나가 어떻게 이어지고 어디가 아직 안 끝났는지를 한 화면으로 (사용자 지시 2026-12-20, docs/00_현황판.json R191).
 
 화면(board_template.html)에 보이는 것:
-  흐름        말씀에서 시작해 되물음 · 준비 · 안내가 오른쪽으로 이어진다. 갈래는 아래로 내려가고 다시 합쳐질 수 있다.
+  흐름        말씀에서 시작해 답변이 오른쪽으로 이어진다. 갈래는 아래로 내려가고 다시 합쳐질 수 있다.
+              답변은 대화에 드린 글 그대로다 — AI 가 줄이거나 다시 쓰지 않는다(사용자 지시 2026-12-21, R205).
+              답에 「대표님이 하실 일」 이 있으면 그 항목마다 오른쪽에 「사용자행동」 줄이 생겨 실제로 하신 것을 적는다(R207).
               마지막이 「끝 · 그만둠」 이 아닌 곳에는 전구와 테두리가 켜진다(사람이 표시하지 않아도 저절로).
   말씀 분류    말씀 카드마다 네 칸(결과물에 · 지키기 · 우리끼리 · 따로) 가운데 고른 칸을 보이고, 눌러서 고친다. 이 JSON 옆의 말씀분류/00_말씀분류.json 을 읽는다.
   결과물      만든 파일과 HTML. tabs 에 적은 HTML 은 현황판 안에서 열린다.
 
 사용법 (레포 어디서든):
-  python3 build_board.py --add <00_현황판.json> <글파일|->   말씀과 안내를 흐름에 잇고 HTML 을 다시 만든다
+  python3 build_board.py --add <00_현황판.json> <글파일|->   말씀을 흐름에 잇고 HTML 을 다시 만든다
+  python3 build_board.py --answer                  답이 끝난 때의 훅(Stop): 방금 드린 답을 글자 그대로 그 말씀 뒤에 잇는다
+  python3 build_board.py --verbatim <00_현황판.json> <대화 기록.jsonl>   손으로 줄여 쓴 옛 답을 대화 기록의 원문으로 바꾼다
+  python3 build_board.py --acts <00_현황판.json> A01 [A05 …]   옛 답변에 든 「대표님이 하실 일」 로 사용자행동 줄을 만든다
+  python3 build_board.py --threads <00_현황판.json>   새 말씀의 자리를 정할 때 볼 것 — 자리 판단 기준과 열린 실(안 끝난 일) 목록
   python3 build_board.py <00_현황판.json>          검사하고 HTML 을 만든다(같은 데이터면 같은 파일)
   python3 build_board.py --check [<json>…]         HTML 이 데이터와 같은지(없으면 레포의 모든 현황판)
   python3 build_board.py --status [--brief]        현황판 목록 · 안 끝난 곳 · 현황판이 없는 프로젝트(세션 시작 훅)
@@ -19,20 +25,30 @@
                                                    현황판 안의 HTML 하나를 따로 쓸 파일로 꺼낸다
   python3 build_board.py --selftest
 
---add 의 글파일 — 「# 종류」 줄 아래에 글. 종류는 말씀 · 되물음 · 준비 · 안내 · 끝 · 그만
-  # 말씀 < A12                  A12 뒤에 잇는다. 여러 곳을 합치려면 < A12 A15
+--add 의 글파일 — 「# 종류」 줄 아래에 글. 종류는 말씀 · 행동 · 갈래 · 되물음 · 결과물 · 답변 · 끝 · 그만
+  # 말씀 < A12 ~ 이어감: 무엇을 이어받는지     A12 의 일을 잇는다(여러 일을 함께 이어받으면 < A12 A15 ~ 합침: …)
   (사용자 원문 그대로)
-  # 준비                        < 가 없으면 바로 위 글 뒤에 잇는다
-  (먼저 설치하거나 정해야 하는 것)
-  # 안내 < R72 + 폴더/파일.hwpx   + 는 결과물(O 번호 또는 레포 기준 경로). 같은 < 를 두 번 쓰면 갈래가 된다
-  (AI 가 마지막에 드린 안내만 짧게 — 한 일을 늘어놓지 않는다)
-  # 말씀 = 새 실의 이름           < 없이 = 가 있으면 새로 시작한다
+  # 말씀 = 일 이름 ~ 새 일: 왜 새 일인지        새 줄 맨 앞에서 시작한다
+  말씀마다 자리를 뜻으로 판단해 「~」 뒤에 적는다(맨 끝에) — 판단이 없으면 받지 않는다. 기준은 --threads 가 열린 실 목록과 함께 보여 준다(사용자 지시 2026-12-21, R210).
+  # 되물음 < R72                질문 창으로 여쭌 글 — 적지 않는다. 대화 기록에서 그대로 옮긴다
+  # 결과물 < R72 + 폴더/파일.hwpx  그 말씀의 답에 붙일 결과물(O 번호 또는 레포 기준 경로)
+  # 끝 < A12 ~ 확인하심: 까닭    줄을 닫는다 — 닫는 판단(확인하심 · 답함 · 넘어가심)과 까닭을 맨 끝에. 글은 적지 않는다
+  # 그만 < A12 ~ 그만두심: 까닭  사용자가 그만두라고 하신 일을 닫는다
+  줄을 열고 · 잇고 · 합치고 · 닫는 판단은 모두 같은 틀이다 — 낱말은 정해져 있고(PLACE_RULE · CLOSE_RULE), 없으면 받지 않고, 까닭은 카드에 보인다.
+  # 갈래 < R72 = 답의 제목줄       한 말씀에 서로 다른 부탁이 둘 이상일 때만, 부탁마다 하나씩
+  (그 부탁에 해당하는 말씀 속 글 그대로)
+  # 행동 < A05.2 = 다르게        답의 「하실 일」 을 하셨는지: 그대로 · 다르게 · 안 함 (A05 만 쓰면 그 항목의 행동 모두)
+  (실제로 하신 것 — 그대로면 비워도 된다)
   더 붙일 수 있는 것: ? 전구 옆에 쓸 말   @ 2026-12-20 14:20
+답은 적지 않는다: 답이 끝나면 훅이 대화에 드린 글을 그대로 카드 하나로 잇는다. 갈래를 적었으면 그 제목줄에서 자르기만 한다(글자는 그대로, 제목줄이 답에 없으면 자르지 않는다).
+답에 「대표님이 하실 일」 제목과 번호 목록이 있으면 항목마다 사용자행동 줄이 저절로 생긴다(코드 칸 · 「…」라고 해 주세요 마다 행동 하나). 옛 답은 --acts <json> A01 로 만든다.
+훅이 없던 곳의 답은 다음 --add 때 대화 기록에서 옮긴다. 대화 기록이 없는 AI 만 「# 답변」 아래에 드린 글 전체를 그대로 넣는다.
 
 데이터 (00_현황판.json):
   {"version": 2, "project": {"name", "title", "started", "updated"}, "out": "<HTML 경로 — 이 JSON 기준>",
    "requests": [{"id": "R01", "date", "at", "where", "text": "<사용자 원문 그대로>", "after": ["A01"], "name": "<실의 이름>"}],
-   "steps": [{"id": "A01", "kind": "ask|prep|tell|done|stop", "text", "at", "after": ["R01"], "outputs": ["O01"], "wait": "<전구 옆에 쓸 말>"}],
+   "steps": [{"id": "A01", "kind": "reply|ask|done|stop"(옛것 prep · tell), "text", "at", "after": ["R01"], "outputs": ["O01"], "wait": "<전구 옆에 쓸 말>"},
+             {"id": "A02", "kind": "act", "after": ["A01"], "no": "1.", "text": "<하실 일 항목 글>", "spot": [답의 첫 줄, 끝 줄], "acts": [{"todo" · "code" · "say": "<그 글>", "did": "same|other|skip", "note": "<실제로 하신 것>"}]}],
    "outputs": [{"id": "O01", "title", "path": "<레포 기준 경로 — 폴더면 끝에 />", "url", "note", "planned": true}],
    "tabs": [{"id": "H01", "title", "source": "<현황판 안에서 열 HTML — 레포 기준>", "from": ["R03"]}]}
   · 2026-12-20 앞의 현황판에 있던 tasks(할 일 카드)도 읽는다: 한 카드에 묶인 말씀은 차례대로 잇고 카드는 그 뒤에 보인다. 새로 쓰지는 않는다.
@@ -52,6 +68,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 
 sys.dont_write_bytecode = True
@@ -60,12 +77,43 @@ SAYINGS = ('말씀분류', '00_말씀분류.json')
 SAYINGS_TOOL = '.claude/skills/ArtworkOffice-taste-loop/scripts/sayings.py'
 BUNDLED = (HERE.parent / 'SKILL.md').is_file()  # 취향 학습 스킬에 함께 실린 사본(설치한 곳) — 레포의 원본은 scripts/project-board
 TEMPLATE = HERE / 'board_template.html'
-KINDS = {'되물음': 'ask', '준비': 'prep', '안내': 'tell', '끝': 'done', '그만': 'stop'}
+KINDS = {'행동': 'act', '답변': 'reply', '되물음': 'ask', '준비': 'prep', '안내': 'tell', '끝': 'done', '그만': 'stop'}
 ID_RE = {'requests': re.compile(r'R\d{2,}'), 'steps': re.compile(r'A\d{2,}'), 'tasks': re.compile(r'T\d{2,}'), 'outputs': re.compile(r'O\d{2,}'), 'tabs': re.compile(r'H\d{2,}')}
 # 옛 할 일 카드의 상태 → (흐름의 종류, 전구 옆에 쓸 말, 내 차례인가)
 OLD = {'done': ('done', None, False), 'dropped': ('stop', None, False), 'todo': ('tell', '아직 시작 전', False), 'doing': ('tell', '하는 중', False),
        'review': ('tell', '내가 확인할 차례', True), 'blocked': ('tell', '막힘', True), 'pc': ('tell', 'PC에서 할 일', True)}
-BLOCK = re.compile(r'(?m)^# (말씀|되물음|준비|안내|끝|그만)(?=[ \t]|\r?$)(.*)$')
+# 새 말씀의 자리 — 위치나 최근 순서가 아니라 말씀의 뜻으로 정하고 까닭을 남긴다 (사용자 지시 2026-12-21, R210: 「셋팅은 이제 끝이났고 작업을 시작하는 새로운
+# 대화의 맥락이라고 이해하고 분리된 섹션으로 맨앞의 말씀으로 시작해야 하는데 … 바로 이어서 붙여버리네?」). 「이어감」 에는 무엇을 이어받는지가 있어야 하고, 그 밖은 모두 새 일이다.
+# 줄을 닫는 것도 같은 틀이다 — AI 가 「다 했다」 고 여기는 것만으로는 닫지 않는다(그런 판단 낱말이 없다)
+HOW = {'이어감': 'go', '새일': 'new', '합침': 'join', '확인하심': 'ok', '답함': 'answered', '넘어가심': 'moved', '그만두심': 'quit'}
+TAKES = {'말씀': ('go', 'new', 'join'), '끝': ('ok', 'answered', 'moved'), '그만': ('quit',)}  # 판단을 받는 머리줄과 쓸 수 있는 판단
+JUDGE = re.compile(r'(이어감|새\s?일|합침|확인하심|답함|넘어가심|그만두심)\s*[:：]\s*(\S.*)')
+PLACE_RULE = ('새 말씀의 자리는 말씀의 뜻으로 정한다 — 같은 대화를 이어 가는 것과 같은 일을 이어 가는 것은 다르다(「이 대화에서 이어 가시면 됩니다」 · 가장 최근 줄이라는 것은 근거가 아니다).\n'
+              '  이어감: 이어받는 것을 까닭에 콕 집어 댈 수 있을 때만 —\n'
+              '          그 줄이 기다린 것(되물음 · 질문 창 · 정해 주실 것 · 하실 일)에 대한 말씀,\n'
+              '          그 줄의 결과(파일 · 화면 · 글)를 고치 · 다시 · 더 하라거나 그 결과를 두고 묻는 말씀,\n'
+              '          아직 답하지 않은 부탁에 조건 · 방식 · 범위를 더하거나 되풀이 · 취소하는 말씀\n'
+              '          짧은 답(선택지 글 · 「응」 · 「그거」)은 그것이 답하는 물음 · 부탁이 한 줄로 정해질 때만 잇는다\n'
+              '          질문 창에 고르신 답은 「# 되물음」 으로 그 물음을 먼저 잇고 그 바로 아래에 이어감 — 도구가 대화 기록의 물음 · 답과 맞춰 본다\n'
+              '          → 「# 말씀 < 그 줄의 마지막 카드 ~ 이어감: 무엇을 이어받는지」\n'
+              '          한 결과물이 여러 줄에 걸치면 말씀이 가리키는 할 일(쪽 · 표 · 그림 번호 같은)의 줄, 결과물 전체면 그것을 가장 최근에 낸 줄 — 그 결과물의 답변 카드가 가장 늦은 줄 — 에 잇는다.\n'
+              '          사용자가 고친 판을 주시며 고치라는 말씀도 새 판을 만들라는 말이 없으면 이어감이다\n'
+              '          닫힌 줄의 결과를 고치는 말씀도 이어감이다 — 끝 카드 앞의 카드에 잇는다(줄이 다시 열린다. 아래 「최근 닫힌 줄」)\n'
+              '  새 일:  그 밖 모두 — 다른 목표 · 다른 결과물, 같은 도구에 새 기능 · 새 규칙을 더하는 일, 일에서 얻은 것을 지침 · 스킬로 남기는 일,\n'
+              '          앞 일을 마친 뒤의 다른 단계(셋팅을 마치고 작업 시작 · 조사를 마치고 집필 같은), 끝난 결과물을 새 판으로 다시 만드는 일\n'
+              '          → 「# 말씀 = 일 이름 ~ 새 일: 왜 새 일인지」. 앞 일은 아래 닫기 기준대로 판단한다\n'
+              '          대화를 다 보고도(현황판에 아직 오르지 않은 답 · 질문 창까지) 어느 줄 이야기인지 집어낼 수 없으면 새 일로 두고 까닭에 「어느 줄인지 찾지 못함」 을 적는다\n'
+              '  합침:   여러 줄의 결과를 이번에 함께 쓰거나 고치라는 말씀, 여러 줄의 남은 부탁에 함께 조건 · 방식을 더하는 말씀(예로 드는 것 · 나중에 할 일은 합치지 않는다) → 「# 말씀 < A12 A15 ~ 합침: 무엇을 함께 이어받는지」\n'
+              '  판단(~)은 머리줄 맨 끝에. 판단이 없거나 꼴이 맞지 않으면 도구가 받지 않는다')
+CLOSE_RULE = ('줄을 닫는 것도 뜻으로 정한다 — AI 가 다 했다고 여기는 것만으로는 닫지 않는다.\n'
+              '  확인하심: 말씀에 그 일이 됐다 · 끝났다는 뜻이 드러남(「셋팅을 다했으니」 · 「그건 됐고」 같은. 「최종본이야」 처럼 상태만 알리는 말은 아니다)\n'
+              '            → 「# 끝 < 그 끝 카드 ~ 확인하심: 어느 말씀에서」\n'
+              '  답함:     물음 하나에 답하는 것으로 끝나는 일이었고 답을 드림 → 「~ 답함: …」\n'
+              '  넘어가심: 이 줄을 두고 다른 일을 시키심 — 그 줄을 떠난 첫 말씀에서 적는다. 다른 열린 줄로 돌아가 그 결과를 고치는 말씀은 넘어가심이 아니다 → 「~ 넘어가심: …」\n'
+              '  그만두심: 그 일을 그만두라 · 폐기하라고 하심(그 부탁에만, 어느 줄의 결과인지 정해질 때만) → 「# 그만 < 그 끝 카드 ~ 그만두심: 어느 말씀에서」\n'
+              '  답함 · 넘어가심은 끝 카드가 답변이고 기다리는 것이 없을 때만 — 기다리는 것 칸이 비어도 답 끝에 하실 일 · 「~해 주십시오」 · 「말씀해 주시면」 · 듣는 중이 있으면 기다리는 것이다(「더 필요하면 말씀하세요」 같은 인사는 아니다)\n'
+              '  기다리는 것이나 아직 하지 않은 부탁이 남은 줄은 말씀이 닫으라는 뜻일 때(확인하심 · 그만두심)만 닫는다. 닫는 말씀은 그것이 가리킨 결과물의 줄에만 — 어느 줄까지인지 정해지지 않으면 닫지 않는다')
+BLOCK = re.compile(r'(?m)^# (말씀|행동|갈래|되물음|결과물|답변|준비|안내|끝|그만)(?=[ \t]|\r?$)(.*)$')
 
 
 def tool_rel(root):
@@ -148,13 +196,20 @@ def validate(d, *, require_out=True):
     for r in d.get('requests') or []:
         if not str(r.get('text') or '').strip():
             errs.append(f'{r.get("id")}: 말씀 원문이 비었음')
+        if r.get('how') not in (None, *TAKES['말씀']) or bool(r.get('how')) != bool(str(r.get('why') or '').strip()):
+            errs.append(f'{r.get("id")}: 자리 판단(how · why)이 잘못됨')
     for s in d.get('steps') or []:
+        if s.get('how') not in (None, *TAKES.get({'done': '끝', 'stop': '그만'}.get(s.get('kind')), ())) or bool(s.get('how')) != bool(str(s.get('why') or '').strip()):
+            errs.append(f'{s.get("id")}: 닫는 판단(how · why)이 잘못됨')
         if s.get('kind') not in KINDS.values():
             errs.append(f'{s.get("id")}: 모르는 종류 {s.get("kind")!r}')
         if not s.get('after'):
             errs.append(f'{s.get("id")}: 어느 말씀 뒤인지(after) 없음')
         if s.get('kind') not in ('done', 'stop') and not str(s.get('text') or '').strip():
             errs.append(f'{s.get("id")}: 글이 비었음')
+        if s.get('kind') == 'act' and not (isinstance(s.get('acts'), list) and s['acts'] and all(isinstance(a, dict) and any(a.get(k) for k in ('todo', 'code', 'say')) and a.get('did') in (None, *DID.values()) for a in s['acts'])
+                                           and isinstance(s.get('spot'), list) and [type(x) for x in s['spot']] == [int, int] and len(s.get('after') or []) == 1):
+            errs.append(f'{s.get("id")}: 행동(acts) · 답에서의 자리(spot)가 잘못됨')
     for t in d.get('tasks') or []:
         if t.get('status') not in OLD:
             errs.append(f'{t.get("id")}: 모르는 상태 {t.get("status")!r}')
@@ -164,7 +219,7 @@ def validate(d, *, require_out=True):
         for p in x.get('from') or []:
             if seen.get(p) != 'requests':
                 errs.append(f'{x.get("id")}: 없는 요청({p})')
-    for x in (d.get('tasks') or []) + (d.get('steps') or []):
+    for x in (d.get('tasks') or []) + (d.get('steps') or []) + (d.get('requests') or []):
         for o in x.get('outputs') or []:
             if seen.get(o) != 'outputs':
                 errs.append(f'{x.get("id")}: 없는 결과물({o})')
@@ -208,7 +263,7 @@ def flow_nodes(d):
     before = {}
     for r in d.get('requests') or []:
         chain = [] if r.get('after') or r.get('name') else before.get(top(r['id']), [])
-        put(r['id'], 'say', r['text'], r.get('at') or r.get('date'), r.get('after') or chain, name=r.get('name'))
+        put(r['id'], 'say', r['text'], r.get('at') or r.get('date'), r.get('after') or chain, name=r.get('name'), outs=r.get('outputs'), how=r.get('how'), why=r.get('why'))
         before[top(r['id'])] = [r['id']]
     for t in d.get('tasks') or []:
         kind, wait, mine = OLD[t['status']]
@@ -218,8 +273,12 @@ def flow_nodes(d):
         put(t['id'], kind, t['title'], t.get('updated'), src[-1:], more='\n\n'.join(x for x in more if x), outs=t.get('outputs'), wait=wait)
         if wait:
             out[-1]['mine'] = mine
+    acts, heard = deeds(d)
+    for n in out:
+        if n['id'] in heard:
+            n['hang'] = True
     for s in d.get('steps') or []:
-        put(s['id'], s['kind'], s.get('text'), s.get('at'), s['after'], outs=s.get('outputs'), wait=s.get('wait'))
+        put(s['id'], s['kind'], s.get('text'), s.get('at'), s['after'], **{'outs': s.get('outputs'), 'wait': s.get('wait'), 'how': s.get('how'), 'why': s.get('why'), **acts.get(s['id'], {})})
         if 'mine' in s:
             out[-1]['mine'] = bool(s['mine'])
     reached = {p for n in out for p in n['after']}
@@ -247,10 +306,40 @@ def flow_nodes(d):
     return done
 
 
+def deeds(d):
+    """사용자행동 줄마다 화면에 쓸 것 → ({줄: {...}}, {「…」라고 하신 말씀이라 그 줄의 마지막 행동인 말씀})"""
+    lanes, kids = {}, {}
+    for x in (d.get('requests') or []) + (d.get('steps') or []):
+        for p in x.get('after') or []:
+            kids.setdefault(p, []).append(x)
+    for s in d.get('steps') or []:
+        if s.get('kind') == 'act':
+            lanes.setdefault(s['after'][0], []).append(s)
+    out, heard = {}, set()
+    for reply, list_ in lanes.items():
+        lit, moved = True, any(x['id'][0] == 'R' for p in [reply, *(s['id'] for s in list_)] for x in kids.get(p, []))
+        for s in sorted(list_, key=lambda s: s['spot']):
+            said = next((x['id'] for x in kids.get(s['id'], []) if x['id'][0] == 'R' and x['after'] == [s['id']]), None) if s['acts'][-1].get('say') else None
+            if said:
+                heard.add(said)
+            list_acts = [{'n': f'{s["id"]}.{i}', **{k: v for k, v in a.items() if v}} for i, a in enumerate(s['acts'], 1)]
+            left = [a for a in (list_acts[:-1] if said else list_acts) if not a.get('did')]
+            out[s['id']] = {'acts': list_acts, 'spot': s['spot'], 'no': s.get('no'), 'quiet': not (left and lit), **({'wait': '하셨는지 눌러 주세요'} if moved else {})}
+            lit = lit and not left  # 전구는 다음에 하실 일 하나에만 켠다
+    return out, heard
+
+
+def unsaid(d):
+    """말씀이 이어졌는데도 하셨는지 안 적힌 행동들"""
+    acts, heard = deeds(d)
+    kept = {r['after'][0] for r in d.get('requests') or [] if r['id'] in heard}
+    return [a['n'] for i, x in acts.items() if x.get('wait') for a in (x['acts'][:-1] if i in kept else x['acts']) if not a.get('did')]
+
+
 def open_ends(nodes):
-    """아직 안 끝난 곳 — 뒤에 이어진 것이 없고 「끝 · 그만둠」 도 아닌 카드."""
+    """아직 안 끝난 곳 — 뒤에 이어진 것이 없고 「끝 · 그만둠」 도 아닌 카드. 적힌 사용자행동은 끝난 것이다."""
     reached = {p for n in nodes for p in n['after']}
-    return [n for n in nodes if n['id'] not in reached and n['k'] not in ('done', 'stop')]
+    return [n for n in nodes if n['id'] not in reached and n['k'] not in ('done', 'stop') and not n.get('quiet')]
 
 
 def results(d, nodes):
@@ -404,15 +493,18 @@ def read_blocks(text):
     text = text.replace('\r\n', '\n').lstrip('\ufeff')
     heads = list(BLOCK.finditer(text))
     if not heads or text[:heads[0].start()].strip():
-        raise ValueError('「# 말씀」 · 「# 안내」 같은 줄로 시작해야 함(종류: 말씀 · 되물음 · 준비 · 안내 · 끝 · 그만)')
+        raise ValueError('「# 말씀」 같은 줄로 시작해야 함(종류: 말씀 · 행동 · 갈래 · 되물음 · 결과물 · 답변 · 끝 · 그만)')
     out = []
     for i, m in enumerate(heads):
         body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)].strip('\n')
         b = {'kind': m.group(1), 'text': body.rstrip()}
         rest = (' ' + m.group(2).strip()) if m.group(2).strip() else ''
+        if m.group(1) in TAKES and ' ~ ' in rest + ' ':  # 판단은 머리줄 맨 끝 — 까닭 글 속의 < = ? 를 표시로 읽지 않는다
+            rest, b['judge'] = (rest + ' ').split(' ~ ', 1)
+            b['judge'] = b['judge'].strip()
         marks = re.split(r' ([<=?@+]) +', rest)
         if marks[0].strip():
-            raise ValueError(f'「{m.group(0)}」: 모르는 말 {marks[0].strip()!r} — < 이을 곳, = 실 이름, + 결과물, ? 전구 옆에 쓸 말, @ 시각')
+            raise ValueError(f'「{m.group(0)}」: 모르는 말 {marks[0].strip()!r} — < 이을 곳, = 실 이름, + 결과물, ? 전구 옆에 쓸 말, @ 시각, ~ 자리 판단(맨 끝)')
         for mark, value in zip(marks[1::2], marks[2::2]):
             value = value.strip()
             if mark == '<':
@@ -425,49 +517,289 @@ def read_blocks(text):
     return out
 
 
-def add(json_path, text):
-    """말씀 · 안내를 흐름에 잇고 → 새로 붙은 id 목록. 잘못이 있으면 아무것도 쓰지 않는다."""
+def next_id(d, kind, letter):
+    return f'{letter}{max([int(x["id"][1:]) for x in d.get(kind) or []] or [0]) + 1:02d}'
+
+
+def outputs_of(json_path, d, names):
+    """결과물 이름(O 번호나 레포 기준 경로) → O 번호. 처음 나온 파일은 등록한다."""
+    outs = []
+    for o in names:
+        o = canon_rel(o) + ('/' if o.endswith('/') else '')
+        known = next((x['id'] for x in d.get('outputs') or [] if o in (x['id'], x.get('path'))), None)
+        if not known:
+            if ID_RE['outputs'].fullmatch(o) or not (repo_root(pathlib.Path(json_path).resolve().parent) / o).exists():
+                raise ValueError(f'결과물이 없음 — {o}')
+            known = next_id(d, 'outputs', 'O')
+            d.setdefault('outputs', []).append({'id': known, 'title': posixpath.basename(o.rstrip('/')), 'path': o})
+        outs.append(known)
+    return outs
+
+
+# ---------- 사용자행동: 답에 적은 「하실 일」 과 실제로 하신 것 (사용자 지시 2026-12-21, R207) ----------
+DID = {'그대로': 'same', '그대로함': 'same', '다르게': 'other', '다르게함': 'other', '안함': 'skip'}
+TODO_HEAD = re.compile(r'(?:(?:대표님|사용자|사람)\S*\s+)?(?:직접\s+)?(?:하실|해\s?주실|하셔야\s?할)\s?일(?:\s*[(（].*)?')
+TODO_ITEM = re.compile(r'\s?(\d+[.)]|[-*+])\s+(.*)')
+TODO_SAY = re.compile(r'「([^」\n]+)」\s*(?:이?라고|고)\s*(?:해|하|말씀|답|적|보내|입력|써|쳐)')
+bare = lambda t: re.sub(r'^[\s#>*_-]+|[\s*_:：]+$', '', t)
+flat = lambda t: re.sub(r'\s+', ' ', re.sub(r'\[Image #\d+\]', ' ', t)).strip()
+
+
+def todos(text):
+    """답에 적은 「대표님이 하실 일」 아래 목록 → [{no, text, spot: [첫 줄, 끝 줄], acts}]. 행동은 코드 칸마다 하나, 「…」라고 해 주세요 는 말씀 하나."""
+    lines, out, i, fence = text.split('\n'), [], 0, None
+    mark = lambda l: (re.match(r'\s*(`{3,})', l) or [None, None])[1]
+    while i < len(lines):
+        l, i = lines[i], i + 1
+        if fence or mark(l):
+            fence = None if fence and l.strip().startswith(fence) else fence or mark(l)
+            continue
+        if not TODO_HEAD.fullmatch(bare(l)):
+            continue
+        item = None
+        while i < len(lines):
+            l = lines[i]
+            if mark(l) and item:
+                end = next((j for j in range(i + 1, len(lines)) if lines[j].strip().startswith(mark(l))), len(lines) - 1)
+                pad = len(l) - len(l.lstrip())
+                item['code'].append('\n'.join(x[pad:] if not x[:pad].strip() else x for x in lines[i + 1:end]))
+                i = item['end'] = end + 1
+                continue
+            m = TODO_ITEM.fullmatch(l)
+            if m:
+                item = {'no': m[1], 'text': m[2], 'at': i, 'end': i + 1, 'code': []}
+                out.append(item)
+            elif l.strip() and item and re.match(r'\s{2,}', l):
+                item['text'] += '\n' + l.strip()
+                item['end'] = i + 1
+            elif l.strip():
+                break
+            i += 1
+    for x in out:
+        say, code = TODO_SAY.search(x['text']), x.pop('code')
+        acts = [{'code': c} for c in code] if len(code) + bool(say) > 1 and code else [{'todo': x['text'], **({'code': code[0]} if code else {})}]
+        x['acts'] = acts + ([{'say': say[1]}] if say else [])
+        x['spot'] = [x.pop('at'), x.pop('end')]
+    return out
+
+
+def plant(d, x, now):
+    """답(x)에 든 하실 일마다 사용자행동 줄을 하나씩 만든다 — 이미 있는 줄은 그대로 둔다 → 새 줄들"""
+    have, new = {s['spot'][0] for s in d['steps'] if s['kind'] == 'act' and s['after'] == [x['id']]}, []
+    for t in todos(x['text']):
+        if t['spot'][0] not in have:
+            s = {'id': next_id(d, 'steps', 'A'), 'kind': 'act', 'text': t['text'], 'at': x.get('at') or now, 'after': [x['id']], 'no': t['no'], 'spot': t['spot'], 'acts': t['acts']}
+            d['steps'].append(s)
+            new.append(s['id'])
+    for r in d.get('requests') or []:
+        seat_say(d, r)
+    return new
+
+
+def seat_say(d, r):
+    """「…」라고 해 달라는 대로 하신 말씀은 그 행동 줄의 마지막에 잇는다."""
+    for s in d.get('steps') or []:
+        say = s.get('kind') == 'act' and s['acts'][-1].get('say')
+        if say and s['after'][0] in (r.get('after') or []) and flat(r['text']).startswith(flat(say)) and not any(s['id'] in (q.get('after') or []) for q in d['requests']):
+            r['after'] = [s['id'] if p == s['after'][0] else p for p in r['after']]
+
+
+def cmd_acts(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    try:
+        d, now, new = load(argv[0]), datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), []
+        for i in argv[1:]:
+            x = next((s for s in d.get('steps') or [] if s['id'] == i and s['kind'] == 'reply'), None)
+            if not x:
+                raise ValueError(f'답변 카드가 아님 — {i}')
+            new += plant(d, x, now)
+        put_down(argv[0], d, [], now)
+    except (OSError, ValueError) as e:
+        print(f'오류: {e}')
+        return 1
+    print('사용자행동: ' + (' · '.join(new) or '새로 만들 것이 없음'))
+    return build(argv[0])
+
+
+def add(json_path, text, talk=None):
+    """말씀을 흐름에 잇고 → 새로 붙은 id 목록. 잘못이 있으면 아무것도 쓰지 않는다. talk: 대화 기록(없는 AI 면 None)"""
     d, new = load(json_path), []
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
-
-    def next_id(kind, letter):
-        return f'{letter}{max([int(x["id"][1:]) for x in d.get(kind) or []] or [0]) + 1:02d}'
     for b in read_blocks(text):
-        say = b['kind'] == '말씀'
-        after = b.get('after') or ([] if not new or (say and b.get('name')) else [new[-1]])
+        kind, body = b['kind'], b['text'].strip()
+        after = b.get('after') or ([] if not new or (kind == '말씀' and b.get('name')) else [new[-1]])
         at = b.get('at') or now
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?', at):
             raise ValueError(f'시각은 「2026-12-20 14:20」 꼴로 — {at}')
-        outs = []
-        for o in b.get('outs') or []:
-            o = canon_rel(o) + ('/' if o.endswith('/') else '')
-            known = next((x['id'] for x in d.get('outputs') or [] if o in (x['id'], x.get('path'))), None)
-            if not known:
-                if ID_RE['outputs'].fullmatch(o) or not (repo_root(pathlib.Path(json_path).resolve().parent) / o).exists():
-                    raise ValueError(f'결과물이 없음 — {o}')
-                known = next_id('outputs', 'O')
-                d.setdefault('outputs', []).append({'id': known, 'title': posixpath.basename(o.rstrip('/')), 'path': o})
-            outs.append(known)
-        if say:
-            if not b['text'].strip():
+        outs = outputs_of(json_path, d, b.get('outs') or [])
+        if kind in ('준비', '안내'):
+            raise ValueError(f'「# {kind}」 는 쓰지 않음 — 답은 AI 가 다시 쓰지 않는다. 답이 끝나면 대화에 드린 글이 그대로 이어진다')
+        if kind in ('끝', '그만') and body:
+            raise ValueError(f'「# {kind}」 에는 글을 적지 않음 — 드린 글은 답변 카드에 그대로 있다')
+        if kind in ('되물음', '답변') and body and talk:
+            raise ValueError(f'「# {kind}」 에는 글을 적지 않음 — 대화 기록에서 그대로 옮긴다' + ('' if kind == '되물음' else '. 답변은 이을 것도 없이 답이 끝나면 저절로 이어진다'))
+        if kind == '행동':
+            m = re.fullmatch(r'(A\d+)(?:\.(\d+))?', ' '.join(b.get('after') or []))
+            s = m and next((s for s in d.get('steps') or [] if s['id'] == m[1] and s['kind'] == 'act'), None)
+            did = DID.get((b.get('name') or '').replace(' ', ''))
+            if not s or not did or m[2] and not 0 < int(m[2]) <= len(s['acts']):
+                raise ValueError(f'「# 행동 < A05.2 = 그대로|다르게|안 함」 꼴로 — {" ".join(b.get("after") or []) or "이을 곳(<)이 없음"} = {b.get("name") or "(빔)"}')
+            for a in [s['acts'][int(m[2]) - 1]] if m[2] else [a for a in s['acts'] if not a.get('did')] or s['acts']:
+                a['did'] = did
+                a.pop('note', None)
+                a.update({'note': veil(body)} if body else {})
+            continue
+        if kind in ('갈래', '결과물'):
+            said = next((r for r in d.get('requests') or [] if [r['id']] == after), None)
+            if kind == '결과물' and not (said or any([x['id']] == after for x in d.get('steps') or [])) or kind == '갈래' and not said:
+                raise ValueError(f'「# {kind}」 는 있는 말씀 하나에 — {" ".join(after) or "이을 곳(<)이 없음"}')
+            if kind == '결과물':
+                x = said or next(x for x in d['steps'] if [x['id']] == after)
+                x['outputs'] = list(dict.fromkeys((x.get('outputs') or []) + outs))
+            else:
+                parts = said.setdefault('parts', [])
+                if not b.get('name') or not body or flat(body) not in flat(said['text']):
+                    raise ValueError(f'「# 갈래 < {said["id"]} = 답의 제목줄」 아래에는 그 말씀 속 글을 그대로 — 갈래는 답의 모양이 아니라 말씀에 든 부탁대로 나눈다')
+                if any(p['said'] == flat(body) or p['head'] == b['name'] for p in parts):
+                    raise ValueError(f'{said["id"]}: 같은 부탁이나 같은 제목줄이 두 번 — {b["name"]}')
+                parts.append({'head': b['name'], 'said': flat(body)})
+            continue
+        if kind == '말씀':
+            if not body:
                 raise ValueError('말씀 원문이 비었음')
-            same = next((n['id'] for n in open_ends(flow_nodes(d)) if n['k'] == 'say' and n['t'] == b['text'].strip()), None)
+            same = next((n['id'] for n in open_ends(flow_nodes(d)) if n['k'] == 'say' and n['t'] == body), None)
             if same:
-                raise ValueError(f'같은 말씀이 이미 {same} 로 있음 — 안내를 「< {same}」 로 잇는다')
-            x = {'id': next_id('requests', 'R'), 'date': at[:10], 'at': at, 'text': b['text'], **({'after': after} if after else {}), **({'name': b['name']} if b.get('name') else {})}
+                raise ValueError(f'같은 말씀이 이미 {same} 로 있음')
+            how, why = judge(d, b, after)
+            q = next((q for _, q, a in talk.picks() if flat(a) == flat(body)), None) if talk else None
+            if q is not None and not (how == 'go' and len(after) == 1 and any(s['id'] == after[0] and s['kind'] == 'ask' and flat(q)[:30] in flat(s['text']) for s in d.get('steps') or [])):
+                raise ValueError(f'이 말씀은 질문 창 「{q[:40]}」 에 고르신 답 — 먼저 「# 되물음」 한 줄로 그 물음을 잇고(대화 기록에서 옮겨진다), 바로 아래에 「# 말씀 ~ 이어감: 질문 창의 답」 으로 잇는다')
+            x = {'id': next_id(d, 'requests', 'R'), 'date': at[:10], 'at': at, 'text': b['text'], **({'after': after} if after else {}), **({'name': b['name']} if b.get('name') else {}), 'how': how, 'why': why}
             d.setdefault('requests', []).append(x)
+            seat_say(d, x)
         else:
-            x = {'id': next_id('steps', 'A'), 'kind': KINDS[b['kind']], 'text': b['text'], 'at': at, 'after': after, **({'outputs': outs} if outs else {}), **({'wait': b['wait']} if b.get('wait') else {})}
+            if kind == '되물음' and talk:
+                body = talk.asked()
+                if not body:
+                    raise ValueError('질문 창으로 여쭌 글이 대화 기록에 없음 — 답 안에서 여쭌 것은 답변 카드에 그대로 있으므로 따로 잇지 않는다')
+            x = {'id': next_id(d, 'steps', 'A'), 'kind': KINDS[kind], 'text': veil(body), 'at': at, 'after': after}
+            if kind in TAKES:
+                x['how'], x['why'] = judge(d, b, after)
             d.setdefault('steps', []).append(x)
+        x.update({**({'outputs': outs} if outs else {}), **({'wait': b['wait']} if b.get('wait') else {})})
         new.append(x['id'])
+    for r in d.get('requests') or []:
+        if len(r.get('parts') or []) == 1:
+            raise ValueError(f'{r["id"]}: 갈래가 하나뿐 — 부탁이 하나면 나누지 않는다')
+    put_down(json_path, d, new, now)
+    return new
+
+
+def judge(d, b, after):
+    """줄을 열고 · 잇고 · 닫는 판단 → (how, why). 판단이 없거나 꼴이 판단과 맞지 않으면 ValueError(사용자 지시 2026-12-21, R210)."""
+    kind, m = b['kind'], JUDGE.fullmatch(str(b.get('judge') or '').strip())
+    name = b.get('name')
+    nodes = {n['id']: n for n in flow_nodes(d)}
+    if kind != '말씀':
+        words = ' · '.join(f'「~ {w}: …」' for w, v in HOW.items() if v in TAKES[kind])
+        if not m or HOW[m[1].replace(' ', '')] not in TAKES[kind]:
+            raise ValueError(f'「# {kind}」 에 닫는 판단이 없음 — 머리줄 끝에 {words} 을 적는다\n' + CLOSE_RULE + '\n' + threads_text(d, rules=False))
+        how = HOW[m[1].replace(' ', '')]
+        for a in after:
+            n = nodes.get(a)
+            if not n or n['k'] in ('done', 'stop') or any(a in (x.get('after') or []) for x in nodes.values()):
+                raise ValueError(f'{a} 는 열린 줄의 끝이 아님 — 닫을 수 있는 것은 열린 줄의 마지막 카드다')
+            if how in ('answered', 'moved') and (n['k'] != 'reply' or n.get('wait')):
+                raise ValueError(f'{a} 는 사용자를 기다리는 곳({KIND_NAME.get(n["k"], n["k"])}{" · " + n["wait"] if n.get("wait") else ""}) — 「답함」 · 「넘어가심」 으로 닫지 않는다. 말씀에 닫으라는 뜻이 있을 때만 「확인하심」 · 「그만두심」')
+        return how, m[2].strip()
+    if not m or HOW[m[1].replace(' ', '')] not in TAKES[kind]:
+        raise ValueError('「# 말씀」 에 자리 판단이 없음 — 머리줄 끝에 「~ 이어감: …」 · 「~ 새 일: …」 · 「~ 합침: …」 을 적는다\n' + threads_text(d))
+    how, why = HOW[m[1].replace(' ', '')], m[2].strip()
+    if how == 'new' and (after or not name):
+        raise ValueError('「새 일」 은 앞 카드에 잇지 않고 새 줄 맨 앞에서 시작한다 — 「# 말씀 = 일 이름 ~ 새 일: …」')
+    if how == 'go' and (len(after) != 1 or name) or how == 'join' and (len(after) < 2 or name):
+        raise ValueError('「이어감」 은 이어받는 카드 하나(< A12), 「합침」 은 둘 이상(< A12 A15) — 실 이름(=)은 새 일에만')
+    for a in after:
+        if a in nodes and nodes[a]['k'] in ('done', 'stop'):
+            back = ' '.join(nodes[a]['after'])
+            raise ValueError(f'{a} 는 끝 카드 — 끝 카드에는 잇지 않는다. 그 결과를 고치 · 다시 · 더 하는 말씀이면 그 앞 카드({back})에 「~ 이어감」 으로 잇고(줄이 다시 열린다), 끝난 결과물을 새 판으로 다시 만드는 일이면 「~ 새 일」')
+    return how, why
+
+
+HOWN = {v: k.replace('새일', '새 일') for k, v in HOW.items()}
+
+
+def thread_name(by, n):
+    """그 카드가 든 줄의 이름 — 줄 맨 앞 말씀의 이름, 없으면 첫 문장"""
+    seen = set()
+    while n['after'] and n['id'] not in seen and n['after'][0] in by:
+        seen.add(n['id'])
+        n = by[n['after'][0]]
+    return n.get('name') or re.split(r'(?<=[.?!。])\s|\n', str(n.get('t') or ''))[0][:30]
+
+
+def threads(d):
+    """열린 실 — [(끝 카드 id, 실 이름, 종류, 시각, 기다리는 것)]. 새 말씀의 자리를 판단할 때 보는 목록이다."""
+    nodes = flow_nodes(d)
+    by = {n['id']: n for n in nodes}
+    out = []
+    for n in open_ends(nodes):
+        root, seen = n, set()
+        while root['after'] and root['id'] not in seen:
+            seen.add(root['id'])
+            root = by.get(root['after'][0], root)
+        name = root.get('name') or re.split(r'(?<=[.?!。])\s|\n', root['t'])[0][:30]
+        wait = n.get('wait') or ('하실 일 ' + str(n.get('no') or '').rstrip('.') + ' 을 하셨는지' if n['k'] == 'act' else '되물음의 답' if n['k'] == 'ask' else '답을 준비하는 중' if n['k'] == 'say' else '')
+        out.append((n['id'], name, KIND_NAME.get(n['k'], n['k']), n.get('at') or '', wait))
+    return out
+
+
+KIND_NAME = {'say': '말씀', 'reply': '답변', 'act': '사용자행동', 'ask': '되물음', 'prep': '준비', 'tell': '안내', 'done': '끝', 'stop': '그만둠'}
+
+
+def threads_text(d, now=None, rules=True):
+    now = now or datetime.datetime.now()
+
+    def ago(at):
+        try:
+            h = (now - datetime.datetime.strptime(at[:16], '%Y-%m-%d %H:%M')).total_seconds() / 3600
+        except ValueError:
+            return ''
+        return f'{int(h * 60)}분 전' if h < 1 else f'{int(h)}시간 전' if h < 48 else f'{int(h // 24)}일 전'
+    rows = sorted(threads(d), key=lambda t: t[3], reverse=True)  # 최근 것부터 — 새 말씀이 이어받을 곳은 대개 최근 일이다
+    lines = [f'  {i}  「{name}」 의 끝 · {kind}' + ''.join(f' · {x}' for x in (ago(at), f'기다리는 것: {wait}' if wait else '기다리는 것 없음') if x) for i, name, kind, at, wait in rows[:12]]
+    nodes = flow_nodes(d)
+    by = {n['id']: n for n in nodes}
+    when = lambda n: str(n.get('at') or by[n['after'][0]].get('at') or '')
+    shut = list({n['after'][0]: n for n in sorted((n for n in nodes if n['k'] in ('done', 'stop') and n['after'] and n['after'][0] in by), key=when)}.values())
+    shut = sorted(shut, key=when, reverse=True)[:5]  # 같은 카드를 두 번 닫은 옛 기록은 하나로
+    gone = '\n최근 닫힌 줄 — 그 결과를 고치는 말씀이면 이 카드에 이어감(줄이 다시 열린다):\n' + '\n'.join(
+        f'  {n["after"][0]}  「{thread_name(by, by[n["after"][0]])}」 · ' + (HOWN.get(n.get("how")) or KIND_NAME[n["k"]]) + (f' · {ago(when(n))}' if ago(when(n)) else '') for n in shut) if shut else ''
+    return (PLACE_RULE + '\n' + CLOSE_RULE + '\n' if rules else '') + (f'열린 실 {len(rows)}' + (' (최근 12)' if len(rows) > 12 else '') + ':\n' + '\n'.join(lines) if rows else '열린 실 없음 — 새 일로 시작한다') + gone
+
+
+def cmd_threads(argv):
+    if len(argv) != 1:
+        print(__doc__)
+        return 2
+    try:
+        print(threads_text(load(argv[0])))
+    except (OSError, ValueError) as e:
+        print(f'오류: {e}')
+        return 1
+    return 0
+
+
+def put_down(json_path, d, new, now):
+    """검사하고 쓴다. 잘못이 있으면 쓰지 않는다."""
     d['version'] = 2
     d.setdefault('project', {})['updated'] = max(str(d['project'].get('updated') or ''), now[:10])
-    errs, _ = validate(d)
-    errs = errs or tangled(d, new)
+    errs = validate(d)[0] or tangled(d, new)
     if errs:
         raise ValueError(' / '.join(errs))
     save(json_path, d)
-    return new
 
 
 def tangled(d, new):
@@ -477,7 +809,7 @@ def tangled(d, new):
         for y, up in after.items():
             both = sorted(after[x] & up) if y != x else []
             if len(both) > 1:
-                return [f'{y} 와 {x} 가 {" · ".join(both)} 에 서로 모두 이어짐 — 실제로 이어받은 글 하나에만 잇고, 이어지지 않는 답은 「# 끝 < {both[-1]}」 으로 닫는다']
+                return [f'{y} 와 {x} 가 {" · ".join(both)} 에 서로 모두 이어짐 — 실제로 이어받은 글 하나에만 잇고, 이어지지 않는 답은 「# 끝 < {both[-1]} ~ 넘어가심: 까닭」 으로 닫는다']
     return []
 
 
@@ -485,13 +817,360 @@ def cmd_add(argv):
     if len(argv) != 2:
         print(__doc__)
         return 2
+    session = os.environ.get('CLAUDE_CODE_SESSION_ID') or ''
     try:
         raw = sys.stdin.buffer.read() if argv[1] == '-' else pathlib.Path(argv[1]).read_bytes()
-        new = add(argv[0], raw.decode('utf-8-sig'))
+        file = talk_file(session)
+        talk = Talk(file) if file else None
+        for board in catch_up(session, talk) if talk else []:
+            print(f'훅이 없어 못 옮긴 답을 대화 기록에서 옮김: {board}')
+            build(board, quiet=True)
+        new = add(argv[0], raw.decode('utf-8-sig'), talk)
+        with notebook(session) as note:
+            note['tool'] = str(pathlib.Path(__file__).resolve())
+            note['wait'] = note.get('wait', []) + [[str(pathlib.Path(argv[0]).resolve()), i, time.time()] for i in new if i[0] == 'R']
     except (OSError, ValueError) as e:
         print(f'오류: {e}')
         return 1
-    print('이음: ' + ' · '.join(new))
+    print('이음: ' + (' · '.join(new) or '이미 있는 카드에 적음'))
+    d = load(argv[0])
+    fresh = [r for r in d.get('requests') or [] if r['id'] in new and r.get('how') == 'new']
+    done_like = [t for t in threads(d) if t[2] == '답변' and not t[4] and fresh and t[0] not in new]
+    if done_like:
+        print('새 일을 열었음 — 앞 실을 닫을지 닫기 기준으로 판단한다(「# 끝 < 그 끝 카드 ~ 확인하심 · 넘어가심: 까닭」), 아니면 그대로 둔다: ' + ' · '.join(f'{i} 「{name}」' for i, name, *_ in done_like[-5:]))
+    left = unsaid(load(argv[0]))
+    if left:
+        print(f'하셨는지 안 적힌 사용자행동 {len(left)} — {" · ".join(left[:8])}: 말씀이나 남은 흔적으로 알 수 있으면 「# 행동 < {left[0]} = 그대로|다르게|안 함」 으로 적는다(모르면 여쭙거나 비워 둔다)')
+    return build(argv[0])
+
+
+# ---------- 답변: 대화에 드린 글 그대로 (사용자 지시 2026-12-21, R205) ----------
+SECRET = ((r'\b\d{6}-[1-4]\d{6}\b', '(번호 지움)'), (r'\b01[016-9][-. ]?\d{3,4}[-. ]?\d{4}\b', '(전화 지움)'), (r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+', '(메일 지움)'),
+          (r'\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|AIza)[\w-]{12,}', '(열쇠 지움)'), (r'(?i)([A-Z]:[\\/]Users[\\/]|/(?:c/Users|home|Users)/)[^\\/\s`"\']+', r'\1(이름)'))
+
+
+def veil(text):
+    """레포에 남으면 안 되는 것(주민번호 · 전화 · 메일 · 열쇠 · PC 사용자 이름)만 가린다. 나머지 글자는 그대로."""
+    for rx, to in SECRET:
+        text = re.sub(rx, to, text)
+    return text
+
+
+def carve(text, heads):
+    """답을 제목줄에서 자른다 → 조각들(이으면 원문과 같다). 제목줄이 하나라도 없거나 차례가 다르면 자르지 않는다."""
+    lines, at = text.splitlines(keepends=True), []
+    for h in heads:
+        i = next((i for i in range(at[-1] + 1 if at else 0, len(lines)) if bare(lines[i]) == bare(h)), None)
+        if i is None:
+            return [text]
+        at.append(i)
+    ends = [0, *at[1:], len(lines)]
+    return [''.join(lines[a:b]) for a, b in zip(ends, ends[1:])]
+
+
+def answer(json_path, said, text, at=None):
+    """드린 답(text)을 그 말씀들(said) 뒤에 글자 그대로 잇는다 → 새 카드. 이미 답이 이어진 말씀은 그대로 둔다."""
+    d, new = load(json_path), []
+    steps = {x['id']: x for x in d.get('steps') or []}
+    kids = {}
+    for x in (d.get('requests') or []) + (d.get('steps') or []):
+        for p in x.get('after') or []:
+            kids.setdefault(p, []).append(x)
+    closing = lambda x: steps.get(x['id'], {}).get('kind') in ('done', 'stop')
+    spot = {}  # 말씀 → 답을 이을 곳: 그 말씀, 질문 창으로 여쭙고 답을 못 받았으면 그 되물음
+    for r in d.get('requests') or []:
+        below = [k for k in kids.get(r['id'], []) if not closing(k)]
+        if r['id'] in said and all(steps.get(k['id'], {}).get('kind') == 'ask' and all(closing(x) for x in kids.get(k['id'], [])) for k in below):
+            spot[r['id']] = [k['id'] for k in below] or [r['id']]
+    open_ = [r for r in d.get('requests') or [] if r['id'] in spot]
+    text = veil(text).strip('\n')
+    if not open_ or not text.strip():
+        return []
+    heads = [(p['head'], r['id']) for r in open_ for p in r.get('parts') or []]
+    parts = carve(text, [h for h, _ in heads]) if heads and all(r.get('parts') for r in open_) else [text]
+    outs = {o['id']: posixpath.basename(str(o.get('path') or '').rstrip('/')) for o in d.get('outputs') or []}
+    now = at or datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+    wait = next((r['wait'] for r in reversed(open_) if r.get('wait')), None)
+    for i, piece in enumerate(parts):
+        after = [p for r in open_ for p in spot[r['id']]] if len(parts) == 1 else spot[heads[i][1]]
+        x = {'id': next_id(d, 'steps', 'A'), 'kind': 'reply', 'text': piece.strip('\n'), 'at': now, 'after': after, **({'wait': wait} if wait else {})}
+        d.setdefault('steps', []).append(x)
+        new.append(x)
+    for r in open_:
+        mine = [x for x in new if set(spot[r['id']]) & set(x['after'])]
+        for o in r.pop('outputs', None) or []:
+            x = next((x for x in mine if outs.get(o) and outs[o] in x['text']), mine[0])
+            x.setdefault('outputs', []).append(o)
+        for p in spot[r['id']]:
+            for k in kids.get(p, []):  # 「끝」 은 답 뒤로 옮긴다
+                k['after'] = list(dict.fromkeys(i for q in k['after'] for i in ([x['id'] for x in mine] if q == p else [q])))
+        r.pop('parts', None), r.pop('wait', None)
+    for x in new:
+        plant(d, x, now)
+    put_down(json_path, d, [x['id'] for x in new], now)
+    return [x['id'] for x in new]
+
+
+def append(json_path, step, text):
+    """같은 말씀에 이어서 드린 답(맡긴 일이 끝난 뒤의 보고 등)은 같은 카드 아래에 그대로 붙인다."""
+    d = load(json_path)
+    x = next((x for x in d.get('steps') or [] if x['id'] == step), None)
+    text = veil(text).strip('\n')
+    if not x or not text.strip() or text in x['text']:
+        return False
+    x['text'] += '\n\n---\n\n' + text
+    now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+    plant(d, x, now)
+    put_down(json_path, d, [], now)
+    return True
+
+
+def note_path(session):
+    return pathlib.Path(os.environ.get('CLAUDE_CONFIG_DIR') or pathlib.Path.home() / '.claude') / 'project-board' / (re.sub(r'[^\w-]', '', session) + '.json')
+
+
+@contextlib.contextmanager
+def notebook(session):
+    """이 대화가 어느 말씀에 답할 차례인지 적어 두는 쪽지(레포 밖). 두 훅이 함께 떠도 한쪽만 쥔다 — 못 쥐면 None."""
+    if not session:
+        yield {}
+        return
+    p = note_path(session)
+    held = p.with_suffix('.held')
+    p.parent.mkdir(parents=True, exist_ok=True)
+    for _ in range(50):
+        try:
+            os.close(os.open(held, os.O_CREAT | os.O_EXCL))
+            break
+        except OSError:
+            with contextlib.suppress(OSError):
+                if time.time() - held.stat().st_mtime > 60:
+                    held.unlink()
+            time.sleep(.1)
+    else:
+        raise ValueError('이 대화의 현황판 쪽지를 다른 프로그램이 쥐고 있음')
+    try:
+        try:
+            note = json.loads(p.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            note = {}
+        yield note
+        spare = p.with_suffix('.tmp')
+        spare.write_text(json.dumps(note, ensure_ascii=False), encoding='utf-8')
+        os.replace(spare, p)
+    finally:
+        with contextlib.suppress(OSError):
+            held.unlink()
+
+
+def talk_file(session):
+    root = note_path('x').parent.parent / 'projects'
+    return next(iter(sorted(root.glob(f'*/{session}.jsonl'))), None) if re.fullmatch(r'[\w-]+', session or '') else None
+
+
+class Talk:
+    """Claude Code 대화 기록 — 사용자 말씀 · AI 가 마지막에 드린 글 · 질문 창."""
+    PROGRAM = re.compile(r'\s*(?:<task-notification>|<local-command|<system-reminder>|\[Request interrupted|This session is being continued|You have \d+ orchestration message|You are a worker started by Orca)')
+
+    def __init__(self, path):
+        self.path, self._rows, self._picks = pathlib.Path(path), None, []
+
+    def rows(self):
+        """[(때, 종류, 글)] — 종류: say 말씀 · more 일하는 중에 온 말씀 · tell 드린 답 · ask 질문 창"""
+        if self._rows is not None:
+            return self._rows
+        out, seen = [], {}
+        with open(self.path, encoding='utf-8', errors='replace') as f:
+            for line in f:
+                if not ('"type":"user"' in line or '"end_turn"' in line or '"queued_command"' in line or '"AskUserQuestion"' in line):
+                    continue
+                try:
+                    x = json.loads(line)
+                    when = datetime.datetime.fromisoformat(x['timestamp'].replace('Z', '+00:00')).timestamp()
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                if x.get('isSidechain') or x.get('isMeta') or x.get('isCompactSummary'):
+                    continue
+                m = x.get('message') if isinstance(x.get('message'), dict) else {}
+                c = m.get('content')
+                c = [{'type': 'text', 'text': c}] if isinstance(c, str) else c if isinstance(c, list) else []
+                words = '\n'.join(b.get('text') or '' for b in c if isinstance(b, dict) and b.get('type') == 'text')
+                picked = x.get('toolUseResult')
+                if x.get('type') == 'user' and isinstance(picked, dict) and isinstance(picked.get('answers'), dict):  # 질문 창에 고르신 답 — 물음과 짝으로
+                    self._picks += [(when, str(q), str(a)) for q, a in picked['answers'].items()]
+                if x.get('type') == 'user' and words and not self.PROGRAM.match(words) and (x.get('origin') or {'kind': 'human'}).get('kind') == 'human':
+                    out.append((when, 'say', self.said(words)))
+                elif x.get('type') == 'attachment' and (x.get('attachment') or {}).get('type') == 'queued_command':
+                    q = x['attachment'].get('prompt')
+                    q = q if isinstance(q, str) else '\n'.join(b.get('text') or '' for b in q or [] if isinstance(b, dict))
+                    if q and not self.PROGRAM.match(q):
+                        out.append((when, 'more', self.said(q)))
+                elif x.get('type') == 'assistant':
+                    for b in c:
+                        if isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'AskUserQuestion':
+                            q = [x_ for x_ in (b.get('input') or {}).get('questions') or [] if isinstance(x_, dict)]
+                            out.append((when, 'ask', '\n\n'.join('\n'.join([str(a.get('question') or ''), *(f'- {o.get("label")}: {o.get("description")}' for o in a.get('options') or [])]) for a in q)))
+                    if m.get('stop_reason') == 'end_turn' and words:
+                        if m.get('id') in seen:
+                            i = seen[m['id']]
+                            out[i] = (out[i][0], 'tell', out[i][2] + '\n' + words)
+                        else:
+                            seen[m.get('id')] = len(out)
+                            out.append((when, 'tell', words))
+        self._rows = out
+        return out
+
+    @staticmethod
+    def said(text):
+        """슬래시 명령으로 온 말씀은 그 글만. 붙여 넣으신 글에 프로그램이 두른 꼬리표는 뗀다."""
+        m = re.search(r'(?s)<command-args>(.*?)</command-args>', text)
+        return re.sub(r'\n?</?pasted_content\b[^>]*>\n?', '\n', m.group(1) if m else text).strip('\n')
+
+    def picks(self):
+        """[(때, 물음, 고르신 답)] — 질문 창의 물음과 답"""
+        self.rows()
+        return self._picks
+
+    def asked(self):
+        return next((t for _, k, t in reversed(self.rows()) if k == 'ask'), '')
+
+    def told(self, since):
+        """since 뒤에 드린 답 — 그 다음 말씀 앞까지 모두(이어서 드린 것은 줄을 긋고 붙인다) → (처음 드린 때, 글)"""
+        first, got = None, []
+        for when, kind, text in self.rows():
+            if when <= since:
+                continue
+            if kind == 'say' and got:
+                break
+            if kind == 'tell':
+                first = first or when
+                got.append(text.strip('\n'))
+        return first, '\n\n---\n\n'.join(got)
+
+
+clock = lambda t: datetime.datetime.fromtimestamp(t).strftime('%Y-%m-%d %H:%M')
+
+
+def catch_up(session, talk):
+    """훅이 없던 때 드린 답을 대화 기록에서 옮긴다 → 고친 현황판들."""
+    changed = []
+    with notebook(session) as note:
+        left, ready = [], {}
+        for board, said, when in note.get('wait') or []:
+            first, text = talk.told(when)
+            if text and pathlib.Path(board).is_file():
+                ready.setdefault((board, first), (text, []))[1].append(said)
+            else:
+                left.append([board, said, when])
+        for (board, first), (text, said) in ready.items():
+            if answer(board, said, text, clock(first)):
+                changed.append(board)
+        note['wait'] = [x for x in left if pathlib.Path(x[0]).is_file()]
+        if ready:
+            note['last'] = []
+    return list(dict.fromkeys(changed))
+
+
+def cmd_answer():
+    """Stop 훅 — 어떤 오류에도 대화를 막지 않는다(종료 0). 못 옮긴 답은 쪽지에 남아 다음 --add 가 옮긴다."""
+    try:
+        event = json.loads(sys.stdin.buffer.read().decode('utf-8-sig'))
+        text = str(event.get('last_assistant_message') or '')
+        if not text.strip() and event.get('transcript_path'):
+            text = next((t for _, k, t in reversed(Talk(event['transcript_path']).rows()) if k == 'tell'), '')
+        session = str(event.get('session_id') or '')
+        if not text.strip() or not session or not note_path(session).is_file():
+            return 0
+        with notebook(session) as note:
+            wait, last, touched = note.get('wait') or [], note.get('last') or [], []
+            for board in dict.fromkeys(b for b, *_ in wait):
+                if pathlib.Path(board).is_file():
+                    new = answer(board, [i for b, i, _ in wait if b == board], text)
+                    touched += [[board, new[-1]]] if new else []
+            if not wait:
+                touched = [x for x in last if pathlib.Path(x[0]).is_file() and append(*x, text)]
+            note['wait'], note['last'] = [], touched or last
+        for board in dict.fromkeys(b for b, _ in touched):
+            build(board, quiet=True)
+    except Exception as e:  # noqa: BLE001 — 훅은 대화를 막지 않는다
+        print(f'현황판: 드린 답을 옮기지 못함 — {type(e).__name__}: {e}', file=sys.stderr)
+    return 0
+
+
+def verbatim(json_path, talk):
+    """손으로 줄여 쓴 옛 답 카드를 대화 기록의 원문 하나로 바꾼다 → [(말씀들, 새 카드들)]. 기록에 없는 말씀은 그대로 둔다."""
+    d, when, groups = load(json_path), {}, {}
+    for t, kind, text in talk.rows():
+        if kind in ('say', 'more'):
+            when.setdefault(flat(text), []).append(t)
+    for r in d.get('requests') or []:
+        if when.get(flat(r['text'])):
+            first, text = talk.told(when[flat(r['text'])].pop(0))
+            if text:
+                groups.setdefault(first, (text, []))[1].append(r['id'])
+    done = []
+    for first, (text, said) in sorted(groups.items()):
+        d = load(json_path)
+        every = (d.get('requests') or []) + (d.get('steps') or [])
+        asks, own, todo = {r['id']: r for r in d['requests']}, [], list(said)
+        while todo:  # 이 말씀들에서 다음 말씀 앞까지 이어진 카드
+            p = todo.pop()
+            for x in every:
+                if p in (x.get('after') or []) and x['id'] not in asks and x not in own:
+                    own.append(x)
+                    todo.append(x['id'])
+        ids = {x['id'] for x in own}
+        if any(x['kind'] == 'reply' for x in own) or any(set(said) & set(t.get('from') or []) for t in d.get('tasks') or []):  # 이미 원문이거나 옛 할 일 카드가 답인 말씀
+            continue
+        heirs = [r for r in d['requests'] if ids & set(r.get('after') or [])]
+        if any(r['id'] in said for r in heirs):  # 일하는 도중의 질문 창과 그 답은 그대로 둔다
+            keep, todo = set(), [p for r in heirs if r['id'] in said for p in r['after'] if p in ids]
+            while todo:
+                i = todo.pop()
+                keep.add(i)
+                todo += [p for x in own if x['id'] == i for p in x['after'] if p in ids]
+            ids -= keep
+            heirs = [r for r in heirs if ids & set(r['after'])]
+        while True:  # 다른 말씀의 답과 함께 모인 카드는 남기고, 여기서 간 이음만 뗀다
+            shared = [x for x in own if x['id'] in ids and not set(x['after']) <= ids | set(said)]
+            if not shared:
+                break
+            ids -= {x['id'] for x in shared}
+        gone = [x for x in own if x['id'] in ids]
+        closed = gone and not heirs and all(x['kind'] in ('done', 'stop') for x in gone if not any(x['id'] in (y.get('after') or []) for y in gone))
+        shut = next((x for x in gone if x['kind'] in ('done', 'stop') and x.get('why')), {})  # 다시 닫을 때 처음 닫은 판단을 그대로 옮긴다
+        d['steps'] = [x for x in d['steps'] if x['id'] not in ids]
+        for x in d['steps']:
+            x['after'] = [p for p in x['after'] if p not in ids]
+        leaf = [i for i in said if not any(i in (x.get('after') or []) for x in d['requests'] + d['steps'] if x not in heirs)]
+        if not leaf:
+            continue
+        outs = list(dict.fromkeys(o for x in gone for o in x.get('outputs') or []))
+        new = {'id': next_id(d, 'steps', 'A') if not ids else min(ids, key=lambda i: int(i[1:])), 'kind': 'reply', 'text': veil(text), 'at': clock(first), 'after': leaf, **({'outputs': outs} if outs else {})}
+        d['steps'].append(new)
+        if closed:
+            d['steps'].append({'id': next_id(d, 'steps', 'A'), 'kind': 'done', 'text': '', 'at': clock(first), 'after': [new['id']], **{k: shut[k] for k in ('how', 'why') if k in shut}})
+        for r in heirs:
+            r['after'] = list(dict.fromkeys(new['id'] if p in ids else p for p in r['after']))
+        plant(d, new, clock(first))
+        d['steps'].sort(key=lambda x: int(x['id'][1:]))
+        put_down(json_path, d, [], clock(first))
+        done.append((leaf, new['id'], sorted(ids)))
+    return done
+
+
+def cmd_verbatim(argv):
+    if len(argv) != 2:
+        print(__doc__)
+        return 2
+    try:
+        done = verbatim(argv[0], Talk(argv[1]))
+    except (OSError, ValueError) as e:
+        print(f'오류: {e}')
+        return 1
+    for leaf, new, old in done:
+        print(f'{" · ".join(leaf)} → {new} (줄여 쓴 카드 {len(old)}장 대신)')
+    print(f'원문으로 바꾼 답 {len(done)}')
     return build(argv[0])
 
 
@@ -1114,18 +1793,165 @@ def _selftest(dirs):
     ok(n['H01']['after'] == ['R01'] and {x['id'] for x in open_ends(list(n.values()))} == {'R04', 'T02'}, '화면 하나로 끝난 말씀은 끝으로, 아무것도 안 이어진 말씀은 안 끝난 곳으로 보임')
     # 흐름에 잇기
     write(d)
-    new = add(jp, '# 말씀 < A03 @ 2026-12-20 11:00\n# 제목이 든 원문\n\n둘째 줄\n# 되물음 ? 내일 정함\n어느 쪽?\n# 준비 < R03 + docs/a_결과.md + docs/g\n먼저 설치\n# 말씀 = 새 실\n다른 말씀\n# 끝\n')
+    new = add(jp, '# 말씀 < A03 @ 2026-12-20 11:00 ? 내일 정함 ~ 이어감: 앞 답이 여쭌 것에 답하심\n# 제목이 든 원문\n\n둘째 줄\n# 결과물 + docs/a_결과.md + docs/g\n# 되물음\n어느 쪽?\n# 말씀 = 새 실 ~ 새 일: 다른 결과물\n다른 말씀\n# 끝 ~ 확인하심: 됐다고 하심\n')
     x = load(jp)
-    ok(new == ['R03', 'A05', 'A06', 'R04', 'A07'] and x['requests'][2]['text'] == '# 제목이 든 원문\n\n둘째 줄' and x['requests'][2]['after'] == ['A03'], '말씀을 원문 그대로 잇고 번호를 붙임')
-    ok(x['steps'][4]['after'] == ['R03'] and x['steps'][4]['wait'] == '내일 정함' and x['steps'][5]['after'] == ['R03'] and x['steps'][5]['outputs'] == ['O01', 'O03'] and 'after' not in x['requests'][3] and x['steps'][6]['after'] == ['R04'], '적지 않으면 바로 위에 잇고, 같은 곳을 두 번 적으면 갈래 · 결과물 등록 · 새 실')
-    ok(build(jp, quiet=True) == 0 and [n['id'] for n in open_ends(payload()['nodes'])] == ['A05', 'A06'], '이은 뒤 다시 만들면 안 끝난 곳이 바로 보임')
+    ok(new == ['R03', 'A05', 'R04', 'A06'] and x['requests'][2]['text'] == '# 제목이 든 원문\n\n둘째 줄' and x['requests'][2]['after'] == ['A03'], '말씀을 원문 그대로 잇고 번호를 붙임')
+    ok(x['requests'][2]['wait'] == '내일 정함' and x['requests'][2]['outputs'] == ['O01', 'O03'] and x['steps'][4]['after'] == ['R03'] and 'after' not in x['requests'][3] and x['steps'][5]['after'] == ['R04'], '적지 않으면 바로 위에 이음 · 결과물 등록 · 새 실')
+    ok(build(jp, quiet=True) == 0 and [n['id'] for n in open_ends(payload()['nodes'])] == ['A05'], '이은 뒤 다시 만들면 안 끝난 곳이 바로 보임')
     before = jp.read_bytes()
-    for text, word, what in (('안녕', '시작해야', '종류 없이 쓰면 멈춤'), ('# 안내\n가', '어느 말씀', '이을 곳이 없으면 멈춤'), ('# 안내 < R99\n가', '없는 곳', '없는 곳이면 멈춤'),
-                             ('# 안내 < R03\n가\n# 안내 < R03\n나\n# 되물음 < A04 A05\n다\n# 되물음 < A04 A05\n라', '서로 모두 이어짐', '답마다 물음을 모두 이으면 멈춤'),
-                             ('# 안내 < R03 + docs/없음.md\n가', '결과물이 없음', '없는 파일이면 멈춤'), ('# 안내 R03\n가', '모르는 말', '꺾쇠를 빠뜨리면 멈춤'), ('# 말씀 = 또\n', '비었음', '빈 말씀이면 멈춤')):
+    for text, word, what in (('안녕', '시작해야', '종류 없이 쓰면 멈춤'), ('# 답변\n가', '어느 말씀', '이을 곳이 없으면 멈춤'), ('# 답변 < R99\n가', '없는 곳', '없는 곳이면 멈춤'),
+                             ('# 답변 < R03\n가\n# 답변 < R03\n나\n# 되물음 < A05 A06\n다\n# 되물음 < A05 A06\n라', '서로 모두 이어짐', '답마다 물음을 모두 이으면 멈춤'),
+                             ('# 결과물 < R03 + docs/없음.md', '결과물이 없음', '없는 파일이면 멈춤'), ('# 답변 R03\n가', '모르는 말', '꺾쇠를 빠뜨리면 멈춤'), ('# 말씀 = 또\n', '비었음', '빈 말씀이면 멈춤'),
+                             ('# 안내 < R03\n줄인 글', '다시 쓰지 않는다', '답을 손으로 줄여 쓰면 멈춤'), ('# 준비 < R03\n줄인 글', '다시 쓰지 않는다', '준비도 손으로 쓰지 않음'), ('# 끝 < R03\n줄인 글', '적지 않음', '끝에 답을 줄여 적으면 멈춤'),
+                             ('# 갈래 < R03 = 결론\n답의 한 부분', '말씀 속 글', '답의 모양대로 나누면 멈춤'), ('# 갈래 < R03 = 하나\n둘째 줄', '하나뿐', '부탁이 하나면 나누지 않음'), ('# 갈래 < R03 = 하나\n둘째 줄\n# 갈래 < R03 = 둘\n둘째 줄', '두 번', '같은 부탁을 두 번 나누지 않음')):
         ok(raises(lambda: add(jp, text), word) and jp.read_bytes() == before, what + '(아무것도 쓰지 않음)')
-    add(jp, '# 말씀 = 셋째\n또 다른 말씀')
+    add(jp, '# 말씀 = 셋째 ~ 새 일: 다른 목표\n또 다른 말씀')
     ok(raises(lambda: add(jp, '# 말씀\n또 다른 말씀'), '이미 R05'), '답을 기다리는 같은 말씀을 두 번 넣지 않음')
+    # 새 말씀의 자리(R210): 판단 없이 · 판단과 꼴이 어긋나게 · 끝난 곳에는 잇지 않고, 까닭을 남긴다
+    x = load(jp)['requests'][-1]
+    ok(x.get('how') == 'new' and x.get('why') == '다른 목표' and next(n for n in flow_nodes(load(jp)) if n['id'] == x['id']).get('why') == '다른 목표', '자리 판단과 까닭을 남기고 카드에 넘김')
+    done = next(z['id'] for z in load(jp)['steps'] if z['kind'] == 'done')
+    for bad, want, why in [('# 말씀 = 넷째\n새 부탁', '자리 판단이 없음', '판단이 없으면 받지 않음(앞 답에 저절로 잇지 않음)'),
+                           ('# 말씀 < R05 ~ 새 일: 다른 것\n새 부탁', '새 줄 맨 앞', '새 일은 앞 카드에 잇지 않음'),
+                           ('# 말씀 < R05 = 넷째 ~ 새 일: 다른 것\n새 부탁', '새 줄 맨 앞', '새 일은 이름이 있어도 앞 카드에 잇지 않음'),
+                           ('# 말씀 = 넷째 ~ 이어감: 그다음\n새 부탁', '실 이름(=)은 새 일에만', '이어감은 이어받는 카드 하나에'),
+                           ('# 말씀 < R05 ~ 이어서: 그다음\n새 부탁', '자리 판단이 없음', '정해진 판단 말이 아니면 판단으로 치지 않음'),
+                           (f'# 말씀 < {done} ~ 이어감: 그다음\n새 부탁', '끝 카드', '끝 카드에는 잇지 않음')]:
+        ok(raises(lambda: add(jp, bad), want), why)
+    try:
+        add(jp, '# 말씀 = 넷째\n새 부탁')
+    except ValueError as e:
+        ok(PLACE_RULE.splitlines()[0] in str(e) and '열린 실' in str(e), '받지 않을 때 기준과 열린 실 목록을 함께 보임')
+    ok([z for z in load(jp)['steps'] if z['kind'] == 'done'][-1].get('why') == '됐다고 하심', '끝에도 닫는 판단과 까닭을 남김')
+    for bad, want, why in [('# 끝 < R05\n', '닫는 판단이 없음', '판단 없이는 닫지 않음'), ('# 끝 < R05 ~ 이어감: 그다음\n', '닫는 판단이 없음', '말씀의 판단 낱말로는 닫지 않음'),
+                           ('# 그만 < R05 ~ 확인하심: 됐다\n', '닫는 판단이 없음', '그만은 그만두심으로만'), ('# 끝 < R05 ~ 답함: 답을 드림\n', '기다리는 곳', '답을 기다리는 말씀을 답함으로 닫지 않음'),
+                           (f'# 끝 < {done} ~ 확인하심: 됐다\n', '열린 줄의 끝이 아님', '닫힌 곳을 또 닫지 않음')]:
+        ok(raises(lambda: add(jp, bad), want), why)
+    try:
+        add(jp, '# 끝 < R05\n')
+    except ValueError as e:
+        ok(CLOSE_RULE.splitlines()[0] in str(e) and '열린 실' in str(e) and PLACE_RULE.splitlines()[0] not in str(e), '닫기를 받지 않을 때 닫기 기준과 열린 실을 보임')
+    ok(CLOSE_RULE.splitlines()[0] in threads_text(load(jp)), '열린 실 목록에 닫기 기준도 함께')
+    backs = next(n for n in flow_nodes(load(jp)) if n['id'] == done)['after']
+    back = backs[0]
+    ok(raises(lambda: add(jp, f'# 말씀 < {done} ~ 이어감: 고침\n고쳐 줘'), f'그 앞 카드({" ".join(backs)})'), '끝 카드에 이으려 하면 그 앞 카드를 알려 줌')
+    ok('최근 닫힌 줄' in threads_text(load(jp)) and f'  {back}  ' in threads_text(load(jp)), '열린 실 목록에 최근 닫힌 줄과 다시 열 카드')
+    j3 = pathlib.Path(jp).with_name('다시.json')
+    shutil.copy(jp, j3)
+    r = add(j3, f'# 말씀 < {back} ~ 이어감: 닫힌 줄의 결과를 고치심\n그 결과 고쳐 줘')[0]
+    ok(r in [n['id'] for n in open_ends(flow_nodes(load(j3)))], '닫힌 줄의 결과를 고치는 말씀은 그 앞 카드에 이어 줄을 다시 연다')
+    j3.unlink()
+    j2 = pathlib.Path(jp).with_name('자리.json')
+    shutil.copy(jp, j2)
+    add(j2, '# 말씀 = 다섯 ~ 새 일: 왜? 다른 결과물 = 새 표 < 아님\n다섯째 부탁')
+    ok(load(j2)['requests'][-1]['why'] == '왜? 다른 결과물 = 새 표 < 아님' and load(j2)['requests'][-1]['name'] == '다섯', '까닭 글 속의 ? = < 는 표시로 읽지 않음')
+    ok(any(i == load(j2)['requests'][-1]['id'] and w == '답을 준비하는 중' for i, _, _, _, w in threads(load(j2))) and '「다섯」' in threads_text(load(j2)), '열린 실 목록에 실 이름과 기다리는 것')
+    j2.unlink()
+    # 드린 답은 글자 그대로 (R205)
+    said = '## 결론부터\n\n- **안 됨.** 1번 `a_결과.md`\n\n남은 일\n\n1. 탭을 닫습니다\n\n정해 주실 것: 이름\n'
+    ok(answer(jp, ['R05'], said) == ['A07'] and load(jp)['steps'][-1]['text'] == said.strip('\n') and load(jp)['steps'][-1]['kind'] == 'reply', '할 일 · 여쭙는 것 · 안내가 섞인 답도 글자 그대로 카드 하나')
+    ok(answer(jp, ['R05'], '또') == [] and len(load(jp)['steps']) == 7, '이미 답한 말씀에는 또 넣지 않음')
+    ok(append(jp, 'A07', '맡긴 일이 끝났습니다.') and load(jp)['steps'][-1]['text'] == said.strip('\n') + '\n\n---\n\n맡긴 일이 끝났습니다.' and not append(jp, 'A07', '맡긴 일이 끝났습니다.'), '이어서 드린 글은 같은 카드에 붙고, 두 훅이 함께 떠도 한 번만')
+    answer(jp, ['R03'], '어제 정한 대로')
+    x = load(jp)
+    ok(x['steps'][-1]['after'] == ['A05'] and x['steps'][-1]['outputs'] == ['O01', 'O03'] and x['steps'][-1]['wait'] == '내일 정함' and not {'outputs', 'wait'} & set(x['requests'][2]), '질문 창 뒤에도 이어지고, 말씀에 적어 둔 결과물과 전구 글은 답변으로 옮겨짐')
+    answer(jp, ['R04'], '끝낼 답')
+    x = load(jp)
+    ok(x['steps'][-1]['after'] == ['R04'] and next(s for s in x['steps'] if s['id'] == 'A06')['after'] == [x['steps'][-1]['id']], '미리 적은 「끝」 은 답변 뒤로 감')
+    add(jp, '# 말씀 = 둘 ~ 새 일: 표와 보고서\n표를 고쳐줘. 그리고 보고서는  언제 돼?\n# 갈래 < R06 = 1. 표\n표를 고쳐줘\n# 갈래 < R06 = 2. 보고서\n보고서는 언제 돼?')
+    two = '머리 글\n\n### **1. 표**\n고쳤습니다.\n\n### 2. 보고서:\n내일 됩니다.'
+    ok(''.join(carve(two, ['1. 표', '2. 보고서'])) == two and len(carve(two, ['1. 표', '2. 보고서'])) == 2 and carve(two, ['2. 보고서', '1. 표']) == [two] and carve(two, ['1. 표', '없음']) == [two], '갈래는 자르기만 하고(이으면 원문), 제목줄이 안 맞으면 자르지 않음')
+    ok(len(answer(jp, ['R06'], two)) == 2 and [s['after'] for s in load(jp)['steps'][-2:]] == [['R06'], ['R06']] and 'parts' not in load(jp)['requests'][-1], '부탁이 둘이면 부탁마다 카드')
+    ok(veil('C:\\Users\\홍길동\\a 900101-' + '1234567 010-' + '1234-5678 a.b@c.com D:\\일\\b.md 2026-12-21') == 'C:\\Users\\(이름)\\a (번호 지움) (전화 지움) (메일 지움) D:\\일\\b.md 2026-12-21', '레포에 남으면 안 되는 것만 가림')
+    # 대화 기록
+    stamp = lambda m: f'2026-12-20T0{m // 60}:{m % 60:02d}:00.000Z'
+    row = lambda m, kind, **more: json.dumps({'type': kind, 'timestamp': stamp(m), **more}, ensure_ascii=False, separators=(',', ':'))
+    told = lambda m, i, text: row(m, 'assistant', message={'id': i, 'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': text}]})
+    log = tmp / 'cfg' / 'projects' / 'p' / 's1.jsonl'
+    log.parent.mkdir(parents=True)
+    log.write_text('\n'.join([row(1, 'user', message={'content': '이거 해줘 [Image #1] <b>__DATA__</b>'}), row(2, 'assistant', message={'id': 'q', 'stop_reason': 'tool_use', 'content': [{'type': 'text', 'text': '찾아보겠습니다'}, {'type': 'tool_use', 'name': 'AskUserQuestion', 'input': {'questions': [{'question': '어느 쪽?', 'options': [{'label': '왼쪽', 'description': '빠름'}]}]}}]}),
+                              row(2, 'user', message={'content': [{'type': 'tool_result', 'content': '답함'}]}, toolUseResult={'answers': {'어느 쪽?': '왼쪽'}}),
+                              told(3, 'm1', said), row(4, 'user', message={'content': '<task-notification>끝</task-notification>'}), told(5, 'm2', '다 됐습니다.'),
+                              row(6, 'user', message={'content': '<command-name>/goal</command-name><command-args>\n<pasted_content id="5">\n이렇게\n</pasted_content id="5">\n</command-args>'}), row(7, 'user', message={'content': [{'type': 'tool_result', 'content': 'x'}]}), told(8, 'm3', '둘째 답')]), encoding='utf-8')
+    talk = Talk(log)
+    ok([k for _, k, _ in talk.rows()] == ['say', 'ask', 'tell', 'tell', 'say', 'tell'] and talk.rows()[4][2] == '이렇게' and talk.asked() == '어느 쪽?\n- 왼쪽: 빠름', '대화 기록: 사람의 말씀 · 마지막에 드린 글 · 질문 창만')
+    ok(talk.told(talk.rows()[0][0])[1] == said.strip('\n') + '\n\n---\n\n다 됐습니다.', '드린 답은 다음 말씀 앞까지 모두')
+    write(d)
+    for text, what in (('# 되물음 < R02\n지어낸 물음', '되물음'), ('# 답변 < R02\n줄인 답', '답변')):
+        ok(raises(lambda: add(jp, text, talk), '대화 기록에서'), f'대화 기록이 있으면 {what}도 손으로 쓰지 않음')
+    ok(add(jp, '# 말씀 = 새 ~ 새 일: 시험\n가\n# 되물음', talk) == ['R03', 'A05'] and load(jp)['steps'][-1]['text'] == '어느 쪽?\n- 왼쪽: 빠름', '여쭌 글은 대화 기록에서 그대로')
+    ok(talk.picks() and talk.picks()[0][1:] == ('어느 쪽?', '왼쪽'), '대화 기록: 질문 창의 물음과 고르신 답을 짝으로')
+    ok(raises(lambda: add(jp, '# 말씀 = 딴 ~ 새 일: 다른 것\n왼쪽', talk), '질문 창 「어느 쪽?」'), '질문 창에 고르신 답을 새 일로 떼어 놓지 않음')
+    ok(raises(lambda: add(jp, '# 말씀 < R03 ~ 이어감: 앞 말씀\n왼쪽', talk), '질문 창'), '질문 창에 고르신 답을 물음 카드 밖에 잇지 않음')
+    ok(add(jp, '# 말씀 < A05 ~ 이어감: 질문 창 「어느 쪽?」 에 고르신 답\n왼쪽', talk) == ['R04'], '질문 창에 고르신 답은 그 물음 카드 아래에')
+    write(d)
+    ok([(a, b) for a, b, _ in verbatim(jp, talk)] == [(['R01'], 'A01'), (['R02'], 'A03')], '줄여 쓴 옛 답을 원문으로 바꿈')
+    x = load(jp)
+    ok([(s['id'], s['kind'], s['after']) for s in x['steps']] == [('A01', 'reply', ['R01']), ('A03', 'reply', ['R02']), ('A04', 'done', ['A03'])] and x['requests'][1]['after'] == ['A01'] and x['steps'][0]['text'].startswith('## 결론부터') and x['steps'][1]['outputs'] == ['O01'] and build(jp, quiet=True) == 0, '나뉘었던 카드가 하나로 · 다음 말씀과 결과물 · 끝은 그대로 이어짐')
+    # 훅: 잇기 → 답 → 저절로
+    keep = {k: os.environ.get(k) for k in ('CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_SESSION_ID')}
+    try:
+        os.environ.update(CLAUDE_CONFIG_DIR=str(tmp / 'cfg'), CLAUDE_CODE_SESSION_ID='s2')
+        write(d)
+        (tmp / 'say.txt').write_text('# 말씀 = 훅 ~ 새 일: 시험\n해줘', encoding='utf-8')
+
+        def stop(text, session='s2'):
+            was, sys.stdin = sys.stdin, io.TextIOWrapper(io.BytesIO(json.dumps({'session_id': session, 'last_assistant_message': text}).encode()))
+            try:
+                return cmd_answer()
+            finally:
+                sys.stdin = was
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = cmd_add([str(jp), str(tmp / 'say.txt')])
+        ok(got == 0 and json.loads(note_path('s2').read_text(encoding='utf-8'))['wait'][0][1] == 'R03', '말씀을 이으면 답할 차례라고 적어 둠')
+        ok(stop(said, 's9') == 0 and len(load(jp)['steps']) == 4, '다른 대화의 답은 넣지 않음')
+        ok(stop(said) == 0 and load(jp)['steps'][-1] == {**load(jp)['steps'][-1], 'kind': 'reply', 'text': said.strip('\n'), 'after': ['R03']} and check_one(jp) == [], '답이 끝나면 글자 그대로 이어지고 HTML 도 최신')
+        ok(stop('더 됐습니다.') == 0 and load(jp)['steps'][-1]['text'].endswith('---\n\n더 됐습니다.') and len(load(jp)['steps']) == 5, '이어서 드린 글은 같은 카드에')
+        log.with_name('s2.jsonl').write_text('\n'.join([told(1, 'old', '옛 답'), json.dumps({'type': 'assistant', 'timestamp': '2999-01-01T00:00:00Z', 'message': {'id': 'n', 'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': '훅 없이 드린 답'}]}}, separators=(',', ':'))]), encoding='utf-8')
+        (tmp / 'say.txt').write_text('# 말씀 = 훅 없이 ~ 새 일: 시험\n또 해줘', encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_add([str(jp), str(tmp / 'say.txt')])
+            (tmp / 'say.txt').write_text('# 말씀 < A06 ~ 이어감: 그다음 단계\n그다음', encoding='utf-8')
+            cmd_add([str(jp), str(tmp / 'say.txt')])
+        ok([(s['id'], s['text'], s['after']) for s in load(jp)['steps'][-1:]] == [('A06', '훅 없이 드린 답', ['R04'])] and load(jp)['requests'][-1]['after'] == ['A06'], '훅이 없던 답은 다음 말씀을 이을 때 대화 기록에서 옮김')
+        jp.write_text('{', encoding='utf-8')
+        with contextlib.redirect_stderr(io.StringIO()):
+            ok(stop('답') == 0 and json.loads(note_path('s2').read_text(encoding='utf-8'))['wait'], '깨진 데이터여도 대화를 막지 않고, 못 옮긴 답은 쪽지에 남음')
+    finally:
+        for k, v in keep.items():
+            os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+    # 사용자행동 (R207)
+    todo = '먼저 글\n\n**대표님이 하실 일**\n\n1. 일반 **탭**을 엽니다.\n2. 아래를 실행해 「없음」이 나오는지 봅니다.\n\n```powershell\nif (a) { 1 }\n\n# 하실 일\n```\n\n3. 「없음」이면 두 줄을 실행하고 「이어서 해줘」라고 해 주세요.\n   붙임 줄\n\n   ```\n   cd D:\\a\n   ```\n```\nrun --x\n```\n\n안 되면 알려 주세요.\n\n4. 목록 밖\n\n## 대표님이 하실 일은 없습니다\n\n1. 아님'
+    t = todos(todo)
+    ok([x['no'] for x in t] == ['1.', '2.', '3.'] and [todo.split('\n')[a:b][0][:2] for a, b in (x['spot'] for x in t)] == ['1.', '2.', '3.'] and todo.split('\n')[t[2]['spot'][1] - 1] == '```', '하실 일 목록만 항목마다 떼고, 답에서의 자리를 적음')
+    ok([x['acts'] for x in t] == [[{'todo': '일반 **탭**을 엽니다.'}], [{'todo': '아래를 실행해 「없음」이 나오는지 봅니다.', 'code': 'if (a) { 1 }\n\n# 하실 일'}], [{'code': 'cd D:\\a'}, {'code': 'run --x'}, {'say': '이어서 해줘'}]], '코드 칸마다 · 「…」라고 하는 것마다 행동 하나')
+    ok(todos('## 하실 일\n- 확인 뒤 「됐어」라고 답해 주세요') == [{'no': '-', 'text': '확인 뒤 「됐어」라고 답해 주세요', 'spot': [1, 2], 'acts': [{'todo': '확인 뒤 「됐어」라고 답해 주세요'}, {'say': '됐어'}]}] and todos('남은 일\n\n1. 가') == todos('하실 일이 많습니다\n\n1. 가') == todos('```\n하실 일\n\n1. 가\n```') == [], '제목이 「하실 일」 일 때만')
+    write(d)
+    add(jp, '# 말씀 = 행동 ~ 새 일: 시험\n시작해줘')
+    ok(answer(jp, ['R03'], todo) == ['A05'] and [(s['id'], s['kind'], s['after']) for s in load(jp)['steps'][4:]] == [('A05', 'reply', ['R03']), *((i, 'act', ['A05']) for i in ('A06', 'A07', 'A08'))] and load(jp)['steps'][4]['text'] == todo, '답은 한 장 그대로, 하실 일마다 사용자행동 줄')
+    seen = lambda: {n['id']: n for n in flow_nodes(load(jp))}
+    lit = lambda: [n['id'] for n in open_ends(flow_nodes(load(jp))) if n['k'] == 'act']
+    ok(lit() == ['A06'] and unsaid(load(jp)) == [] and 'wait' not in seen()['A06'], '전구는 다음에 하실 일 하나에만')
+    add(jp, '# 행동 < A06 = 그대로')
+    ok(lit() == ['A07'], '하신 것을 적으면 전구가 다음으로 감')
+    add(jp, '# 말씀 < A05 ~ 이어감: 하실 일을 하고 이어서 해 달라 하심\n이어서 해줘 [Image #1]')
+    x = seen()
+    ok(x['R04']['after'] == ['A08'] and x['R04'].get('hang') and x['A07']['wait'] == '하셨는지 눌러 주세요' and unsaid(load(jp)) == ['A07.1', 'A08.1', 'A08.2'], '해 달라는 대로 하신 말씀은 그 묶음의 마지막 행동 · 안 적힌 것을 알림')
+    add(jp, '# 행동 < A07 = 다르게 함\nC:\\Users\\홍길동\\b 에서 실행\n# 행동 < A08.1 = 다르게\n`cd J:\\b`\n# 행동 < A08.2 = 안 함')
+    x = seen()
+    ok([a.get('did') for i in ('A06', 'A07', 'A08') for a in x[i]['acts']] == ['same', 'other', 'other', 'skip', None] and x['A07']['acts'][0]['note'] == 'C:\\Users\\(이름)\\b 에서 실행' and x['A08']['acts'][0]['note'] == '`cd J:\\b`' and unsaid(load(jp)) == [] and lit() == [], '실제로 하신 것을 적고 이름은 가림')
+    before = jp.read_bytes()
+    for text, what in (('# 행동 < A08.4 = 그대로', '없는 행동'), ('# 행동 < A05 = 그대로', '행동이 아닌 카드'), ('# 행동 < A08.1 = 했음', '모르는 결과'), ('# 행동 = 그대로', '이을 곳 없음')):
+        ok(raises(lambda: add(jp, text), '꼴로') and jp.read_bytes() == before, what + ' 이면 멈춤(아무것도 쓰지 않음)')
+    ok(append(jp, 'A05', '## 하실 일\n\n1. 새 일') and [s['id'] for s in load(jp)['steps'] if s['kind'] == 'act'] == ['A06', 'A07', 'A08', 'A09'] and load(jp)['steps'][5]['acts'][0]['did'] == 'same', '이어서 드린 글의 하실 일은 더하고, 적어 둔 것은 그대로')
+    x = load(jp)
+    x['steps'] = [s for s in x['steps'] if s['kind'] != 'act']
+    x['requests'][3]['after'] = ['A05']
+    write(x)
+    with contextlib.redirect_stdout(io.StringIO()):
+        ok(cmd_acts([str(jp), 'A05']) == 0 and cmd_acts([str(jp), 'A05']) == 0 and load(jp)['requests'][3]['after'] == ['A08'] and len([s for s in load(jp)['steps'] if s['kind'] == 'act']) == 4 and cmd_acts([str(jp), 'A01']) == 1, '옛 답에도 만들고, 두 번 해도 그대로')
+    x['steps'].append({'id': 'A09', 'kind': 'act', 'text': '가', 'after': ['A05'], 'spot': [1], 'acts': [{'todo': '가', 'did': '함'}]})
+    ok(any('행동(acts)' in e for e in validate(x)[0]), '깨진 행동은 검사가 잡음')
     # 말씀 분류
     write(d)
     said = tmp / 'docs' / SAYINGS[0]
@@ -1449,6 +2275,14 @@ def main(argv):
         return cmd_hook(root)
     if argv[0] == '--add':
         return cmd_add(argv[1:])
+    if argv[0] == '--answer':
+        return cmd_answer()
+    if argv[0] == '--acts':
+        return cmd_acts(argv[1:])
+    if argv[0] == '--threads':
+        return cmd_threads(argv[1:])
+    if argv[0] == '--verbatim':
+        return cmd_verbatim(argv[1:])
     if argv[0] == '--split':
         return cmd_split(argv[1:])
     try:

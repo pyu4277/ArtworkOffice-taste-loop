@@ -889,6 +889,41 @@ def pending_read_or_report(tool, event, terminal):
     return True
 
 
+def plain_protocol(tool, event, terminal):
+    """A plain Orca worker's own brief read or worker_done, as (action, options); anything else is None.
+    User decision 2026-12-21 (docs board R213, 「오르카 일꾼은 허용」): a Claude worker that Orca started for an
+    ordinary task may read its brief and report completion; the managed (archive) worker guard stays as it is."""
+    if tool not in ("bash", "powershell"):
+        return None
+    command = (event.get("tool_input") or {}).get("command")
+    if not isinstance(command, str) or SAFE_REPORT_COMMAND.fullmatch(command.strip()) is None:
+        return None
+    words = shlex.split(command)
+    if len(words) < 3 or words[0] not in ("orca", "orca.exe") or words[1] != "orchestration":
+        return None
+    keys = {"brief": {"--dispatch"},
+            "send": {"--from", "--type", "--subject", "--body", "--task-id", "--dispatch-id", "--outcome"}}.get(words[2])
+    if keys is None:
+        return None
+    options, rest = {}, iter(words[3:])
+    for word in rest:
+        key, sep, value = word.partition("=")
+        if key in ("--json", "--full") and not sep:
+            continue
+        if key not in keys | {"--environment"} or key in options:
+            return None
+        options[key] = value if sep else next(rest, "")
+        if not options[key] or options[key].startswith("--"):
+            return None
+    if options.pop("--environment", "local") != "local":
+        return None
+    if words[2] == "brief":
+        return ("brief", options) if "--dispatch" in options else None
+    ok = (options.get("--type") == "worker_done" and options.get("--from") == terminal
+          and "--task-id" in options and "--dispatch-id" in options)
+    return ("done", options) if ok else None
+
+
 def hook(event):
     if event.get("hook_event_name") != "PreToolUse" or not os.environ.get("ORCA_TERMINAL_HANDLE"):
         return
@@ -910,8 +945,9 @@ def hook(event):
     if not (raw_send or wrapped or claude or codex):
         return
     readable = claude and not raw_send and pending_read_or_report(tool, event, os.environ["ORCA_TERMINAL_HANDLE"])
+    protocol = claude and not readable and plain_protocol(tool, event, os.environ["ORCA_TERMINAL_HANDLE"])
     try:
-        managed_hook(event, tool, claude, raw_send, readable, codex=codex, wrapped=wrapped)
+        managed_hook(event, tool, claude, raw_send, readable, codex=codex, wrapped=wrapped, protocol=protocol)
     except (KeyError, OSError, RuntimeError, subprocess.SubprocessError, TypeError, ValueError) as exc:
         if readable:
             return
@@ -923,9 +959,9 @@ def hook(event):
         raise
 
 
-def managed_hook(event, tool, claude, raw_send, readable, *, codex=False, wrapped=False):
+def managed_hook(event, tool, claude, raw_send, readable, *, codex=False, wrapped=False, protocol=None):
     # Find this runtime's own worker independently of any ID in a command or prompt.
-    cursor, candidates, seen = [], [], set()
+    cursor, candidates, seen, plain = [], [], set(), []
     while True:
         listing = orca("worker-list", "--limit", "100", *cursor)
         for row in listing["workers"]:
@@ -934,6 +970,8 @@ def managed_hook(event, tool, claude, raw_send, readable, *, codex=False, wrappe
             task = orca("dispatch-show", "--task", row["taskId"], "--preamble")
             if has_managed_ancestor(row, task):
                 candidates.append(row["dispatchId"])
+            elif row["state"] == "ready":
+                plain.append((row["dispatchId"], row["taskId"]))
         page = listing.get("page") or listing
         next_cursor = page.get("nextCursor")
         if not next_cursor:
@@ -943,6 +981,9 @@ def managed_hook(event, tool, claude, raw_send, readable, *, codex=False, wrappe
         seen.add(next_cursor)
         cursor = ["--cursor", next_cursor]
     if not candidates:
+        if protocol and len(plain) == 1 and (protocol[1].get("--dispatch") == plain[0][0] if protocol[0] == "brief" else
+                                             (protocol[1]["--dispatch-id"], protocol[1]["--task-id"]) == plain[0]):
+            return  # this terminal's one plain Orca dispatch: its own brief or worker_done
         require(not claude or readable, "Claude managed dispatch identity is not yet confirmed")
         return
     require(len(candidates) == 1, "Ambiguous managed worker on this terminal")
