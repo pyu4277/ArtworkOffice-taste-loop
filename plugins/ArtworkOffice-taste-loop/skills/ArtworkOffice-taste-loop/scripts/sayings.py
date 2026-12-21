@@ -951,8 +951,10 @@ def selftest():
         import subprocess
         node = shutil.which('node')
 
+        plain = {k: v for k, v in os.environ.items() if k != 'ORCA_TERMINAL_HANDLE'}  # 시험하는 세션의 오르카 터미널로 창구를 켜지 않게
+
         def hook(prompt, cwd):
-            done_ = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'prompt': prompt, 'cwd': str(cwd)}).encode(), capture_output=True, timeout=30)
+            done_ = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'prompt': prompt, 'cwd': str(cwd)}).encode(), capture_output=True, timeout=30, env=plain)
             return done_.returncode, done_.stdout.decode('utf-8')
         if node:
             code, body = hook('날짜를 고쳐 줘', td)
@@ -988,11 +990,41 @@ def selftest():
                 (cfg / 'project-board' / 's2.json').write_text(json.dumps({'tool': str(tool), 'said': '현황판에 안 올린 앞 말씀'}, ensure_ascii=False), encoding='utf-8')
 
                 def told(prompt):
-                    r = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'session_id': 's2', 'prompt': prompt, 'cwd': str(td)}, ensure_ascii=False).encode(), capture_output=True, timeout=60, env={**os.environ, 'CLAUDE_CONFIG_DIR': str(cfg)})
+                    r = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'session_id': 's2', 'prompt': prompt, 'cwd': str(td)}, ensure_ascii=False).encode(), capture_output=True, timeout=60, env={**plain, 'CLAUDE_CONFIG_DIR': str(cfg)})
                     return r.stdout.decode('utf-8')
                 ok('앞 말씀 「현황판에안올린앞말씀…」 이 현황판에 없습니다' in told('다음 말씀') and json.loads((cfg / 'project-board' / 's2.json').read_text(encoding='utf-8'))['said'] == '다음 말씀', '앞 말씀이 현황판에 없으면 다음 말씀 때 알림')
                 told('준비해 줘')
                 ok('현황판에 없습니다' not in told('또 다른 말씀'), '현황판에 오른 앞 말씀은 알리지 않음')
+                if real.with_name('board_link.py').is_file():  # 현황판 전송 창구(1.22.0, R214): 오르카 세션이면 말씀마다 켜 두고, 전송이 오면 사용자가 고르신 것이라고 알림
+                    import time
+                    linker = tool.with_name('board_link.py')
+                    shutil.copy(real.with_name('board_link.py'), linker)
+                    (board.parent / 'b.html').write_text('<!DOCTYPE html>', encoding='utf-8')
+                    linkf = board.parent / 'b.board-link.js'
+                    subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'prompt': '가', 'cwd': str(td)}).encode(), capture_output=True, timeout=60,
+                                   env={**plain, 'ORCA_TERMINAL_HANDLE': 'term_test-1234'})
+                    end = time.time() + 20
+                    while not linkf.exists() and time.time() < end:
+                        time.sleep(0.1)
+                    up = re.search(r'= (\{.*\});', linkf.read_text(encoding='utf-8')) if linkf.exists() else None
+                    ok(up and json.loads(up[1]).get('terminal') == 'term_test-1234', '오르카 세션이면 말씀마다 현황판 전송 창구를 이 세션 것으로 켜 둠')
+                    subprocess.run([sys.executable, '-X', 'utf8', str(linker), 'stop', str(board)], capture_output=True, timeout=30)
+                    end = time.time() + 10
+                    while linkf.exists() and time.time() < end:
+                        time.sleep(0.1)
+                    ok(not linkf.exists(), '창구를 끄면 창구 파일이 사라짐')
+                    hook('가', td)
+                    time.sleep(1)
+                    ok(not linkf.exists(), '오르카 세션이 아니면 창구를 켜지 않음')
+
+                    def mail(ago):
+                        at = (datetime.datetime.now() - datetime.timedelta(minutes=ago)).strftime('%Y-%m-%d %H:%M:%S')
+                        linkf.write_text('window.BOARD_LINK = ' + json.dumps({'port': 9, 'key': 'k', 'sent': [{'at': at, 'message': 'msg_9', 'text': '3 지키기, A01.1 그대로 함'}]}, ensure_ascii=False) + ';\n', encoding='utf-8')
+                        return hook('You have 1 orchestration message. Run `orca orchestration check`', td)
+                    got_ = mail(1)[1]
+                    ok('[현황판 전송]' in got_ and '「3 지키기, A01.1 그대로 함」' in got_ and 'msg_9' in got_ and 'sayings.py fix' in got_, '현황판에서 전송하신 것이 오르카 메시지로 오면 사용자가 고르신 것이라고 알림')
+                    ok(mail(30) == (0, '') and '현황판 전송' not in hook('다음 말씀', td)[1], '오래된 전송이나 사람의 말씀에는 알리지 않음')
+                    linkf.unlink()
             shutil.rmtree(tool.parent.parent)
             board.unlink()
             ok(hook('가', empty) == (0, '') and hook('You have 1 orchestration message. Run `orca orchestration check`', td) == (0, ''), '말씀 분류를 쓰지 않는 곳 · 프로그램이 보낸 글에는 조용함')
@@ -1007,7 +1039,7 @@ def selftest():
             def event(state, **more):
                 note.write_text(json.dumps({'tool': str(fake), **state}), encoding='utf-8')
                 got.unlink(missing_ok=True)
-                r = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'session_id': 's', 'cwd': str(empty), **more}, ensure_ascii=False).encode(), capture_output=True, timeout=60, env={**os.environ, 'CLAUDE_CONFIG_DIR': str(note.parent.parent)})
+                r = subprocess.run([node, str(pathlib.Path(__file__).with_name('sayings-hook.cjs'))], input=json.dumps({'session_id': 's', 'cwd': str(empty), **more}, ensure_ascii=False).encode(), capture_output=True, timeout=60, env={**plain, 'CLAUDE_CONFIG_DIR': str(note.parent.parent)})
                 return (r.returncode, r.stdout) == (0, b'') and (got.read_bytes().decode() if got.exists() else '')
             sent = event({'wait': [['b', 'R01', 1]]}, hook_event_name='Stop', last_assistant_message='드린 **답**')
             ok(sent.startswith('--answer') and json.loads(sent[8:])['last_assistant_message'] == '드린 **답**', '답이 끝나면 드린 글을 그대로 현황판 도구에 넘김')

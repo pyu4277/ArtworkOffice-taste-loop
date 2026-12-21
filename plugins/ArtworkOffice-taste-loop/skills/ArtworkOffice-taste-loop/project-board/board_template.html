@@ -661,13 +661,50 @@ function sorted(n) { // 누른 것을 카드 · 자세히 · 메뉴의 수 · �
   basket();
 }
 const tray = $('#moved');
+// 파일로 연 현황판의 「전송」(1.22.0, R214): 세션이 켜 둔 전송 창구(이 HTML 옆 「이름.board-link.js」 — 저장소에 올리지 않는다)가 답하면
+// 고르신 것(번호와 칸)을 그 프로젝트 세션으로 바로 보낸다. 창구가 없거나 닿지 못하면 지금처럼 복사해 붙이게 한다
+const SENT = MOVED + ':sent', listOf = () => [...moved].map(([k, v]) => [k.split(' ')[0], v]);
+let link = null, looked = 0, sentSig = '', down = 0; // down: 마지막으로 보내지 못한 때 — 그 뒤 30초는 복사로 둔다 // sentSig: 이번에 보낸 것(저장소를 못 쓰는 브라우저에서도 보냈다고 보이게)
+function linkUp() { // 창구 파일을 새로 읽고 살아 있는지 묻는다 -> Promise(창구|null)
+  if (location.protocol !== 'file:' || wire) return Promise.resolve(null);
+  looked = Date.now();
+  return new Promise(done => {
+    const s = document.createElement('script'), name = decodeURIComponent(location.pathname.split('/').pop()).replace(/\.html?$/i, '') + '.board-link.js';
+    window.BOARD_LINK = null;
+    s.src = encodeURIComponent(name) + '?t=' + Date.now(); // 켤 때마다 열쇠가 바뀐다 — 옛 파일을 쓰지 않게
+    s.onload = s.onerror = () => { s.remove(); done(window.BOARD_LINK); };
+    document.head.append(s);
+  }).then(k => k && Number.isInteger(k.port) && typeof k.key === 'string' ? fetch(`http://127.0.0.1:${k.port}/hello`, {headers: {'X-Board-Key': k.key}}).then(r => r.ok ? k : null) : null)
+    .catch(() => null).then(k => (link = k));
+}
+function relink() { if (!link && moved.size && Date.now() - looked > 5000 && Date.now() - down > 30000) linkUp().then(k => k && basket()); } // 세션이 창구를 나중에 켰을 수 있다
+async function send(btn) {
+  const list = listOf(), sig = JSON.stringify(list);
+  let why = '';
+  btn.disabled = true; btn.textContent = '보내는 중';
+  for (const again of [false, true]) {
+    if (again && !(await linkUp())) break;
+    try {
+      const r = await fetch(`http://127.0.0.1:${link.port}/send`, {method: 'POST', headers: {'X-Board-Key': link.key, 'Content-Type': 'application/json'}, body: JSON.stringify({moves: list})}), got = await r.json();
+      if (!r.ok) { why = got.error || ''; if (r.status === 403 || r.status === 410) continue; break; } // 열쇠가 바뀌었으면 새로 읽고 한 번 더
+      sentSig = sig; down = 0; try { localStorage.setItem(SENT, sig); } catch { /* 이번에만 */ }
+      toast('세션에 보냈습니다 — AI 가 받아 그대로 고칩니다'); basket(); return;
+    } catch { why = ''; }
+  }
+  link = null; down = Date.now(); sentSig = ''; try { localStorage.removeItem(SENT); } catch { /* 이번에만 */ }
+  toast(`${why || '세션에 보내지 못했습니다'} — 복사해 대화창에 붙여 주세요`); basket();
+}
 function basket() {
   const box = tray, list = [...moved].map(([k, v]) => `${k.split(' ')[0]} ${nameOf(v)}`).join(', ');
   (moved.size && $('#sheet').open && $('#sheet footer') || $('#said')).before(box); // 자세히가 열려 있으면 그 아래 단추 줄 위에 자리를 잡는다
   box.hidden = !moved.size;
-  box.replaceChildren(el('span', {}, '누르신 것 ', el('b', {}, String(moved.size)), ' — 복사해 대화창에 붙여 주시면 그대로 고칩니다'), el('div', {},
+  const sig = JSON.stringify(listOf()); let sent = !!moved.size && sentSig === sig; try { sent = sent || !!moved.size && localStorage.getItem(SENT) === sig; } catch { /* 이번에 보낸 것만 */ }
+  relink();
+  box.replaceChildren(el('span', {}, '누르신 것 ', el('b', {}, String(moved.size)), !link ? (down ? ' — 세션에 닿지 못했습니다. 복사해 대화창에 붙여 주시면 그대로 고칩니다' : ' — 복사해 대화창에 붙여 주시면 그대로 고칩니다')
+    : sent ? ' — 세션에 보냈습니다. AI 가 고치면 현황판이 새로 만들어집니다' : ' — 전송하시면 이 프로젝트 세션이 받아 그대로 고칩니다'), el('div', {},
     el('button', {type: 'button', onclick: () => { moved.clear(); for (const n of D.nodes) if (n.acts) { n.el?.querySelector('.deeds').replaceWith(deeds(n)); seatSaid(n); } else if (D.said?.[n.id]) n.el?.querySelector('.sort')?.replaceWith(sortEl(n)); $('#sheet').open && $('#sheet').close(); sorted(D.nodes[0]); }}, '모두 되돌리기'),
-    el('button', {type: 'button', className: 'go', onclick: e => { copy(list, '복사했습니다 — 대화창에 붙여 주세요'); e.target.textContent = '복사했습니다'; }}, '복사')));
+    link ? el('button', {type: 'button', className: 'go', onclick: e => send(e.target)}, sent ? '다시 보내기' : '전송')
+      : el('button', {type: 'button', className: 'go', onclick: e => { copy(list, '복사했습니다 — 대화창에 붙여 주세요'); e.target.textContent = '복사했습니다'; }}, '복사')));
 }
 function seatSaid(n) { // 「…」라고 하신 말씀이 이어졌으면 그 행동은 말씀 카드가 대신한다
   const s = saidOf(n); for (const r of n.el.querySelectorAll('.deed')) if (r.say) r.hidden = !!s;
@@ -1243,6 +1280,8 @@ let wide = innerWidth, wait;
 addEventListener('resize', () => { if (innerWidth === wide) return; wide = innerWidth; clearTimeout(wait); wait = setTimeout(() => { menu(); if (view === 'flow') flow(); }, 80); });
 route();
 basket();
+linkUp().then(k => k && basket());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - down > 30000) linkUp().then(() => basket()); }); // 다른 창에 다녀오는 사이 창구가 켜지거나 바뀌었을 수 있다
 document.fonts?.ready.then(() => view === 'flow' && flow());
 </script>
 </body>
