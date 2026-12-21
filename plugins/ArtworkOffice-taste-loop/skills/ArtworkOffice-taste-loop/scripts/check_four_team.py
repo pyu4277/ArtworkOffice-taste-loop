@@ -358,8 +358,13 @@ class FourTeam(unittest.TestCase):
             self.assertEqual(cache("term_main"), 2)
         self.assertEqual(self.prompt("4team1set 켜")["systemMessage"], hook.ON_NOTICE)
         self.assertEqual(cache("term_other"), 3)
-        self.assertEqual(self.prompt("4team1set 꺼")["systemMessage"], hook.OFF_NOTICE)
+        # The same owner switching on again leaves the state file as it was; the touched lock still drops the cache.
+        before = self.file.read_bytes()
+        self.assertEqual(self.prompt("4team1set 켜")["systemMessage"], hook.ON_NOTICE)
+        self.assertEqual(self.file.read_bytes(), before)
         self.assertEqual(cache("term_other"), 4)
+        self.assertEqual(self.prompt("4team1set 꺼")["systemMessage"], hook.OFF_NOTICE)
+        self.assertEqual(cache("term_other"), 5)
         self.assertEqual(len(state.read_state(self.file)["history"]), 2)
 
     def tool(self, name, data, provider="codex", **extra):

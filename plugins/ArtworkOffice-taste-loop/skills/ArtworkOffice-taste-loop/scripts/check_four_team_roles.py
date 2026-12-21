@@ -991,8 +991,11 @@ class RoleLifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not registered"):
             self.next(self.followup_query(), role="meta")
         for query in (self.followup_query(delivery="queued"), self.followup_query(terminal="term_other")):
-            with self.subTest(), self.assertRaisesRegex(ValueError, "nothing was registered"):
+            # Each receipt must be refused by the receipt check itself, not by a follow-up the case before left behind.
+            with self.subTest(), self.assertRaisesRegex(ValueError, "follow-up on the same role tab; nothing was registered"):
                 self.next(query)
+            for key in [key for key in self.workers if key.startswith("ctx_next")]:
+                del self.workers[key]
         self.assertEqual(roles.read_registry(self.project), before)
         self.assertEqual(roles.read_registry(self.project)["roles"]["situation"]["dispatch"], first["dispatch"])
 
@@ -1313,6 +1316,17 @@ class RoleLifecycle(unittest.TestCase):
         with patch("standard_tier.observe_terminal", side_effect=AssertionError("older branch used")):
             row, code = self.call("reconcile", *args)
         self.assertEqual((code, row["launch"], row["usage_sha256"]), (0, pending["launch"], pending["usage_sha256"]))
+
+    def test_k1_a_decision_filed_under_another_attempt_restores_nothing(self):
+        # The decision file name and the attempt written inside it must agree; nothing else ties them together.
+        pending = self.crashed_after_identity(agent="codex")
+        decision = usage.read(usage.record_path(self.project, pending["attempt"], "decision"))
+        other = "e" * 32 if pending["attempt"] != "e" * 32 else "f" * 32
+        usage.publish(usage.record_path(self.project, other, "decision"), decision)
+        moved = {key: value for key, value in pending.items() if key not in ("launch", "usage_sha256")}
+        moved["attempt"] = other
+        self.assertIsNone(roles.restore_launch(self.project, moved))
+        self.assertNotIn("launch", moved)
 
     def test_k1_a_usage_opening_without_its_decision_is_refused_not_registered_the_old_way(self):
         pending = self.crashed_after_identity(agent="codex")
